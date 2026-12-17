@@ -1,0 +1,13 @@
+{
+  "server": {
+    "name": "MCP for Blender",
+    "version": "1.30.0"
+  },
+  "tool": "execute_blender_code",
+  "result": [
+    {
+      "type": "text",
+      "text": "Code executed successfully: INFO Draco is available, use library at F:\\GameProjects\\.tools\\blender-5.2.5-windows-x64\\5.2\\scripts\\addons_core\\io_scene_gltf2\\bf_intern_draco_bridge.dll\nINFO MeshOptimizer is available, use library at F:\\GameProjects\\.tools\\blender-5.2.5-windows-x64\\5.2\\scripts\\addons_core\\io_scene_gltf2\\bf_intern_meshopt_bridge.dll\n18:20:42 | INFO: Starting glTF 2.0 export\n18:20:42 | INFO: Extracting primitive: Cube.001\n18:20:42 | INFO: Primitives created: 4\n18:20:42 | INFO: Finished glTF 2.0 export in 0.1683788299560547 s\n\nAPEX_GATE 6272 F:\\GameProjects\\ApexRush\\public\\gate.glb\n"
+    }
+  ]
+}

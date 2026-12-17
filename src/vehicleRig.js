@@ -1,0 +1,203 @@
+import * as T from 'three'
+import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js'
+
+const {sin,cos,sqrt,atan2,hypot,min,max,abs,PI}=Math
+const clamp=(v,a,b)=>min(b,max(a,v))
+const vec=(...a)=>new T.Vector3(...a)
+const UP=vec(0,1,0)
+
+function spinMap(n){
+  const data=new Uint8Array(256*256*4)
+  for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+    const a=atan2(y-127.5,x-127.5),r=hypot(y-127.5,x-127.5)/128
+    const f=sin(a*n-r*2)+.27*sin(a*n*3-r*6)+.12*sin(a*n*7-r*5)
+    const opacity=clamp((r-.19)*9,0,1)*clamp((1-r)*19,0,1)*(.51+.194*f+.08*sin(204*r))
+    data.set([255,255,255,opacity*255],(x+256*y)*4)
+  }
+  const tex=new T.DataTexture(data,256,256)
+  tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter
+  tex.generateMipmaps=true;tex.needsUpdate=true
+  return tex
+}
+
+// Each suspension corner is a four-bar linkage in the transverse plane.
+// Intersect the upright's arc with the upper wishbone's to find camber.
+export function suspension(root,body,wheels,R,low,finish,spokes){
+  const tracks=wheels.map(w=>abs(w.hub.position.x))
+  const travel=[0,0,0,0],halfTrack=tracks.reduce((a,b)=>a+b,0)*.25
+  const wheelbase=wheels[1].hub.position.z-wheels[0].hub.position.z
+  const p=new T.Object3D(),axis=vec(),lower=vec(),upper=vec(),ball=vec(),top=vec(),spring=vec()
+  const base=vec(),tip=vec(),strap=vec()
+  let links,boots,blurMat
+  if(!low){
+    const cylinder=new T.CylinderGeometry(1,1,1,9)
+    links=new T.InstancedMesh(cylinder,new T.MeshStandardMaterial({color:0x808690,metalness:.81,roughness:.31}),24)
+    links.name='Double wishbones and damper pistons'
+    const helix=new T.CatmullRomCurve3(Array.from({length:85},(_,i)=>
+      vec(.043*cos(i*PI/6),i/84-.5,.043*sin(i*PI/6))))
+    boots=new T.InstancedMesh(new T.TubeGeometry(helix,84,.007,5),new T.MeshStandardMaterial({color:0xc13a12,metalness:.54,roughness:.26}),4)
+    boots.name='Coilover springs'
+    for(const m of [links,boots]){
+      m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      root.add(m)
+    }
+    blurMat=new T.MeshStandardMaterial({
+      color:finish.color,metalness:.75,roughness:.29,transparent:true,opacity:0,
+      map:spinMap(spokes),depthWrite:false,side:T.DoubleSide
+    })
+    blurMat.name='Rotational exposure'
+    const disk=new T.CircleGeometry(R*.756,60)
+    for(const w of wheels){
+      const blur=new T.Mesh(disk,blurMat)
+      blur.name='Spoke speed envelope'
+      blur.position.x=w.side*.166
+      blur.rotation.y=Math.PI/2
+      w.spin.add(blur)
+      w.blur=blur
+    }
+  }
+  function link(mesh,i,a,b,r){
+    p.position.copy(a).lerp(b,.5)
+    axis.subVectors(b,a)
+    p.scale.set(r,axis.length(),r)
+    p.quaternion.setFromUnitVectors(UP,axis.normalize())
+    p.updateMatrix()
+    mesh.setMatrixAt(i,p.matrix)
+  }
+  function solve(dt,state){
+    const {steer=0,speed=0,drift=false,suspension,landing=0,jump=false,brake=false,slip=0}=state
+    for(let i=0;i<4;i++){
+      const fallback=jump?-.066:.064*landing+(i<2?1:-1)*(brake&&speed>2?.022:0)+(i%2?-1:1)*steer*.016
+      travel[i]=clamp(suspension?.[i]??fallback,-.09,.112)
+    }
+    const [fl,fr,rl,rr]=travel
+    const compression=(fl+fr+rl+rr)*.25
+    body.position.y=-compression
+    body.rotation.x=clamp((rl+rr-fl-fr)*.5/wheelbase,-.055,.055)
+    body.rotation.z=clamp((fl+rl-fr-rr)*.25/halfTrack,-.057,.057)
+    body.updateMatrix()
+    const wheelBlur=clamp((speed-4)/18,0,1)
+    if(blurMat)blurMat.opacity=wheelBlur*.9
+    wheels.forEach((w,i)=>{
+      const {hub,spin,frontWheel:front,side:s}=w
+      const z=w.z,track=tracks[i]
+      const current=travel[(front?0:2)+(s===1?1:0)]
+      const angle=state.tireAngle??steer*(drift?-.27:.31)
+      const rotating=front?-angle/(1-.24*s*angle):0
+      const axleRate=(1+s*rotating*.092)*(front?1:1+slip*.22)
+      spin.rotation.x=(spin.rotation.x-speed*dt*axleRate/R)%(2*PI)
+      if(w.blur)w.blur.visible=wheelBlur>.005
+      lower.set(s*.335,R-.11,z).applyMatrix4(body.matrix)
+      upper.set(s*.421,R+.12,z).applyMatrix4(body.matrix)
+      // Keep the contact patch on the road. In flight, free rebound is
+      // measured relative to the lifted sprung mass instead.
+      const y=R-.11+(jump?current-compression:0)
+      const arm=track-.19-.335
+      const x=lower.x+s*sqrt(max(0,arm*arm-(y-lower.y)**2))
+      ball.set(x,y,z)
+      const dx=upper.x-x,dy=upper.y-y,d=max(.001,hypot(dx,dy))
+      const upright=.23,upperLen=track-.19-.421
+      const along=(upright*upright-upperLen*upperLen+d*d)/(2*d)
+      const h=sqrt(max(0,upright*upright-along*along))
+      top.set(x+(along*dx+s*h*dy)/d,y+(along*dy-s*h*dx)/d,z)
+      const camber=clamp(atan2(ball.x-top.x,top.y-ball.y),-.125,.125)
+      hub.position.set(ball.x+s*.19-.11*sin(camber),y+.11,z)
+      hub.rotation.set(0,rotating,camber,'YXZ')
+      if(!links)return
+      let j=i*6
+      for(const sign of [-1,1]){
+        base.copy(lower);base.z+=sign*.186
+        link(links,j++,base,ball,.017)
+        base.copy(upper);base.z+=sign*.157
+        link(links,j++,base,top,.012)
+      }
+      spring.set(s*.495,.615,z).applyMatrix4(body.matrix)
+      strap.copy(lower).lerp(ball,.74)
+      tip.copy(strap).lerp(spring,.49)
+      link(links,j++,strap,spring,.012)
+      link(links,j,strap,tip,.027)
+      link(boots,i,strap,spring,1)
+    })
+    if(links)links.instanceMatrix.needsUpdate=boots.instanceMatrix.needsUpdate=true
+  }
+  solve(0,{})
+  return solve
+}
+
+function scour(){
+  const data=new Uint8Array(256*128*4)
+  let seed=812
+  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+  for(let i=0;i<44;i++){
+    const ox=rand()*184,oy=rand()*80+15,len=(256-ox)*(.28+rand()*.71),tilt=(rand()-.3)*.19
+    for(let j=0;j<len;j++){
+      const x=Math.floor(ox+j),y=Math.floor(oy+j*tilt+sin(j*.15+i)*.65+rand()*.8)
+      if(y<0||y>125||rand()<.1)continue
+      const f=((y*256)+x)*4
+      data.set([21,17,18,192],f+1024)
+      data.set([187,191,197,135+rand()*117],f)
+    }
+  }
+  const map=new T.DataTexture(data,256,128)
+  map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
+  map.generateMipmaps=true;map.needsUpdate=true
+  return new T.MeshStandardMaterial({name:'Abraded clear coat',map,transparent:true,depthWrite:false,
+    metalness:.56,roughness:.49,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3,side:T.DoubleSide})
+}
+
+// Calculate dents in body-local coordinates. Trim receives the same
+// displacement as the skin so attached lights and vents follow it.
+export function createDamage(body,length,width){
+  const panels=body.children.filter(o=>o.isMesh&&o.name!=='Inspection canopy')
+  const coat=panels.find(m=>m.name==='Coachwork')
+  const rest=panels.map(o=>o.geometry.attributes.position.array.slice())
+  const scars=[]
+  let previous=0,wear
+  function reset(){
+    panels.forEach((m,i)=>{
+      const g=m.geometry
+      g.attributes.position.array.set(rest[i])
+      g.attributes.position.needsUpdate=true;g.computeVertexNormals()
+    })
+    for(const m of scars){body.remove(m);m.geometry.dispose()}
+    if(wear)wear.dispose()
+    wear=undefined
+    scars.length=0
+  }
+  return state=>{
+    const {damage=0,impactSide=0,hit=0,impactSpeed=0}=state
+    if(damage<previous)reset()
+    const change=damage-previous
+    previous=damage
+    if(change<.00001||!coat)return
+    const side=impactSide
+    const power=clamp(.26+hit*.38+impactSpeed*.013,.29,1)
+    const z=side?sin(scars.length*7.1-1.4)*.58:-length*.5
+    const x=side?width*.435*side:sin(scars.length*2.91+.72)*width*.295
+    const y=.398+.113*sin(scars.length*2.79)
+    const p=vec(x,y,z)
+    const r=.29+power*.33
+    for(const m of [...panels,...scars]){
+      const g=m.geometry,a=g.attributes.position
+      let touched=false
+      for(let i=0;i<a.count;i++){
+        const xx=a.getX(i),yy=a.getY(i),zz=a.getZ(i)
+        const d=((xx-x)**2+((yy-y)*1.18)**2+(zz-z)**2)/(r*r)
+        if(d>1)continue
+        const wrinkling=.91+.14*sin(yy*56+zz*16+xx*22)+.071*sin(yy*105-zz*22)
+        const depth=power*.133*(1-d)**2*wrinkling
+        a.setXYZ(i,xx-side*depth,yy+depth*.17*sin(yy*29),zz+(side?0:depth))
+        touched=true
+      }
+      if(touched){a.needsUpdate=true;g.computeVertexNormals()}
+    }
+    if(scars.length>=8)return
+    // Project only on the coachwork, never across a wheel opening or glass.
+    const target=new T.Mesh(coat.geometry,coat.material)
+    const geo=new DecalGeometry(target,p,new T.Euler(0,side?side*PI/2:PI,.13*cos(scars.length*4)),vec(.63,.29,.57))
+    if(!geo.attributes.position.count){geo.dispose();return}
+    wear??=scour()
+    const mark=new T.Mesh(geo,wear)
+    mark.name='Contact scrape';mark.renderOrder=1;body.add(mark);scars.push(mark)
+  }
+}

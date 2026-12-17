@@ -1,0 +1,5 @@
+node_modules/
+*.log
+*.blend1
+test/
+evidence/

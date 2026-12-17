@@ -1,0 +1,23 @@
+{
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+  "backend": "WebGPU",
+  "width": 1366,
+  "height": 768,
+  "frames": 5382,
+  "meanFps": 131.03849590596033,
+  "p95FrameMs": 10.5,
+  "p99FrameMs": 14.199999999720603,
+  "maxKmh": 384.678,
+  "effects": [
+    "draft",
+    "nitro",
+    "hit",
+    "drift",
+    "jump"
+  ],
+  "time": 41.07998799380925,
+  "rank": 2,
+  "meters": 3105.9724856160387,
+  "leaderboard": "TOKYO / KỶ LỤC VÒNG MỚI\n\n\nHẠNG 2 / 6\n1. LEO\n00:40.73\n2. BẠN\n00:41.07\n3. RAE\n− 47 m\n4. IDRIS\n− 136 m\n5. MILA\n− 243 m\n6. SORA\n− 342 m\n\nVòng tốt nhất 00:41.07 · 701 điểm\n\nCHẶNG TIẾP THEO\nĐUA LẠIVỀ GARAGE",
+  "errors": []
+}

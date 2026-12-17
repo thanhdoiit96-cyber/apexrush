@@ -1,0 +1,38 @@
+<!DOCTYPE html><html><head><title>Apex Rush | Vehicle inspection</title><link rel="icon" href="data:,"><style>body{margin:0}</style></head>
+<body><script type="module">
+import * as T from 'three'
+import {createCar} from '../src/cars.js'
+const mode=location.search.slice(1)
+const gpu=mode==='gpu'||mode==='fallback' ? await import('three/webgpu'):null
+const r=gpu?new gpu.WebGPURenderer({antialias:true,forceWebGL:mode==='fallback'}):new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+if(gpu)await r.init()
+console.info('Backend',r.backend?.constructor.name||'WebGL')
+r.setSize(innerWidth,innerHeight)
+r.toneMapping=T.ACESFilmicToneMapping
+r.toneMappingExposure=1.15
+document.body.appendChild(r.domElement)
+const s=new T.Scene(),cam=new T.PerspectiveCamera(33,innerWidth/innerHeight,.1,100)
+const floor=new T.Mesh(new T.PlaneGeometry(90,90),new T.MeshStandardMaterial({color:0x3a414c}))
+floor.rotation.x=-Math.PI*.5
+s.add(floor)
+const a=new T.HemisphereLight(0xe1efff,0x636477,1.5),key=new T.DirectionalLight(0xfff0d9,2.4)
+key.position.set(3,4,2)
+s.add(a,key)
+const env=new T.Scene()
+env.background=new T.Color(.15,.19,.26)
+for(const [x,y,z,w,h] of [[-6,3,-6,8,6],[5,5,-3,6,1],[0,7,0,3,9],[0,3,6,8,1],[0,1,-8,10,.5],[-6,2,3,6,1]]){
+ const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(5,5,5)}))
+ m.position.set(x,y,z);m.lookAt(0,0,0);env.add(m)
+}
+s.environment=new (gpu?.PMREMGenerator??T.PMREMGenerator)(r).fromScene(env).texture
+let current
+window.review=async(i,v)=>{
+ if(current)s.remove(current.root)
+ current=createCar(i,{color:['#ff5708','#f83','#005fc7','#f74','#7dea44','#d1dbdf','#cc3016'][i]})
+ s.add(current.root)
+ cam.position.fromArray([[4,1.95,5.25],[4,1.75,-5.25],[.01,2.12,6.35]][v])
+ cam.lookAt(0,.65,0)
+ r.render(s,cam)
+ await new Promise(resolve=>requestAnimationFrame(()=>{r.render(s,cam);resolve()}))
+}
+</script></body></html>

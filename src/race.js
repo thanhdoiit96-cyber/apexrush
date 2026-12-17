@@ -1,0 +1,429 @@
+import { wrap } from './tracks.js'
+import {drivetrain,instruments,integrate,suspension,rev} from './vehicleDynamics.js'
+
+const clamp = (x,lo,hi) => Math.max(lo,Math.min(hi,x))
+const damp = (x,y,k,dt) => x+(y-x)*(1-Math.exp(-k*dt))
+const lanes = [0,.44,-.48,.16,-.23,.56]
+const names = ['YOU','SORA','MILA','IDRIS','RAE','LEO']
+const twoPi = 2*Math.PI
+
+// Longitudinal displacement is measured on the centre line. Integrate the
+// shorter inside radius of each cut, accounting for entry/exit lateral travel.
+function cutFactor(fork,d,bend) {
+  const x = fork.offset(d)
+  return 1 / Math.hypot(1-x*bend,(fork.offset(d+1)-fork.offset(d-1))*.5)
+}
+
+function newCar(i,track) {
+  return {
+    ...instruments(),id:i, name:names[i], rank:6-i, distance:i*5.5, offset:lanes[i]*track.width*.5,
+    speed:0, steer:0, brake:false, nitro:false, drift:false, damage:0, landing:0,
+    height:0, roll:0, yaw:0, pitch:0, boost:.68, finishTime:null, finished:false,
+    lap:1, checkpoint:0, hit:0, jump:false, branch:false, airTime:0, driftTime:0,
+    lateral:0, vertical:0, rotation:0, flight:0, recovery:0, gate:0, ramp:null,
+    fork:null, combo:0, draft:false, bestLap:null, lapStart:0, score:0,
+    wreck:null, wreckCount:0, kills:0, spin:0, wreckRoll:0, shove:null,
+    totalDrift:0, totalAir:0, finishDistance:null
+  }
+}
+
+export class Race {
+  constructor(track,carStats = {},laps = 1,difficulty = 1,upgrades = {}) {
+    this.track = track
+    this.laps = Math.max(1,Math.floor(laps))
+    this.time = 0
+    this.difficulty = Math.round(clamp(difficulty,0,2))
+    this.cars = Array.from({length:6},(_,i)=>newCar(i,track))
+    const types=['Hypercar','Street Sports','Muscle','Supercar','Track Racing','Concept','Electric']
+    const index=carStats.index??Math.max(0,types.indexOf(carStats.type))
+    this.specs=this.cars.map(c=>drivetrain(c.id?{type:types[(index+c.id)%7]}:carStats,c.id,this.difficulty,upgrades))
+    this.top=this.specs[0].top
+    this.accel=this.specs[0].accel
+    this.control=this.specs[0].grip
+    this.goal = this.laps * track.length
+    this.finished = false
+    this.coastTime = 0
+  }
+
+  rev(dt,heldGas){
+    if(this.time!==0||this.finished||!(dt>0)||!Number.isFinite(dt))return
+    for(const c of this.cars)rev(c,this.specs[c.id],dt,c.id!==0||heldGas)
+  }
+
+  recover(car){
+    const {gate,lap,lapStart,checkpoint,bestLap,score,branchesTaken,chargeTime,
+      totalDrift,totalAir,kills,wreckCount,rank} = car
+    Object.assign(car,newCar(car.id,this.track),{
+      distance:gate,offset:0,gate,lap,lapStart,checkpoint,bestLap,score,branchesTaken,chargeTime,
+      totalDrift,totalAir,kills,wreckCount,rank,
+      recovery:1.75,boost:Math.min(.4,car.boost),damage:car.wreck?0:car.damage
+    })
+  }
+
+  respawn() {
+    const car=this.cars[0]
+    if(this.finished||car.finished||car.wreck)return
+    this.recover(car)
+    this.rank()
+  }
+
+  wreckCar(c,side,severity,source=null,impactSpeed=c.speed){
+    if(c.wreck||c.recovery>0||c.finished||this.finished)return
+    severity=clamp(severity,.60,1)
+    c.wreck={age:0,duration:2.4,side:Math.sign(side)||1,severity,source,
+      speed:c.speed,initialHeight:c.height,stop:1.05+severity*.53}
+    c.wreckCount++
+    if(source!==null&&source!==c.id&&this.cars[source])this.cars[source].kills++
+    c.impactSide=side;c.impactSpeed=impactSpeed;c.hit=1;c.damage=1
+    c.jump=c.stunt=c.nitro=c.drift=c.draft=false
+    c.throttle=c.clutch=c.shift=c.lateral=c.airTime=c.driftTime=0
+    c.brake=true;c.shove=null;c.ramp=null
+  }
+
+  spinOut(c,dt,coasting=false){
+    const w=c.wreck
+    w.age=Math.min(w.duration,w.age+dt)
+    const u=Math.min(1,w.age/w.stop),decay=(1-u)**2
+    const old=c.speed
+    c.speed=w.speed*decay
+    const d=wrap(c.distance,this.track.length)
+    const advance=Math.min((old+c.speed)*.5*dt,Math.max(0,this.track.length-d-.001))
+    c.distance+=advance
+    this.followLane(c,d,d+advance,dt,-w.side*6*decay)
+    c.spin=w.side*twoPi*(.72+w.severity*.67)*(1-(1-u)**3)
+    c.wreckRoll=w.side*.39*Math.sin(u*Math.PI*3)*decay
+    c.height=w.initialHeight*Math.max(0,1-u*3)+Math.abs(c.wreckRoll)*.9
+    c.yaw*=Math.exp(-8*dt);c.roll*=Math.exp(-9*dt);c.pitch*=Math.exp(-9*dt)
+    c.steer=damp(c.steer,0,9,dt);c.hit=Math.max(0,c.hit-1.8*dt)
+    c.rpm=damp(c.rpm,900,5,dt);c.slip=decay
+    if(!coasting&&w.age>=w.duration-1e-8)this.recover(c)
+  }
+
+  // During an unpowered slide keep lateral position relative to any fork
+  // already chosen, so a spinning car cannot pass through a median.
+  followLane(c,from,to,dt,sideSpeed=0){
+    const f=c.fork,oldCenter=f?.offset(from)??0
+    const local=c.offset-oldCenter
+    const half=(f?.width??this.track.width)*.5
+    const clearance=Math.min(half-.99,.99+1.31*Math.abs(Math.sin(c.spin)))
+    c.offset=(f?.offset(to)??0)+clamp(local+sideSpeed*dt,-half+clearance,half-clearance)
+    if(f&&to>=f.exit){c.branch=false;c.fork=null}
+  }
+
+  // Rivals anticipate bends, draft and commit to a passing lane. They have
+  // the same forces, collisions and route admission rules as the player.
+  driveAI(c,d,bend,fork,dt) {
+    const {track:t,difficulty:level}=this,id=c.id
+    const max=t.width/2-1.55
+    const pace=[.84,.939,.992][level]+id*.014
+    const ahead=clamp(1.18*c.speed,20,110)
+    const next=t.curvature(d+ahead*.55),far=t.curvature(d+ahead)
+    const peak=Math.max(Math.abs(bend),Math.abs(next),Math.abs(far))
+    const limit=Math.sqrt([42,68,78][level]*t.grip/Math.max(.001,peak))
+    let goal=Math.min(this.specs[id].top*pace,Math.max(42,limit*pace+15))
+    const apex=clamp(next*32,-.59,.59)
+    let x=max*(lanes[id]*.54+apex+.11*Math.sin(.011*d+id))
+    let leader,nearest=Infinity
+    for(const other of this.cars){
+      if(other===c||other.finished||other.wreck||c.branch!==other.branch||other.recovery>0)continue
+      const gap=other.distance-c.distance
+      if(gap<=0||gap>40||gap>=nearest)continue
+      if(Math.abs(other.offset-c.offset)<2.32||Math.abs(other.offset-x)<1.98){
+        nearest=gap;leader=other
+      }
+    }
+    c.passTimer=Math.max(0,c.passTimer-dt)
+    if(leader&&!c.branch){
+      const closing=c.speed-leader.speed
+      if(nearest<13+Math.max(0,closing)*1.32){
+        if(c.passTimer===0){
+          const clearance=side=>{
+            const lane=leader.offset+side*2.86
+            if(Math.abs(lane)>max)return -100
+            let score=max-Math.abs(lane)
+            for(const other of this.cars)if(other!==c&&other!==leader&&Math.abs(other.distance-c.distance)<15&&Math.abs(other.offset-lane)<2.3)score-=18
+            return score
+          }
+          c.passSide=clearance(1)>clearance(-1)?1:-1
+          c.passTimer=.56+.06*id
+          c.passing=clamp(leader.offset+c.passSide*2.86,-max,max)
+        }
+        if(nearest<7&&Math.abs(c.offset-leader.offset)<1.75)goal=Math.min(goal,leader.speed-2)
+      }else if(closing>0&&level>0)x=leader.offset
+    }
+    if(c.passTimer>0)x=c.passing
+    const lane=c.fork?.offset(d)??0
+    const alternative=fork??t.forks.find(f=>f.start>d&&f.start-d<70)
+    if(c.branch)x=.15*Math.sin(d*.07+id)
+    else if(alternative&&d<alternative.entry){
+      const charge=alternative.type==='charge'
+      const prefer=charge?(c.boost<.42||id===3):(id+t.forks.indexOf(alternative)+c.lap)%3===0
+      if(prefer)x=alternative.side*max
+    }else{
+      const ramp=t.ramps.find(r=>r.start-d<73&&r.end>=d)
+      if(ramp&&(id+c.lap)%2===0)x=ramp.offset
+    }
+    const error=clamp(x,-max,max)+lane-c.offset
+    const steer=clamp(error*.25-c.lateral*.032+bend*c.speed*(c.branch?.09:.31),-1,1)
+    const attack=leader&&nearest<32&&nearest>9&&c.speed>leader.speed-4
+    return {steer,gas:c.speed<goal,brake:c.speed>goal+4,
+      drift:peak>.0125&&c.speed>47&&Math.abs(bend)>.006,
+      nitro:c.boost>.13&&peak<.0046&&c.speed>47&&!c.branch&&(attack||Math.sin(d*.022+id)>.51)}
+  }
+
+  impact(c,amount,side=0,speed=amount*20) {
+    if(c.recovery>0||c.hit>=.28)return
+    c.hit=clamp(amount,.36,1)
+    c.impactSide=side
+    c.impactSpeed=Math.max(0,speed)
+    c.damage=clamp(c.damage+.075*c.hit,0,1)
+    c.speed*=1-.32*c.hit
+  }
+
+  stepCar(c,dt,input) {
+    if(c.wreck){this.spinOut(c,dt);return}
+    const t=this.track, d=wrap(c.distance,t.length)
+    const bend=t.curvature(d)
+    const fork=t.forks.find(f=>f.start<=d && d<f.end)
+    const human=c.id===0
+    const cmd=human?input:this.driveAI(c,d,bend,fork,dt)
+    c.hit=Math.max(0,c.hit-dt*1.9)
+    c.landing=Math.max(0,c.landing-dt*3.6)
+    c.recovery=Math.max(0,c.recovery-dt)
+    if(!c.hit)c.impactSpeed=0
+    if(c.shove&&this.time>c.shove.until)c.shove=null
+    c.draft=!c.jump&&c.speed>12&&this.cars.some(o=>!o.wreck&&!o.finished&&!o.jump&&o.speed>12&&o.branch===c.branch&&o!==c&&o.distance-c.distance>4&&o.distance-c.distance<24&&Math.abs(o.offset-c.offset)<1.65)
+    const center=c.fork?.offset(d)??0
+    const spec=this.specs[c.id]
+    const velocity=integrate(c,spec,t,cmd,d,bend,dt)
+    const factor=c.fork?cutFactor(c.fork,d,bend):1
+    const advance=velocity*factor*dt
+    c.distance+=advance
+    c.offset+=c.lateral*dt
+    const next=d+advance
+    if (fork) {
+      const shift=fork.offset(next)
+      const split=t.width/2-.6
+      if (!c.branch && Math.abs(fork.offset(d))<=split && Math.abs(shift)>split && c.offset*fork.side>split-2.48) {
+        c.fork=fork
+        c.branch=true
+        c.branchesTaken++
+        c.lateral*=.4
+      }
+      if (c.branch) {
+        if(center!==0) c.offset+=shift-center
+        if (next>=(fork.start+fork.end)/2 && Math.abs(shift)<t.width*.37) {
+          c.branch=false
+          c.fork=null
+          c.score+=fork.type==='charge'?375:250
+        }
+      }
+    }
+    const target=(c.fork?.offset(next)??0)
+    const half=(c.fork?.width??t.width)/2-.99
+    if (Math.abs(c.offset-target)>half) {
+      const side=Math.sign(c.offset-target)
+      c.offset=target+side*half
+      const normal=side*c.lateral
+      const pushed=c.shove?.side===side&&c.shove.force>5
+      // A glancing scrape remains controllable. A hard lateral hit at race
+      // speed, or impact following another car's shove, starts a spin.
+      const committed=c.steer*side>.7
+      if(!c.jump&&!c.recovery&&(committed&&normal>=12.7&&c.speed>=53||committed&&normal>=9.8&&c.speed>=87||
+        normal>=15.5&&c.speed>=33||pushed&&c.speed>=33&&normal>1)){
+        this.wreckCar(c,side,(normal+c.speed*.12)/27,pushed?c.shove.source:null,normal)
+        return
+      }
+      if(normal>1.5)this.impact(c,.30+normal*.055,side,normal)
+      c.lateral=-side*Math.abs(c.lateral)*.38
+      c.speed=Math.max(0,c.speed-dt*(c.speed*.58))
+    }
+    const forkAngle=c.fork?Math.atan2(c.fork.offset(next+1)-c.fork.offset(next-1),2*(1-target*bend)):0
+    const heading=Math.atan2(c.lateral,Math.max(9,c.speed))+forkAngle
+    c.yaw=damp(c.yaw,heading+c.slipAngle*.88,10,dt)
+    this.jump(c,dt,d,next)
+    suspension(c,spec,t,next,dt)
+    if (c.drift){c.score+=c.speed*dt*2;c.totalDrift+=dt}
+    if (c.distance>=this.goal) {
+      c.finishTime=this.time-(c.distance-this.goal)/Math.max(velocity,1)
+      c.finished=true
+      c.bestLap=Math.min(c.bestLap??Infinity,c.finishTime-c.lapStart)
+      if(human) this.finished=true
+    } else if(next>=t.length) {
+      c.lap++
+      c.checkpoint=0
+      c.gate=t.length*(c.lap-1)
+      c.bestLap=Math.min(c.bestLap??Infinity,this.time-c.lapStart)
+      c.lapStart=this.time
+    } else if(next>=t.checkpoints[c.checkpoint+1]) {
+      c.checkpoint++
+      c.gate=t.length*(c.lap-1)+t.checkpoints[c.checkpoint]
+    }
+  }
+
+  jump(c,dt,d,next,coasting=false) {
+    const gravity=19.8
+    if (!c.jump) {
+      const halfBase=this.specs[c.id].base*.5
+      if (!c.ramp&&(!coasting||!c.finished)) c.ramp=this.track.ramps.find(r=>next+halfBase>=r.start && d<=r.start && Math.abs(c.offset-r.offset)<r.width/2)
+      const r=c.ramp
+      if (r) {
+        const incline=r.height/(r.end-r.start)
+        // The nose rises when the front axle meets the ramp. Only both axles
+        // on the ramp give the chassis its full departure angle.
+        const front=Math.max(0,next+halfBase-r.start)*incline
+        const rear=Math.max(0,next-halfBase-r.start)*incline
+        c.height=Math.min(r.height,(front+rear)*.5)
+        c.pitch=Math.atan2(front-rear,2*halfBase)
+        if (next>=r.end) {
+          c.jump=true
+          c.vertical=clamp(c.speed*incline,1,11.5)
+          c.launchGrade=this.track.grade(r.end)
+          c.launchPitch=c.pitch
+          c.rotation=c.speed>31?r.roll:0
+          c.stunt=!!c.rotation
+          c.flight=(c.vertical+Math.sqrt(c.vertical**2+2*gravity*r.height))/gravity
+          c.ramp=null
+        }
+      } else {
+        c.height=0
+        c.pitch=damp(c.pitch,0,12,dt)
+        c.roll=0
+      }
+      return
+    }
+    c.airTime+=dt
+    if(!coasting)c.totalAir+=dt
+    const relativeGrade=c.launchGrade-this.track.grade(next)
+    c.height+=dt*(c.vertical+relativeGrade*c.speed-gravity*.5*dt)
+    c.vertical-=gravity*dt
+    const u=Math.min(1,c.airTime/c.flight)
+    c.roll=c.rotation*twoPi*u*u*(3-2*u)
+    // Blend back onto the local road tangent before the front axle contacts
+    // the road. The dampers carry the remaining dive and rebound on landing.
+    const clearance=clamp(c.height/.98,0,1)
+    c.pitch=((c.launchPitch??.14)*(1-u)-.155*u+relativeGrade)*clearance**2*(3-2*clearance)
+    if(c.height<=0) {
+      c.jump=false
+      c.stunt=false
+      c.height=c.roll=c.pitch=c.vertical=0
+      c.landing=1
+      if(!coasting){
+        c.boost=Math.min(1,c.boost+(c.rotation?.25:.09))
+        c.score+=Math.round(100*c.airTime)+(c.rotation?500:0)
+      }
+      c.airTime=0
+    }
+  }
+
+  rank() {
+    const order=[...this.cars].sort((a,b)=>a.finished&&b.finished ? a.finishTime-b.finishTime : b.distance-a.distance)
+    order.forEach((c,i)=>c.rank=i+1)
+  }
+
+  // The finish camera gets motion without a second race clock. No AI,
+  // race ranking, scoring or checkpoint updates occur during this sequence.
+  coast(dt){
+    if(!this.finished||!(dt>0)||!Number.isFinite(dt))return
+    let left=Math.min(dt,3.5-this.coastTime)
+    while(left>1e-9){
+      const step=Math.min(left,1/120)
+      this.coastTime=Math.min(3.5,this.coastTime+step);left-=step
+      for(const c of this.cars){
+        if(c.wreck){this.spinOut(c,step,true);continue}
+        const d=wrap(c.distance,this.track.length),advance=c.speed*step
+        c.speed=Math.max(0,c.speed-step*(3.5+c.speed*.15))
+        c.distance+=advance
+        this.followLane(c,d,d+advance,step)
+        if(c.finished)c.offset=damp(c.offset,0,2.8,step)
+        c.nitro=c.drift=c.draft=false
+        c.steer=damp(c.steer,0,5,step);c.yaw=damp(c.yaw,0,5,step)
+        c.throttle=damp(c.throttle,0,7,step);c.rpm=damp(c.rpm,900,.85,step)
+        c.hit=Math.max(0,c.hit-step*1.9);c.landing=Math.max(0,c.landing-step*3.6)
+        c.loadX=damp(c.loadX,0,6,step);c.loadZ=damp(c.loadZ,-.23,6,step)
+        this.jump(c,step,d,d+advance,true)
+        suspension(c,this.specs[c.id],this.track,d+advance,step)
+      }
+    }
+    if(this.coastTime>3.5-1e-8)this.coastTime=3.5
+  }
+
+  step(dt,input={}) {
+    if(this.finished || !(dt>0) || !Number.isFinite(dt)) return
+    if(dt>1/100){
+      const n=Math.ceil(dt*120)
+      for(let i=0;i<n;i++)this.step(dt/n,input)
+      return
+    }
+    this.time+=dt
+    const t=this.track
+    for(const c of this.cars) {
+      if(c.finished) {
+        // Slow down beyond the finish gantry, out of the remaining grid's way.
+        c.distance+=c.speed*dt
+        c.speed=Math.max(0,c.speed-10*dt)
+        c.nitro=false
+      } else this.stepCar(c,dt,input)
+    }
+    for(let i=0;i<this.cars.length;i++) {
+      const a=this.cars[i]
+      if(a.finished || a.wreck || a.recovery>0) continue
+      for(let j=i+1;j<this.cars.length;j++) {
+        const b=this.cars[j]
+        if(a.wreck)break
+        if(b.finished || b.wreck || b.recovery>0 || Math.abs(a.height-b.height)>1.2) continue
+        const ahead=wrap(a.distance-b.distance+t.length*.5,t.length)-t.length*.5
+        const dx=a.offset-b.offset
+        if(Math.abs(ahead)>4.4 || Math.abs(dx)>1.95) continue
+        const side=dx>0?1:-1
+        const back=ahead>0?b:a, front=back===b?a:b
+        if (Math.abs(ahead)>3.15 && Math.abs(dx)<1.45) {
+          const impact=back.speed-front.speed
+          if (impact>0) {
+            const ma=this.specs[back.id].mass,mb=this.specs[front.id].mass
+            const transfer=impact*ma/(ma+mb)*.67
+            if(back.speed>44&&(impact>=28||back.nitro&&impact>14)){
+              const side=Math.sign(back.offset-front.offset)||(front.id%2?1:-1)
+              front.speed+=transfer
+              this.wreckCar(front,side,impact/42,back.id,impact)
+              if(impact>45&&!back.nitro)this.wreckCar(back,-side,impact/58,null,impact)
+              else this.impact(back,.39,0,impact)
+              continue
+            }
+            if(impact>5)this.impact(back,impact*.025,0,impact)
+            front.speed=Math.min(102,front.speed+transfer)
+            back.speed=Math.max(0,front.speed-.6)
+          }
+          back.distance=Math.max(back.gate,back.distance-(4.4-Math.abs(ahead)))
+        } else {
+          const push=(1.95-Math.abs(dx))*.51
+          const relative=(b.lateral-a.lateral)*side
+          const attacker=-a.lateral*side+(a.nitro?4:0)>b.lateral*side+(b.nitro?4:0)?a:b
+          const victim=attacker===a?b:a
+          const shoveSide=attacker===a?-side:side
+          const impulse=relative+(attacker.nitro?3.5:0)
+          if(impulse>5&&attacker.speed>29){
+            victim.shove={side:shoveSide,source:attacker.id,until:this.time+.74,force:impulse}
+            if(impulse>17&&attacker.speed>49){
+              this.wreckCar(victim,-shoveSide,impulse/24,attacker.id,relative)
+              this.impact(attacker,.38,shoveSide,relative)
+              continue
+            }
+          }
+          if(relative>4){
+            this.impact(a,relative*.044,-side,relative)
+            this.impact(b,relative*.044,side,relative)
+          }
+          const share=this.specs[a.id].mass/(this.specs[a.id].mass+this.specs[b.id].mass)
+          a.offset+=push*side*2*(1-share)
+          b.offset-=push*side*2*share
+          a.lateral=side*2.4
+          b.lateral=-side*2.4
+          if(impulse>5&&attacker.speed>29)victim.lateral=shoveSide*Math.min(16,impulse*.86+2)
+        }
+      }
+    }
+    this.rank()
+    if(this.finished)for(const car of this.cars)car.finishDistance=car.distance
+  }
+}

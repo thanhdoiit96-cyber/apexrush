@@ -1,0 +1,101 @@
+{
+  "metrics": [
+    {
+      "id": 0,
+      "fps": 37.95866722897753,
+      "calls": 6506,
+      "frameCalls": 18,
+      "drawCalls": 628,
+      "triangles": 1439658,
+      "points": 0,
+      "lines": 0,
+      "timestamp": 0,
+      "backend": "WebGL 2"
+    },
+    {
+      "id": 1,
+      "fps": 29.1860339422295,
+      "calls": 7664,
+      "frameCalls": 16,
+      "drawCalls": 323,
+      "triangles": 1338898,
+      "points": 0,
+      "lines": 0,
+      "timestamp": 0,
+      "backend": "WebGL 2"
+    },
+    {
+      "id": 2,
+      "fps": 45.1505016722408,
+      "calls": 9160,
+      "frameCalls": 18,
+      "drawCalls": 624,
+      "triangles": 2688918,
+      "points": 0,
+      "lines": 0,
+      "timestamp": 0,
+      "backend": "WebGL 2"
+    },
+    {
+      "id": 3,
+      "fps": 66.32277081834498,
+      "calls": 10978,
+      "frameCalls": 18,
+      "drawCalls": 619,
+      "triangles": 1443336,
+      "points": 0,
+      "lines": 0,
+      "timestamp": 0,
+      "backend": "WebGL 2"
+    },
+    {
+      "id": 4,
+      "fps": 102.46679316888046,
+      "calls": 12990,
+      "frameCalls": 16,
+      "drawCalls": 324,
+      "triangles": 1068300,
+      "points": 0,
+      "lines": 0,
+      "timestamp": 0,
+      "backend": "WebGL 2"
+    },
+    {
+      "id": 5,
+      "fps": 107.87055533327859,
+      "calls": 15096,
+      "frameCalls": 16,
+      "drawCalls": 312,
+      "triangles": 806274,
+      "points": 0,
+      "lines": 0,
+      "timestamp": 0,
+      "backend": "WebGL 2"
+    },
+    {
+      "id": 6,
+      "fps": 56.71077504708148,
+      "calls": 16942,
+      "frameCalls": 18,
+      "drawCalls": 565,
+      "triangles": 1142768,
+      "points": 0,
+      "lines": 0,
+      "timestamp": 0,
+      "backend": "WebGL 2"
+    },
+    {
+      "id": 7,
+      "fps": 99.48415622751747,
+      "calls": 18854,
+      "frameCalls": 16,
+      "drawCalls": 339,
+      "triangles": 1851866,
+      "points": 0,
+      "lines": 0,
+      "timestamp": 0,
+      "backend": "WebGL 2"
+    }
+  ],
+  "errors": []
+}

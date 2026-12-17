@@ -1,0 +1,680 @@
+{
+  "sampleRate": 48000,
+  "context": "running",
+  "results": [
+    {
+      "id": 0,
+      "car": "Vesper R9",
+      "sites": [
+        {
+          "distance": 124,
+          "offset": -54
+        },
+        {
+          "distance": 1986,
+          "offset": 54
+        }
+      ],
+      "maxRPM": 7955,
+      "gridRPM": 4077,
+      "shifts": 6,
+      "topGear": 6,
+      "tires": {
+        "gravel": 0,
+        "spray": 0.2266579121351242,
+        "rubber": 0.17365004122257233,
+        "pitch": 0.7850674986839294,
+        "front": 0.14788047969341278,
+        "clutch": 0.1624000072479248
+      },
+      "driving": {
+        "frames": 18688,
+        "rmsL": 0.116661,
+        "rmsR": 0.118272,
+        "peak": 0.509388,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.898522
+      },
+      "stress": {
+        "frames": 19200,
+        "rmsL": 0.13007,
+        "rmsR": 0.11926,
+        "peak": 0.624061,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.778094
+      },
+      "muted": {
+        "frames": 5248,
+        "rmsL": 0,
+        "rmsR": 0,
+        "peak": 0,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": null
+      },
+      "resumed": {
+        "frames": 8192,
+        "rmsL": 0.118819,
+        "rmsR": 0.112842,
+        "peak": 0.46386,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.925562
+      }
+    },
+    {
+      "id": 1,
+      "car": "Orion S4",
+      "sites": [
+        {
+          "distance": 83,
+          "offset": -54
+        },
+        {
+          "distance": 1116,
+          "offset": 54
+        },
+        {
+          "distance": 1979,
+          "offset": -54
+        },
+        {
+          "distance": 2951,
+          "offset": 54
+        }
+      ],
+      "maxRPM": 8012,
+      "gridRPM": 4077,
+      "shifts": 4,
+      "topGear": 5,
+      "tires": {
+        "gravel": 0.5469642281532288,
+        "spray": 0.02820214256644249,
+        "rubber": 0.19829849898815155,
+        "pitch": 0.9902213215827942,
+        "front": 0.3584297001361847,
+        "clutch": 0.1624000072479248
+      },
+      "driving": {
+        "frames": 15744,
+        "rmsL": 0.11364,
+        "rmsR": 0.131895,
+        "peak": 0.527905,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.893734
+      },
+      "stress": {
+        "frames": 18816,
+        "rmsL": 0.127741,
+        "rmsR": 0.109135,
+        "peak": 0.693486,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.80424
+      },
+      "muted": {
+        "frames": 5248,
+        "rmsL": 0,
+        "rmsR": 0,
+        "peak": 0,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": null
+      },
+      "resumed": {
+        "frames": 9216,
+        "rmsL": 0.106816,
+        "rmsR": 0.114943,
+        "peak": 0.451539,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.858858
+      }
+    },
+    {
+      "id": 2,
+      "car": "Forge 440",
+      "sites": [
+        {
+          "distance": 83,
+          "offset": -54
+        },
+        {
+          "distance": 1186,
+          "offset": 54
+        },
+        {
+          "distance": 2105,
+          "offset": -54
+        },
+        {
+          "distance": 3138,
+          "offset": 54
+        }
+      ],
+      "maxRPM": 8050,
+      "gridRPM": 4077,
+      "shifts": 4,
+      "topGear": 5,
+      "tires": {
+        "gravel": 0.295744389295578,
+        "spray": 0.10269308090209961,
+        "rubber": 0.2179398387670517,
+        "pitch": 0.7032663822174072,
+        "front": 0.27939921617507935,
+        "clutch": 0.1624000072479248
+      },
+      "driving": {
+        "frames": 15872,
+        "rmsL": 0.11791,
+        "rmsR": 0.12597,
+        "peak": 0.557591,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.881231
+      },
+      "stress": {
+        "frames": 18304,
+        "rmsL": 0.131084,
+        "rmsR": 0.121543,
+        "peak": 0.629653,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.80192
+      },
+      "muted": {
+        "frames": 5248,
+        "rmsL": 0,
+        "rmsR": 0,
+        "peak": 0,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": null
+      },
+      "resumed": {
+        "frames": 8192,
+        "rmsL": 0.108946,
+        "rmsR": 0.108823,
+        "peak": 0.472765,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.944184
+      }
+    },
+    {
+      "id": 3,
+      "car": "Sirocco V",
+      "sites": [
+        {
+          "distance": 83,
+          "offset": -39
+        },
+        {
+          "distance": 744,
+          "offset": 39
+        },
+        {
+          "distance": 1358,
+          "offset": -39
+        },
+        {
+          "distance": 2071,
+          "offset": 39
+        }
+      ],
+      "maxRPM": 8072,
+      "gridRPM": 4077,
+      "shifts": 3,
+      "topGear": 4,
+      "tires": {
+        "gravel": 0.08212720602750778,
+        "spray": 0.028209464624524117,
+        "rubber": 0.32938042283058167,
+        "pitch": 1.1135430335998535,
+        "front": 0.35842165350914,
+        "clutch": 0.1624000072479248
+      },
+      "driving": {
+        "frames": 15360,
+        "rmsL": 0.145148,
+        "rmsR": 0.126311,
+        "peak": 0.640678,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.868435
+      },
+      "stress": {
+        "frames": 18688,
+        "rmsL": 0.137792,
+        "rmsR": 0.122933,
+        "peak": 0.703989,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.779189
+      },
+      "muted": {
+        "frames": 5248,
+        "rmsL": 0,
+        "rmsR": 0,
+        "peak": 0,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": null
+      },
+      "resumed": {
+        "frames": 8704,
+        "rmsL": 0.124285,
+        "rmsR": 0.116994,
+        "peak": 0.453416,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.944559
+      }
+    },
+    {
+      "id": 4,
+      "car": "Kestrel GT",
+      "sites": [
+        {
+          "distance": 154,
+          "offset": 32
+        }
+      ],
+      "maxRPM": 8058,
+      "gridRPM": 4077,
+      "shifts": 5,
+      "topGear": 5,
+      "tires": {
+        "gravel": 0.16434746980667114,
+        "spray": 0.028213590383529663,
+        "rubber": 0.30619004368782043,
+        "pitch": 0.9457069635391235,
+        "front": 0.3584177792072296,
+        "clutch": 0.1624000072479248
+      },
+      "driving": {
+        "frames": 15360,
+        "rmsL": 0.127349,
+        "rmsR": 0.125551,
+        "peak": 0.557825,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.83709
+      },
+      "stress": {
+        "frames": 18688,
+        "rmsL": 0.132855,
+        "rmsR": 0.11914,
+        "peak": 0.633734,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.797604
+      },
+      "muted": {
+        "frames": 5248,
+        "rmsL": 0,
+        "rmsR": 0,
+        "peak": 0,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": null
+      },
+      "resumed": {
+        "frames": 8192,
+        "rmsL": 0.118357,
+        "rmsR": 0.111021,
+        "peak": 0.433819,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.875852
+      }
+    },
+    {
+      "id": 5,
+      "car": "Lyra X",
+      "sites": [
+        {
+          "distance": 83,
+          "offset": -54
+        },
+        {
+          "distance": 1451,
+          "offset": 54
+        },
+        {
+          "distance": 2575,
+          "offset": -54
+        },
+        {
+          "distance": 3839,
+          "offset": 54
+        }
+      ],
+      "maxRPM": 8139,
+      "gridRPM": 4077,
+      "shifts": 5,
+      "topGear": 6,
+      "tires": {
+        "gravel": 0.4266320466995239,
+        "spray": 0.02820214256644249,
+        "rubber": 0.23223327100276947,
+        "pitch": 1.0230909585952759,
+        "front": 0.3584297001361847,
+        "clutch": 0.1624000072479248
+      },
+      "driving": {
+        "frames": 15872,
+        "rmsL": 0.124387,
+        "rmsR": 0.129465,
+        "peak": 0.471997,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.93905
+      },
+      "stress": {
+        "frames": 19200,
+        "rmsL": 0.13944,
+        "rmsR": 0.119411,
+        "peak": 0.593289,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.818747
+      },
+      "muted": {
+        "frames": 5376,
+        "rmsL": 0,
+        "rmsR": 0,
+        "peak": 0,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": null
+      },
+      "resumed": {
+        "frames": 8576,
+        "rmsL": 0.12593,
+        "rmsR": 0.125857,
+        "peak": 0.51672,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.884394
+      }
+    },
+    {
+      "id": 6,
+      "car": "Flux E6",
+      "sites": [
+        {
+          "distance": 83,
+          "offset": -54
+        },
+        {
+          "distance": 1067,
+          "offset": 54
+        },
+        {
+          "distance": 1893,
+          "offset": -54
+        },
+        {
+          "distance": 2822,
+          "offset": 54
+        }
+      ],
+      "maxRPM": 5268,
+      "gridRPM": 900,
+      "shifts": 0,
+      "topGear": 1,
+      "tires": {
+        "gravel": 0.30130380392074585,
+        "spray": 0.028213590383529663,
+        "rubber": 0.2675670385360718,
+        "pitch": 0.8906102180480957,
+        "front": 0.3584177792072296,
+        "clutch": 0
+      },
+      "driving": {
+        "frames": 15872,
+        "rmsL": 0.125164,
+        "rmsR": 0.134182,
+        "peak": 0.611924,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.797428
+      },
+      "stress": {
+        "frames": 18688,
+        "rmsL": 0.136671,
+        "rmsR": 0.121762,
+        "peak": 0.624586,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.828483
+      },
+      "muted": {
+        "frames": 5248,
+        "rmsL": 0,
+        "rmsR": 0,
+        "peak": 0,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": null
+      },
+      "resumed": {
+        "frames": 8192,
+        "rmsL": 0.131768,
+        "rmsR": 0.125807,
+        "peak": 0.498321,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.926718
+      }
+    },
+    {
+      "id": 7,
+      "car": "Vesper LM",
+      "sites": [
+        {
+          "distance": 83,
+          "offset": -24
+        },
+        {
+          "distance": 1328,
+          "offset": 24
+        },
+        {
+          "distance": 3512,
+          "offset": 24
+        }
+      ],
+      "maxRPM": 8036,
+      "gridRPM": 4077,
+      "shifts": 5,
+      "topGear": 5,
+      "tires": {
+        "gravel": 0.48195382952690125,
+        "spray": 0.028211597353219986,
+        "rubber": 0.2166653424501419,
+        "pitch": 1.0095430612564087,
+        "front": 0.3584217131137848,
+        "clutch": 0.1624000072479248
+      },
+      "driving": {
+        "frames": 14848,
+        "rmsL": 0.113327,
+        "rmsR": 0.135944,
+        "peak": 0.647121,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.885742
+      },
+      "stress": {
+        "frames": 19200,
+        "rmsL": 0.135551,
+        "rmsR": 0.124629,
+        "peak": 0.641885,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.822761
+      },
+      "muted": {
+        "frames": 4736,
+        "rmsL": 0,
+        "rmsR": 0,
+        "peak": 0,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": null
+      },
+      "resumed": {
+        "frames": 9216,
+        "rmsL": 0.115479,
+        "rmsR": 0.118104,
+        "peak": 0.473784,
+        "clips": 0,
+        "invalid": 0,
+        "correlation": 0.880564
+      }
+    }
+  ],
+  "direction": {
+    "left": {
+      "frames": 15872,
+      "rmsL": 0.043745,
+      "rmsR": 0.024337,
+      "peak": 0.22157,
+      "clips": 0,
+      "invalid": 0,
+      "correlation": 0.184654
+    },
+    "right": {
+      "frames": 15872,
+      "rmsL": 0.024198,
+      "rmsR": 0.04348,
+      "peak": 0.217,
+      "clips": 0,
+      "invalid": 0,
+      "correlation": 0.215288
+    }
+  },
+  "panners": [
+    "HRTF",
+    "HRTF",
+    "HRTF",
+    "HRTF",
+    "HRTF",
+    "HRTF"
+  ],
+  "tunnel": {
+    "leftDelayMs": 87.46758103370667,
+    "rightDelayMs": 40.821101516485214,
+    "returnGain": 0.2647152245044708
+  },
+  "open": {
+    "leftDelayMs": 126.61002576351166,
+    "rightDelayMs": 79.96682077646255,
+    "returnGain": 0.08127909898757935
+  },
+  "wrecks": {
+    "once": true,
+    "blast": {
+      "frames": 9088,
+      "rmsL": 0.241738,
+      "rmsR": 0.246874,
+      "peak": 0.769828,
+      "clips": 0,
+      "invalid": 0,
+      "correlation": 0.68843
+    },
+    "fireLevels": [
+      0.6100000143051147,
+      0.3700000047683716,
+      0.3700000047683716,
+      0.3700000047683716,
+      0.3700000047683716,
+      0.3700000047683716
+    ],
+    "fire": {
+      "frames": 10112,
+      "rmsL": 0.071543,
+      "rmsR": 0.041252,
+      "peak": 0.256092,
+      "clips": 0,
+      "invalid": 0,
+      "correlation": 0.363369
+    },
+    "cool": [
+      0.00035775138530880213,
+      0.00021699658827856183,
+      0.00021699658827856183,
+      0.00020394822058733553,
+      0.00020394822058733553,
+      0.00020394822058733553
+    ],
+    "tail": {
+      "frames": 125696,
+      "rmsL": 0.134088,
+      "rmsR": 0.133451,
+      "peak": 0.696801,
+      "clips": 0,
+      "invalid": 0,
+      "correlation": 0.405705
+    }
+  },
+  "finish": {
+    "unique": true,
+    "paused": true,
+    "duration": 3.3,
+    "precomputed": 3,
+    "startCostMs": 0.10000000149011612,
+    "music": {
+      "frames": 158464,
+      "rmsL": 0.102007,
+      "rmsR": 0.103569,
+      "peak": 0.483997,
+      "clips": 0,
+      "invalid": 0,
+      "correlation": 0.898228
+    },
+    "coast": 3.5,
+    "ended": true,
+    "master": {
+      "frames": 197376,
+      "rmsL": 0.108528,
+      "rmsR": 0.109691,
+      "peak": 0.549315,
+      "clips": 0,
+      "invalid": 0,
+      "correlation": 0.887665
+    },
+    "muted": {
+      "frames": 8192,
+      "rmsL": 0,
+      "rmsR": 0,
+      "peak": 0,
+      "clips": 0,
+      "invalid": 0,
+      "correlation": null
+    },
+    "variantCount": 3,
+    "restartPlaying": true
+  },
+  "remaining": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "errors": [],
+  "edge": "159.0.4402.55",
+  "notes": "Real Race inputs advance at accelerated time. Stress uses injected telemetry. Direction is measured directly at one HRTF emitter. Output is digital, with no loudspeaker or headphone assessment."
+}

@@ -1,0 +1,42 @@
+import {readFileSync,readdirSync,statSync,existsSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
+import {basename,dirname,join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import assert from 'node:assert/strict'
+
+const root=fileURLToPath(new URL('../',import.meta.url))
+const read=file=>readFileSync(join(root,file))
+const hash=data=>createHash('sha256').update(data).digest('hex')
+const zip=process.argv[2]||'ApexRush-2.1-Windows.zip'
+assert.match(zip,/^ApexRush-[\w.-]+\.zip$/)
+const out=join(root,zip)
+assert.ok(!existsSync(out),'Use a new ZIP name to retain the existing release')
+const files=['Play Apex Rush.cmd','Open Blender MCP.cmd','index.html','package.json','package-lock.json','THREE-LICENSE.txt','README.md','PROGRESS.md','.gitignore']
+function include(dir){
+ for(const item of readdirSync(join(root,dir),{withFileTypes:true})){
+  const name=dir+'/'+item.name
+  if(item.isDirectory()&&item.name!=='__pycache__')include(name)
+  else if(item.isFile()&&!/\.(blend1|log|pyc)$/.test(item.name))files.push(name)
+ }
+}
+for(const dir of ['src','public','dist','tools','test'])include(dir)
+for(const file of readdirSync(join(root,'evidence'))){
+ if(/\.json$/.test(file)||/^(garage|engine|tune|tracks|ramps|live|real-finish|grid|charge|tunnel|contact|stunt|quality-0|quality-2|close-camera|nitro|vfx-[\w-]+|career-[\w-]+)\.jpg$/.test(file))files.push('evidence/'+file)
+}
+for(const file of ['gate.glb','light.glb','vesper.glb'])assert.equal(hash(read('dist/'+file)),hash(read('public/'+file)),file)
+const mtime=file=>statSync(join(root,file)).mtimeMs
+const built=mtime('dist/index.html')
+for(const file of files.filter(f=>f.startsWith('src/')||f==='index.html'))assert.ok(mtime(file)<=built,'Rebuild after changing '+file)
+for(const report of ['profile','gl-profile','features','options','audio-v21','lap','career']){
+ const result=JSON.parse(read('evidence/'+report+'.json'))
+ assert.deepEqual(result.errors,[])
+ if(report.endsWith('profile'))assert.equal(result.metrics.length,8)
+}
+const tar=(...args)=>execFileSync('tar.exe',args,{cwd:dirname(root),windowsHide:true,maxBuffer:16*1024*1024})
+const entries=files.map(file=>basename(root)+'/'+file)
+tar('-acf',out,...entries)
+const names=tar('-tf',out).toString().trim().split(/\r?\n/)
+assert.deepEqual(names.toSorted(),entries.toSorted())
+for(let i=0;i<files.length;i++)assert.equal(hash(tar('-xOf',out,entries[i])),hash(read(files[i])),entries[i])
+console.log({out,verified:files.length,bytes:statSync(out).size,sha256:hash(read(zip))})

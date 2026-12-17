@@ -1,0 +1,279 @@
+import * as T from 'three/webgpu'
+import './career.css'
+import {events,studio,shadow} from './lighting.js'
+import {lights} from './sky.js'
+import {cars,createCar,installEngine} from './cars.js'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {cinema,collisionLens} from './cinema.js'
+import {createWorld} from './world.js'
+import {createRoad} from './road.js'
+import {createFX} from './fx.js'
+import {trackLife} from './trackLife.js'
+import {AudioEngine} from './audio.js'
+import {Race} from './race.js'
+import {$,menu,courses,mapPainter,modal,format,settings as s} from './ui.js'
+import {LM} from './career.js'
+import {resetDisplay,showProgress,crossLine,dolly,showResults} from './raceDisplay.js'
+const params=new URLSearchParams(location.search)
+const audio=new AudioEngine(),keys=new Set()
+const camera=new T.PerspectiveCamera(35,innerWidth/innerHeight,.08,2600)
+const renderer=new T.WebGPURenderer({canvas:$('view'),antialias:true,forceWebGL:params.has('gl'),powerPreference:'high-performance'})
+const showError=e=>{
+ console.error(e)
+ $('boot').hidden=false
+ $('boot').querySelector('span').textContent='Không tải được cảnh • '+(e?.message||e)
+}
+window.addEventListener('unhandledrejection',e=>showError(e.reason))
+let showroom,model,world,road,fx,life,lighting,race,scene,vehicles,radar,ui,backend
+let mode='loading',time=0,angle=.79,dragX=null,camIndex=0,remaining=3,prev=0,lastBeat=4,acc=0
+let frozen='race',snap=true,anim=0
+let display,film,inspect=false,inspectAngle=.18,light,look=0,sway=0,heave=0,bank=0,forkSlope=0
+let camDistance=6.22,camHeight=2.22,inspectMix=0,lastMenuTime=0
+const lens=collisionLens($('impact'))
+const dir=new T.Vector3(),target=new T.Vector3(),aim=new T.Vector3(),up=new T.Vector3(0,1,0)
+function resize(){
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
+ renderer.setPixelRatio(Math.min(devicePixelRatio,[.77,1,1.55][s.quality],2200/innerWidth))
+ renderer.setSize(innerWidth,innerHeight,false)
+}
+function dispose(group){
+ const resources=new Set()
+ group.traverse(o=>{
+  if(o.geometry)resources.add(o.geometry)
+  if(o.isInstancedMesh)resources.add(o)
+  if(o.shadow)resources.add(o.shadow)
+  for(const m of [].concat(o.material||[])){
+   resources.add(m);for(const t of Object.values(m))if(t?.isTexture)resources.add(t)
+  }
+ })
+ group.environment?.dispose()
+ resources.forEach(o=>o.dispose?.())
+}
+function changeCar(){
+ inspect=false;inspectMix=0;$('inspect').hidden=s.car!==0&&s.car!==LM
+ if(model){showroom.remove(model.root);dispose(model.root)}
+ model=createCar(s.car,s.tune);showroom.add(model.root)
+}
+function drawMenu(){
+ camera.up.copy(up)
+ camera.clearViewOffset()
+ const wide=camera.aspect>=1
+ const expanded=!$('quick').hidden
+ const range=Math.max(6.65,12.65/camera.aspect)*(wide?(expanded?1.13:1):.79)
+ const theta=angle+Math.sin(time*.21)*.062
+ camera.fov=34;camera.position.set(range*Math.sin(theta),1.66+Math.sin(time*.31)*.07,range*Math.cos(theta))
+ camera.lookAt(0,.62,0);camera.setViewOffset(innerWidth,innerHeight,wide?-innerWidth*(expanded?.19:.16):0,wide?0:-innerHeight*.12,innerWidth,innerHeight)
+ const dt=Math.min(.08,time-lastMenuTime);lastMenuTime=time
+ inspectMix=T.MathUtils.damp(inspectMix,inspect?1:0,9.6,dt)
+ const lid=model.root.getObjectByName('Inspection canopy')
+ if(lid)lid.visible=!inspect
+ light.intensity=1.37*inspectMix
+ $('inspect').textContent=inspect?'Đóng khoang V10':'Mở khoang V10'
+ if(inspectMix>.0001){
+  const r=Math.max(1,1.5/camera.aspect)
+  const t=inspectMix*inspectMix*(3-2*inspectMix)
+  const turn=Math.atan2(Math.sin(inspectAngle-theta),Math.cos(inspectAngle-theta))
+  const phi=theta+turn*t,dist=T.MathUtils.lerp(range,r*.64,t)
+  camera.position.set(dist*Math.sin(phi),T.MathUtils.lerp(camera.position.y,.79+r*1.82,t)+.5*Math.sin(Math.PI*t),1.65*t+dist*Math.cos(phi))
+  camera.lookAt(0,.62+.19*t,1.65*t)
+ }
+ display.draw()
+}
+function initRace(){
+ race=new Race(courses[s.track],{...cars[s.car],index:s.car},s.laps,s.difficulty,s.career.upgrades[s.car])
+ resetDisplay()
+ radar=mapPainter($('radar'),race.track)
+ remaining=3;acc=0;snap=true;lastBeat=4
+ lens(0,null,false)
+ $('count').textContent='3';$('hud').hidden=false;$('home').hidden=true
+ camera.clearViewOffset();mode='count';prev=performance.now()
+ audio.mute(s.muted)
+}
+async function start(){
+ if(mode!=='home')return
+ mode='loading';keys.clear();$('boot').hidden=false
+ $('boot').querySelector('span').textContent='Đang chuẩn bị đường đua • '+events[s.track][0]
+ audio.start(s.track,s.car);audio.mute(true)
+ await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+ const t=courses[s.track],q=s.quality
+ scene=new T.Scene()
+ lighting=lights(scene,t.id,q,renderer.backend.isWebGPUBackend)
+ world=createWorld(scene,t,q)
+ road=await createRoad(scene,t,q,world.inTunnel)
+ fx=createFX(scene,t,q,world.inTunnel)
+ life=trackLife(scene,t)
+ const paint=['#ff6a10','#27b7ff','#fff5e9','#df2748','#96d839','#773fc7']
+ vehicles=paint.map((color,i)=>{
+  const v=i?createCar((s.car+i)%7,{color,spoiler:i%2===0,livery:i===3},true):createCar(s.car,s.tune,false,t.id)
+  const group=new T.Group();group.add(v.root);scene.add(group)
+  return {...v,group,shadow:shadow(scene)}
+ })
+ film=cinema(renderer,scene,camera,t.id,q)
+ initRace();drawRace(0);$('boot').hidden=true;prev=performance.now()
+}
+function home(){
+ audio.stop();keys.clear();mode='home'
+ $('hud').hidden=true;$('home').hidden=false;$('overlay').hidden=true
+ if(scene){film.dispose();film=null;road?.dispose();dispose(scene);scene=world=road=fx=life=vehicles=lighting=race=radar=null}
+ ui.tab(0);drawMenu()
+}
+function restart(){
+ keys.clear()
+ audio.stop();audio.start(s.track,s.car)
+ // The effect pool clears when its race clock rolls back.
+ initRace()
+}
+function resume(){
+ mode=frozen;prev=performance.now();keys.clear();audio.pause(false);audio.mute(s.muted);$('overlay').hidden=true
+}
+function pause(){
+ if(mode==='paused')return resume()
+ if(!['race','count','coast'].includes(mode))return
+ audio.pause(true)
+ frozen=mode;mode='paused';keys.clear();audio.mute(true)
+ modal('<h3>Tạm dừng</h3><p>'+events[s.track][0]+' · '+format(race.time)+'</p><p>W / ↑ ga &nbsp; S / ↓ phanh &nbsp; A D / ← → lái</p><p>Space drift · Shift nitro · R cứu xe · C camera</p>',[['Tiếp tục',resume,'primary'],['Đua lại',restart],['Về garage',home]])
+}
+function finish(){
+ mode='done';audio.stop();keys.clear()
+ showResults(race,[['Chặng tiếp theo',()=>{s.track=(s.track+1)%8;home();start()},'primary'],['Nâng cấp',()=>{home();ui.shop()}],['Đua lại',restart],['Về garage',home]])
+}
+function updateHUD(p){
+ $('rank').textContent=p.rank;$('lap').textContent='VÒNG '+p.lap+' / '+s.laps+'　•　'+events[s.track][0]
+ $('speed').textContent=Math.round(p.speed*3.6)
+ $('gear').textContent=p.gear||1
+ $('rpm').style.clipPath='inset(0 '+Math.max(0,100-(p.rpm||900)/85)+'% 0 0)'
+ $('fuel').style.transform='scaleX('+p.boost+')'
+ $('timer').textContent=format(race.time)
+ $('guide').hidden=race.time>6
+ $('count').textContent=mode==='count'?Math.ceil(remaining):race.time<.75?'GO!':''
+ const d=p.distance%race.track.length
+ const f=race.track.forks.find(f=>f.start-d<90&&d<f.entry)
+ const label=f?.type==='charge'?'NẠP NITRO':'LỐI TẮT'
+ const charge=p.fork?.type==='charge'
+ const r=race.track.ramps.find(r=>r.start-d<70&&d<r.start)
+ const charging=charge?(p.speed<=3?'TĂNG GA ĐỂ NẠP':p.boost>=.999?'NITRO ĐẦY':'NẠP NITRO'):'ĐƯỜNG TẮT'
+ $('message').textContent=p.jump?(p.rotation?'BARREL ROLL':'AIR TIME')+'  '+p.airTime.toFixed(1)+' s':p.drift?'DRIFT  '+p.driftTime.toFixed(1)+' s':p.branch?charging:f?(f.side>0?label+'  ❯❯':'❮❮  '+label):r?(r.offset>0?'DỐC NHẢY  ❯':'❮  DỐC NHẢY'):p.nitro?'NITRO':p.draft?'NÚP GIÓ':''
+ radar(race.cars)
+ showProgress(race,p)
+}
+function drawRace(dt){
+ const t=race.track,p=race.cars[0],here=t.sample(p.distance,p.offset)
+ for(const c of race.cars){
+  const v=vehicles[c.id],o=v.group,sh=v.shadow
+  const a=c.id?t.sample(c.distance,c.offset):here
+  o.visible=sh.visible=a.pos.distanceToSquared(here.pos)<300**2
+  if(!o.visible)continue
+  const heading=Math.atan2(-a.forward.x,-a.forward.z),grade=Math.asin(a.forward.y)
+  o.position.copy(a.pos);o.position.y+=c.height+.022
+  o.rotation.set(grade+c.pitch,heading-c.yaw+c.spin,c.roll+c.wreckRoll,'YXZ')
+  // Rotate around the center of mass during a roll, keeping wheels on the road at rest.
+  v.root.position.y=-.52
+  o.position.y+=.52
+  v.update(dt,{...c,time})
+  sh.position.copy(a.pos);sh.position.y+=.025+(c.ramp?c.height:0)
+  sh.rotation.set(grade-Math.PI/2+(c.ramp?c.pitch:0),heading-c.yaw+c.spin,0,'YXZ')
+  sh.material.opacity=1/(1+c.height*.7)
+ }
+ const ahead=t.sample(p.distance+Math.max(7,p.speed*.19),p.offset)
+ dir.copy(here.forward).lerp(ahead.forward,.22).normalize()
+ const follow=(a,b,speed)=>snap?b:T.MathUtils.damp(a,b,speed,dt)
+ const f=p.fork,d=p.distance%t.length
+ forkSlope=follow(forkSlope,f?(f.offset(d+6)-f.offset(d-6))/12:0,10)
+ dir.addScaledVector(here.right,forkSlope*.78).normalize()
+ sway=follow(sway,-p.steer*.32-p.yaw*1.25,6)
+ heave=follow(heave,p.height*.71-p.landing*.32,13)
+ bank=follow(bank,p.steer*.023+T.MathUtils.clamp((p.loadX||0)*.012,-.034,.034),5)
+ look=follow(look,p.steer*.43+ahead.forward.dot(here.right)*2.25,9)
+ if(p.recovery>1.64)snap=true
+ camDistance=follow(camDistance,p.wreck?9.55:[6.22,8.9,5.36][camIndex],p.wreck?5:9)
+ camHeight=follow(camHeight,p.wreck?3.85:[2.22,3.55,1.61][camIndex],p.wreck?5:9)
+ target.copy(here.pos).addScaledVector(dir,-camDistance).addScaledVector(here.right,sway)
+ target.y+=camHeight+heave
+ const shake=p.hit*.085+(p.nitro?.018:0)
+ target.y+=shake*Math.sin(time*103)
+ camera.position.copy(target)
+ aim.copy(here.pos).addScaledVector(dir,11).addScaledVector(here.right,look)
+ aim.y+=.84+p.height*.9
+ if(p.wreck)aim.addScaledVector(dir,-9*T.MathUtils.smoothstep(p.wreck.age,0,.58))
+ camera.up.copy(up).addScaledVector(here.right,bank);camera.lookAt(aim)
+ const fov=mode==='coast'?dolly(race,camera,aim,here,p):[55,56,60][camIndex]+p.speed*.105+(p.nitro?6:0)
+ camera.fov=snap?fov:T.MathUtils.damp(camera.fov,fov,6,dt);snap=false;camera.updateProjectionMatrix()
+ const tunnel=world.inTunnel(p.distance)
+ lighting(time,camera,here,p,tunnel,vehicles,race.cars)
+ world.update(dt,time,p.distance,camera,race.time);road.update(dt,time,p.distance);fx.update(dt,time,race,camera)
+ life(dt,race)
+ audio.update(dt,race,tunnel)
+ updateHUD(p);lens(dt,p,s.blood);film.draw(p,tunnel,here.pos.y,vehicles[0].outlets,time)
+}
+function frame(now){
+ const dt=Math.max(0,Math.min(.1,(now-prev)/1000));prev=now
+ if(mode==='loading'||mode==='paused'||mode==='done')return
+ time+=dt
+ if(mode==='home'){if(dragX!==null||now-anim>32){drawMenu();anim=now}return}
+ if(mode==='count'){
+  race.rev(dt,keys.has('KeyW')||keys.has('ArrowUp'))
+  remaining-=dt
+  const beat=Math.max(0,Math.ceil(remaining))
+  if(beat<lastBeat){audio.beep(beat);lastBeat=beat}
+  if(remaining<=0)mode='race'
+ }
+ if(mode==='race'){
+  const held=(...k)=>k.some(x=>keys.has(x))
+  const cmd={gas:held('KeyW','ArrowUp'),brake:held('KeyS','ArrowDown'),steer:+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),drift:held('Space'),nitro:held('ShiftLeft','ShiftRight','KeyN')}
+  acc+=dt
+  while(acc>=1/120){race.step(1/120,cmd);acc-=1/120}
+  if(race.finished){
+   mode='coast';keys.clear()
+   crossLine(race);audio.finish(race.cars[0].rank)
+  }
+ }else if(mode==='coast')race.coast(dt)
+ drawRace(dt)
+ if(mode==='coast'&&race.coastTime>=3.5)finish()
+}
+function bind(){
+ addEventListener('resize',resize)
+ $('view').onpointerdown=e=>{if(mode==='home'){dragX=e.clientX;e.target.setPointerCapture(e.pointerId)}}
+ $('view').onpointermove=e=>{if(dragX!==null){const delta=(e.clientX-dragX)*.008;if(inspect)inspectAngle-=delta;else angle-=delta;dragX=e.clientX}}
+ $('inspect').onclick=()=>{inspect=!inspect;drawMenu()}
+ $('view').onlostpointercapture=()=>dragX=null
+ $('go').onclick=start;$('pause').onclick=pause
+ addEventListener('keydown',e=>{
+  if(e.code==='Escape'){if(mode==='home')$('overlay').hidden=true;else pause();return}
+  if(!$('overlay').hidden)return
+  if(mode==='home'){
+   if(e.code==='Enter'&&e.target.closest('button:not(#go)'))return
+   if(e.code==='Enter'){e.preventDefault();start()}
+   if(e.code==='ArrowLeft'||e.code==='ArrowRight')ui.next(e.code==='ArrowLeft'?-1:1)
+   return
+  }
+  if(mode==='loading'){keys.add(e.code);return}
+  if(mode==='coast'&&!e.repeat&&e.code==='KeyM')$('sound').click()
+  if(mode!=='race'&&mode!=='count')return
+  if(['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault()
+  if(!e.repeat&&e.code==='KeyC')camIndex=(camIndex+1)%3
+  if(!e.repeat&&e.code==='KeyR'&&mode==='race'&&!race.cars[0].wreck){race.respawn();snap=true}
+  if(!e.repeat&&e.code==='KeyM')$('sound').click()
+  keys.add(e.code)
+ })
+ addEventListener('keyup',e=>keys.delete(e.code))
+ addEventListener('blur',()=>{keys.clear();if(['race','count','coast'].includes(mode))pause()})
+ document.querySelectorAll('[data-key]').forEach(b=>{
+  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)}
+  b.onlostpointercapture=()=>keys.delete(b.dataset.key)
+ })
+}
+async function init(){
+ await renderer.init()
+ backend=renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2'
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
+ renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15
+ installEngine((await new GLTFLoader().loadAsync('/vesper.glb')).scene)
+ resize();showroom=studio();changeCar()
+ light=new T.PointLight(0xffefdd,0,3);light.position.set(.32,1.84,1.5);showroom.add(light)
+ display=cinema(renderer,showroom,camera,-1,s.quality)
+ ui=menu(changeCar,()=>{resize();display.dispose();display=cinema(renderer,showroom,camera,-1,s.quality)},audio,backend);bind()
+ mode='home';drawMenu();$('boot').hidden=true
+ if(params.has('qa'))window.qa={get mode(){return mode},get race(){return race},get stats(){return {...renderer.info.render,backend}},get canopy(){return model.root.getObjectByName('Inspection canopy')?.visible},get tunnel(){return world?.inTunnel},start,home,drawRace,settings:s,frame}
+ renderer.setAnimationLoop(frame)
+}
+init().catch(showError)

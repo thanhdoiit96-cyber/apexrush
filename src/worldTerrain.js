@@ -1,0 +1,276 @@
+import * as T from 'three/webgpu'
+import {texture, positionWorld, triplanarTexture, bumpMap, float, vec2, vec3, mix as blend, uniform, reflector} from 'three/tsl'
+import {waterMaterial} from './worldArt.js'
+
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v))
+const mix=(a,b,t)=>a+(b-a)*t
+const ease=t=>t*t*(3-2*t)
+const fade=(a,b,x)=>ease(clamp((x-a)/(b-a)))
+const palettes=[
+  [0x18202d,0x1b2735,0x131b2a],
+  [0xd69153,0xa24b2a,0x743327],
+  [0xaccedc,0x496372,0x47515f],
+  [0xc49a78,0x988267,0x918c74],
+  [0x708746,0x364f2a,0x354941],
+  [0xf7dbad,0xd7af77,0xbf9e79],
+  [0x989c62,0x405134,0xa18e74],
+  [0x788350,0x384d36,0x625f5b]
+]
+
+// A periodic lattice gives the texture the same geology as the large landforms.
+const grid=new Float32Array(256*256)
+let seed=27866813
+for(let i=0;i<grid.length;i++){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  grid[i]=seed/2147483648-1
+}
+function noise(u,v,period=256){
+  const a=Math.floor(u),b=Math.floor(v),x=ease(u-a),y=ease(v-b),mask=period-1
+  const l=a&mask,r=(a+1)&mask,t=(b&mask)<<8,s=((b+1)&mask)<<8
+  return mix(mix(grid[t+l],grid[t+r],x),mix(grid[s+l],grid[s+r],x),y)
+}
+function ridge(x,z){
+  x+=noise(x*.013,z*.013)*17
+  z+=noise(z*.012,x*.012)*12
+  let h=0,a=.59
+  for(let i=0;i<5;i++){
+    const r=1-Math.abs(noise(x*.009,z*.009))
+    h+=r*r*a
+    const u=x
+    x=1.67*x-1.19*z+42;z=1.67*z+1.19*u-17
+    a*=.5
+  }
+  return h
+}
+function rockMap(q,id){
+  const n=q===0?256:512
+  const buf=new Uint8Array(n*n*4)
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const u=x/n,v=y/n,i=(y*n+x)*4
+    const shift=noise(4*u,4*v,4)*.035+noise(16*u,16*v,16)*.007
+    let relief=0,gain=.35
+    for(let f=4;f<=256;f*=2){
+      const n=noise((u+shift)*f,(v+shift*.6)*f,f)
+      relief+=(1-Math.abs(n)-.66)*gain
+      gain*=.81
+    }
+    const layer=noise((u+shift)*32,(v+shift)*32,32)
+    const joint=noise((u+shift)*16,(v+shift)*16,16)
+    const grit=grid[((x*13+y*173)&65535)]*.079
+    const value=clamp(.61+relief+grit+layer*.093-(1-fade(0,.069,Math.abs(joint)))*.19,.11,1)
+    const tint=id===1?1.04:1
+    buf[i]=Math.min(255,255*value*tint)
+    buf[i+1]=255*value
+    buf[i+2]=255*value*(.97-layer*.03)
+    buf[i+3]=255*value
+  }
+  const t=new T.DataTexture(buf,n,n)
+  t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true
+  t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter
+  t.anisotropy=4;t.needsUpdate=true
+  return t
+}
+function landMaterial(q,id,atlas,distant){
+  const mat=new T.MeshStandardNodeMaterial({map:atlas,roughness:.91,vertexColors:true,side:T.DoubleSide})
+  const t=texture(atlas)
+  const broad=triplanarTexture(t,null,null,float(distant?1/98:1/31))
+  const fine=triplanarTexture(t,null,null,float(distant?1/29:1/6.4))
+  mat.colorNode=broad.rgb.mul(1.24).add(.13)
+  if(q>0){
+    mat.colorNode=mat.colorNode.mul(fine.rgb.mul(.82).add(.53))
+    if(!distant)mat.normalNode=bumpMap(fine.r,float(1.2))
+  }
+  return mat
+}
+function make(scene,pos,col,idx,mat){
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(col,3))
+  geo.setIndex(idx);geo.computeVertexNormals()
+  const mesh=new T.Mesh(geo,mat)
+  mesh.receiveShadow=true
+  scene.add(mesh)
+  return mesh
+}
+
+// Search the same centre lines that drive collision and alternate routes. A
+// balanced tree keeps terrain generation independent of total circuit length.
+function buildTree(list,axis=0){
+  if(!list.length)return null
+  list.sort(axis===0?(a,b)=>a.x-b.x:(a,b)=>a.z-b.z)
+  const mid=list.length>>1
+  return {p:list[mid],axis,l:buildTree(list.slice(0,mid),1-axis),r:buildTree(list.slice(mid+1),1-axis)}
+}
+function nearest(node,x,z,best){
+  if(!node)return
+  const dx=x-node.p.x,dz=z-node.p.z,d2=dx*dx+dz*dz,k=node.axis===0?dx:dz
+  if(d2<best.dist){best.dist=d2;best.y=node.p.y}
+  nearest(k<0?node.l:node.r,x,z,best)
+  if(k*k<best.dist)nearest(k<0?node.r:node.l,x,z,best)
+}
+
+function shoreline(water,heights,nx,nz,cell,waterLine,x0,z0,id,clock,atlas){
+  // Store the signed depth on the same lattice as the land. Wave crests
+  // break along islands and coves without extra transparent shore geometry.
+  const depth=new Uint8Array(nx*nz)
+  for(let i=0;i<depth.length;i++)depth[i]=clamp(64+(waterLine-heights[i])*15,0,255)
+  const map=new T.DataTexture(depth,nx,nz,T.RedFormat)
+  map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true
+  const base=water.material
+  const mat=new T.MeshStandardNodeMaterial({map,normalMap:base.normalMap,normalScale:base.normalScale,roughness:base.roughness,metalness:.12})
+  const xy=positionWorld.xz
+  const uv=xy.sub(vec2(x0,z0)).div(cell).add(.5).div(vec2(nx,nz))
+  const depthNode=texture(map,uv).r.sub(64/255).mul(17)
+  const turbulence=texture(atlas,xy.mul(.059).add(clock.mul(.015))).r
+  const foam=depthNode.add(turbulence.mul(.97)).add(clock.mul(.95).add(xy.x.mul(.51)).sin().mul(.18))
+  const shoal=uniform(new T.Color([0,0,0xa4d3d9,0x4e9a99,0,0,0x2bcdba][id]))
+  const deep=uniform(new T.Color([0,0,0x698fa9,0x224957,0,0,0x007e98][id]))
+  const surface=blend(shoal,deep,depthNode.mul(.14).clamp(0,1))
+  const crest=foam.smoothstep(.19,.62).mul(float(1).sub(foam.smoothstep(.63,1.22)))
+  mat.colorNode=blend(surface,vec3(.78,.92,.93),crest.mul(id===3?.12:.64))
+  if(id===6){
+    // Sunlight scattered back through clear turquoise water remains visible
+    // even where the viewing angle is close to parallel to the surface.
+    mat.emissiveNode=surface.mul(turbulence.mul(.14).add(.29))
+    mat.normalScale.set(.76,.92)
+  }
+  water.material=mat;base.dispose()
+}
+
+export function terrain(scene,track,q,rng){
+  const {id,length,width}=track,box=new T.Box3(),sea=[2,3,6].includes(id)
+  const points=[]
+  for(let d=0;d<length;d+=4){
+    const p=track.sample(d)
+    points.push(p.pos);box.expandByPoint(p.pos)
+    for(const f of track.forks)if(d>=f.start&&d<=f.end)points.push(track.sample(d,f.offset(d)).pos)
+  }
+  const tree=buildTree(points)
+  const waterLine=box.min.y-(id===3?.84:5)
+  const center=box.getCenter(new T.Vector3())
+  let water
+  if(sea){
+    water=new T.Mesh(new T.PlaneGeometry(3800,3800),waterMaterial(id,rng))
+    water.rotation.x=-Math.PI/2
+    water.position.copy(center);water.position.y=waterLine
+    scene.add(water)
+  }
+  const colors=palettes[id].map(n=>new T.Color(n))
+  const snow=new T.Color(0xe0f2fa),sand=new T.Color(0xd4b681)
+  const cell=[9,6,5][q],pad=220
+  const x0=box.min.x-pad,z0=box.min.z-pad
+  const nx=Math.ceil((box.max.x-x0+pad)/cell)+1,nz=Math.ceil((box.max.z-z0+pad)/cell)+1
+  const heights=new Float32Array(nx*nz),gaps=new Float32Array(nx*nz)
+  const pos=[],col=[],idx=[],best={dist:0,y:0}
+  const atlas=rockMap(q,id),clock=uniform(0)
+  for(let z=0;z<nz;z++)for(let x=0;x<nx;x++){
+    const X=x0+x*cell,Z=z0+z*cell,i=z*nx+x
+    best.dist=Infinity;nearest(tree,X,Z,best)
+    const gap=gaps[i]=Math.sqrt(best.dist)-width/2
+    const level=best.y-1.15-.04*cell
+    const land=fade(cell+1,67,gap)
+    let y=level
+    if(sea){
+      const bank=id===3?0:noise(X*.026,Z*.026)*9+noise(X*.119,Z*.119)*2.2
+      const coast=id===3?fade(-4,6,gap):fade(7,29,gap+bank*fade(7,28,gap))
+      y=mix(level,waterLine-(id===3?3:7)+noise(X*.015,Z*.015)*1.5,coast)
+      if(id!==3&&land>0){
+        const amount=noise((X+183)*.006,(Z+26)*.006)
+        const shore=fade(.01,.62,amount+.22*noise(X*.018,Z*.018))
+        const hill=(id===6?64:93)*(.09+.91*ridge(X,Z))
+        y+=hill*shore*land
+      }
+    }else if(land>0&&id!==0){
+      const detail=ridge(X,Z)
+      const strength=[0,26,0,0,10,12,0,87][id]
+      const section=noise(X*.004+1.57,Z*.004)
+      y+=land*strength*(detail*.97+section*.55-(id===7?.09:.27))
+    }
+    heights[i]=y
+  }
+  // Smooth the base where different road elevations meet, preserving a
+  // clear shoulder below the entire carriageway at every quality preset.
+  const src=heights.slice()
+  for(let z=1;z<nz-1;z++)for(let x=1;x<nx-1;x++){
+    const i=z*nx+x
+    const avg=(src[i-1]+src[i+1]+src[i-nx]+src[i+nx])*.25
+    heights[i]=mix(src[i],avg,fade(9,36,gaps[i])*.44)
+  }
+  for(let z=0;z<nz;z++)for(let x=0;x<nx;x++){
+    const X=x0+x*cell,Z=z0+z*cell,i=z*nx+x,y=heights[i]
+    const gx=(heights[x?i-1:i]-heights[x<nx-1?i+1:i])/(2*cell)
+    const gz=(heights[z?i-nx:i]-heights[z<nz-1?i+nx:i])/(2*cell)
+    const slope=Math.hypot(gx,gz)
+    const n=noise(X*.035,Z*.035)+.45*noise(X*.12,Z*.12)
+    const color=colors[0].clone().lerp(colors[1],clamp(.51+n*.42+rng()*.14))
+    color.lerp(colors[2],fade(.35,1.06,slope+n*.22))
+    if(id===6)color.lerp(sand,(1-fade(.4,4,y-waterLine))*(1-fade(.35,.9,slope)))
+    if(id===7||id===2){
+      const line=id===7?93:17
+      color.lerp(snow,fade(line-14,line+9,y+n*14)*(1-fade(1.1,2.45,slope)*.88))
+    }
+    const ao=.79+.21/(1+slope*.76)
+    color.multiplyScalar(ao*(.91+rng()*.19)).toArray(col,i*3)
+    pos.push(X,y,Z)
+    if(x&&z)idx.push(i-nx-1,i-1,i,i-nx-1,i,i-nx)
+  }
+  make(scene,pos,col,idx,landMaterial(q,id,atlas,false))
+  if(water)shoreline(water,heights,nx,nz,cell,waterLine,x0,z0,id,clock,atlas)
+  if(water&&q>0&&(id===3||id===6)){
+    const reflection=reflector({resolutionScale:q===2?.5:.33,generateMipmaps:true,bounces:false})
+    water.add(reflection.target)
+    const mat=water.material
+    const ripple=texture(atlas,positionWorld.xz.mul(.12).add(clock.mul(.04))).r.sub(.65)
+    reflection.uvNode=reflection.uvNode.add(vec2(ripple.mul(.006),ripple.mul(.043)))
+    const shine=reflection.level(1.7).rgb.mul(id===3?.47:.25)
+    mat.emissiveNode=mat.emissiveNode?mat.emissiveNode.add(shine):shine
+    mat.addEventListener('dispose',()=>reflection.dispose())
+  }
+  function ground(X,Z){
+    const u=clamp((X-x0)/cell,0,nx-1.01),v=clamp((Z-z0)/cell,0,nz-1.01)
+    const i=Math.floor(u)+Math.floor(v)*nx,px=u%1,pz=v%1
+    // Exact interpolation of each mesh triangle anchors trees and debris.
+    const a=heights[i],b=heights[i+1],c=heights[i+nx],d=heights[i+nx+1]
+    return px>pz?a+(b-a)*px+(d-b)*pz:a+(c-a)*pz+(d-c)*px
+  }
+
+  // The silhouette varies continuously in azimuth. Radius always grows from
+  // foot to crest, so sharp ravines cannot fold the ring over itself.
+  let mountains
+  if([1,2,4,5,6,7].includes(id)){
+    const verts=[],rgb=[],indices=[]
+    const n=[288,480,640][q],sub=[10,17,22][q]
+    const h=[0,122,185,0,61,48,106,215][id],ice=id===2||id===7
+    const shade=new T.Color(ice?0x516171:0x8498ab)
+    for(let i=0;i<=n;i++){
+      const a=i/n*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a)
+      const X=dx*493+id*140,Z=dz*493+id*63
+      const mass=clamp(.55+.37*noise(X*.005,Z*.005)+.16*noise(X*.012,Z*.012))
+      const crest=h*(.19+.56*mass+.55*ridge(X,Z))
+      const outer=486+noise(X*.008,Z*.008)*48
+      for(let j=0;j<=sub;j++){
+        const t=j/sub,r=mix(178,outer,t)
+        const b=ridge(dx*r+id*140,dz*r+id*63)
+        const gully=(b-.48)*Math.sin(t*Math.PI)
+        const y=mix(-118,crest,t**1.36)+h*gully*.68
+        verts.push(dx*r,y,dz*r)
+        const c=colors[2].clone().lerp(shade,clamp(.27+b*.44))
+        if(ice)c.lerp(snow,fade(.39,.72,y/h+(b-.45)*.49+.14*noise(X*.052,r*.05)))
+        c.multiplyScalar(.68+.55*b).toArray(rgb,(i*(sub+1)+j)*3)
+        const k=i*(sub+1)+j
+        if(j&&i)indices.push(k-sub-2,k-1,k,k-sub-2,k,k-sub-1)
+      }
+    }
+    mountains=make(scene,verts,rgb,indices,landMaterial(q,id,atlas,true))
+    mountains.receiveShadow=false
+  }
+  return {ground,waterLine,update(t,camera){
+    if(mountains){
+      mountains.position.x=mix(center.x,camera.position.x,.94)
+      mountains.position.z=mix(center.z,camera.position.z,.94)
+      mountains.position.y=camera.position.y*.74
+    }
+    clock.value=t
+    if(water&&id!==2)water.material.normalMap.offset.set(t*.016,t*.028)
+  }}
+}

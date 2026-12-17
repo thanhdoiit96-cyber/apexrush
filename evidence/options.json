@@ -1,0 +1,68 @@
+{
+  "errors": [],
+  "cars": [
+    "VESPER R9",
+    "ORION S4",
+    "FORGE 440",
+    "SIROCCO V",
+    "KESTREL GT",
+    "LYRA X",
+    "FLUX E6"
+  ],
+  "presets": [
+    {
+      "settings": {
+        "track": 4,
+        "car": 0,
+        "quality": 0,
+        "laps": 2,
+        "difficulty": 0,
+        "muted": true,
+        "best": {},
+        "tune": {
+          "color": "#ff5609",
+          "finish": "pearl",
+          "livery": true,
+          "spoiler": false,
+          "caliper": "#0ac4bd",
+          "flame": "#ff6309",
+          "wheels": 2
+        },
+        "blood": 1
+      },
+      "snapshot": [
+        0,
+        2,
+        0,
+        4
+      ]
+    },
+    {
+      "settings": {
+        "track": 7,
+        "car": 0,
+        "quality": 2,
+        "laps": 2,
+        "difficulty": 2,
+        "muted": true,
+        "best": {},
+        "tune": {
+          "color": "#ff5609",
+          "finish": "pearl",
+          "livery": true,
+          "spoiler": false,
+          "caliper": "#0ac4bd",
+          "flame": "#ff6309",
+          "wheels": 2
+        },
+        "blood": 1
+      },
+      "snapshot": [
+        0,
+        2,
+        2,
+        7
+      ]
+    }
+  ]
+}

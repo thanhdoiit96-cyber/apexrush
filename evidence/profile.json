@@ -1,0 +1,101 @@
+{
+  "metrics": [
+    {
+      "id": 0,
+      "fps": 28.619885520503125,
+      "calls": 5298,
+      "frameCalls": 18,
+      "drawCalls": 628,
+      "triangles": 1439666,
+      "points": 0,
+      "lines": 0,
+      "timestamp": 0,
+      "backend": "WebGPU"
+    },
+    {
+      "id": 1,
+      "fps": 60.769750169212486,
+      "calls": 6350,
+      "frameCalls": 16,
+      "drawCalls": 323,
+      "triangles": 1338906,
+      "points": 0,
+      "lines": 0,
+      "timestamp": 0,
+      "backend": "WebGPU"
+    },
+    {
+      "id": 2,
+      "fps": 35.6906807666887,
+      "calls": 7772,
+      "frameCalls": 18,
+      "drawCalls": 624,
+      "triangles": 2688930,
+      "points": 0,
+      "lines": 0,
+      "timestamp": 0,
+      "backend": "WebGPU"
+    },
+    {
+      "id": 3,
+      "fps": 60.728744939576565,
+      "calls": 8940,
+      "frameCalls": 18,
+      "drawCalls": 619,
+      "triangles": 1443336,
+      "points": 0,
+      "lines": 0,
+      "timestamp": 0,
+      "backend": "WebGPU"
+    },
+    {
+      "id": 4,
+      "fps": 91.52542372881356,
+      "calls": 10472,
+      "frameCalls": 16,
+      "drawCalls": 324,
+      "triangles": 1068302,
+      "points": 0,
+      "lines": 0,
+      "timestamp": 0,
+      "backend": "WebGPU"
+    },
+    {
+      "id": 5,
+      "fps": 85.11979823475227,
+      "calls": 12210,
+      "frameCalls": 16,
+      "drawCalls": 312,
+      "triangles": 806268,
+      "points": 0,
+      "lines": 0,
+      "timestamp": 0,
+      "backend": "WebGPU"
+    },
+    {
+      "id": 6,
+      "fps": 68.52791878172589,
+      "calls": 13704,
+      "frameCalls": 18,
+      "drawCalls": 565,
+      "triangles": 1142772,
+      "points": 0,
+      "lines": 0,
+      "timestamp": 0,
+      "backend": "WebGPU"
+    },
+    {
+      "id": 7,
+      "fps": 54.01080216059308,
+      "calls": 15300,
+      "frameCalls": 16,
+      "drawCalls": 339,
+      "triangles": 1851878,
+      "points": 0,
+      "lines": 0,
+      "timestamp": 0,
+      "backend": "WebGPU"
+    }
+  ],
+  "errors": []
+}

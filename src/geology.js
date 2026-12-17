@@ -1,0 +1,69 @@
+import * as T from 'three'
+const {sin,cos,PI,abs,pow,floor}=Math
+const hash=(x,y)=>{
+ let h=Math.imul(x,374761393)+Math.imul(y,668265263)|0
+ h=Math.imul(h^h>>>13,1274126177)
+ return ((h^h>>>16)>>>0)/4294967296
+}
+const smooth=x=>x*x*(3-2*x)
+const lerp=(a,b,x)=>a+(b-a)*x
+function noise(x,y){
+ const i=floor(x),j=floor(y),u=smooth(x-i),v=smooth(y-j)
+ return lerp(lerp(hash(i,j),hash(i+1,j),u),lerp(hash(i,j+1),hash(i+1,j+1),u),v)
+}
+// Sandstone bedding, grain, fissures, erosion channels and glacial streaks.
+function mineralSurface(id){
+ const n=512,texels=new Uint8Array(n*n*4),desert=id===1
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const p=(j*n+i)*4,x=i/n,y=j/n
+  const grain=hash(i,j),warp=noise(6*x,7*y),z=y+.055*warp+.008*noise(x*27,y*15)
+  const layers=noise(x*4,z*156)*.56+noise(x*7,z*64)*.44
+  const cracks=abs(noise(27*x+warp*2,z*3)-.51)
+  const veins=Math.min(1,cracks*16)
+  const mass=noise(x*13,z*12)*.47+noise(x*44,z*39)*.31+noise(x*105,z*90)*.22
+  const v=Math.min(255,78+grain*36+mass*86+layers*(desert?87:38)+veins*30+warp*18)
+  texels[p]=v;texels[p+1]=v*(desert?.89+.11*warp:1);texels[p+2]=v*(desert?.78+.2*mass:1);texels[p+3]=255
+ }
+ const map=new T.DataTexture(texels,n,n);map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=true
+ map.wrapS=map.wrapT=T.RepeatWrapping;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.needsUpdate=true
+ return new T.MeshStandardMaterial({map,vertexColors:true,bumpMap:map,bumpScale:1.2,roughness:id===2?.57:.93,side:T.DoubleSide})
+}
+function escarpment(id,seed,q){
+ const desert=id===1,ice=id===2
+ const n=[17,31,43][q],levels=[13,23,33][q],V=[],uv=[],color=[],idx=[]
+ const s=seed*67+12,shade=new T.Color()
+ const slant=hash(s,34)-.5,cap=desert?.28+.09*hash(s,42):ice?.09+.17*hash(s,62):.055
+ for(let j=0;j<=levels;j++){
+  const v=j/levels
+  const layer=noise(s,v*14),strata=(desert?.065:.03)*(layer-.5)
+  for(let i=0;i<=n;i++){
+   const u=i/n,a=u*PI*2,dx=cos(a),dz=sin(a)
+   const mottled=noise(s+dx*4+v,dz*4+v*4),notch=noise(s+dx*7,dz*7+.45*v)
+   const ridge=noise(s+dx*2+v*.46,dz*2-v*.24)
+   const ledge=desert?.053*Math.tanh((noise(s,v*7)-.5)*22):.05*(noise(s+dx*11,v*16+dz*8)-.5)
+   const erosion=.075*Math.max(0,1-Math.abs(noise(dx*6+v*.53,dz*6+s)-.42)*17)
+   const radial=.57-(desert?.24:.33)*v+(cap-.25)*v*v+strata+.21*(ridge-.55)+.146*(notch-.57)+.104*(mottled-.4)+ledge-erosion
+   const r=Math.max(.055,radial)*(j===levels?0:1)
+   const x=r*dx+.21*v*slant,z=r*dz*.89
+   let y=v-.28+(desert?.095:.32)*v*v*(ridge-.45)+.055*(mottled-.52)
+   if(j===levels)y=.735
+   V.push(x,y,z);uv.push(u*2,v)
+   const tone=(.68+.24*ridge+.17*layer+.11*mottled)*(1-erosion*5+ledge*1.85)
+   if(desert)shade.setRGB(1,.78+.32*layer,.75+.3*layer)
+   else if(v>.78+.12*(mottled-.5)&&(!ice||seed!==1))shade.setRGB(1.85,1.76,1.6)
+   else shade.setRGB(.8+.27*mottled,.84+.16*ridge,.95)
+   shade.multiplyScalar(tone*(.71+.3*v)).toArray(color,color.length)
+   const k=j*(n+1)+i
+   if(i&&j)idx.push(k-n-2,k-1,k,k-n-2,k,k-n-1)
+  }
+ }
+ const g=new T.BufferGeometry()
+ for(const [name,arr,d] of [['position',V,3],['uv',uv,2],['color',color,3]])g.setAttribute(name,new T.Float32BufferAttribute(arr,d))
+ g.setIndex(idx);g.computeVertexNormals()
+ return g
+}
+export function geology(id,q){
+ const surfaces=mineralSurface(id)
+ const shapes=Array.from({length:5},(_,i)=>escarpment(id,i,q))
+ return {surfaces,shapes}
+}
