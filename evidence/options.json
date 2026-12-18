@@ -7,7 +7,13 @@
     "SIROCCO V",
     "KESTREL GT",
     "LYRA X",
-    "FLUX E6"
+    "FLUX E6",
+    "VESPER LM",
+    "AUREX V12 R",
+    "VORTEX X9",
+    "FERRON GT8",
+    "KAIRO R34X",
+    "ZENITH E-X"
   ],
   "presets": [
     {
@@ -28,7 +34,153 @@
           "flame": "#ff6309",
           "wheels": 2
         },
-        "blood": 1
+        "blood": 1,
+        "career": {
+          "balance": 0,
+          "races": 0,
+          "lm": false,
+          "stamps": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "upgrades": [
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            }
+          ]
+        },
+        "masterVolume": 100,
+        "musicVolume": 60,
+        "effectsVolume": 100,
+        "finishes": {
+          "classic": {
+            "color": "#ff5609",
+            "finish": "metallic",
+            "livery": false,
+            "spoiler": true,
+            "caliper": "#e82238",
+            "flame": "#00ddff",
+            "wheels": 0
+          },
+          "aurex": {
+            "color": "#e36b1c",
+            "caliper": "#ff760e",
+            "flame": "#00ddff",
+            "wheels": 0,
+            "finish": "metallic",
+            "spoiler": false,
+            "livery": false,
+            "kit": true
+          },
+          "vortex": {
+            "color": "#acb6c2",
+            "caliper": "#00e2ff",
+            "flame": "#00ddff",
+            "wheels": 0,
+            "finish": "metallic",
+            "spoiler": true,
+            "livery": false,
+            "kit": true
+          },
+          "ferron": {
+            "color": "#b50922",
+            "caliper": "#ffcb16",
+            "flame": "#00ddff",
+            "wheels": 0,
+            "finish": "pearl",
+            "spoiler": false,
+            "livery": false,
+            "kit": true
+          },
+          "kairo": {
+            "color": "#113575",
+            "caliper": "#c81c21",
+            "flame": "#00ddff",
+            "wheels": 0,
+            "finish": "metallic",
+            "spoiler": true,
+            "livery": true,
+            "kit": true
+          },
+          "zenith": {
+            "color": "#f4f7ff",
+            "caliper": "#1585ff",
+            "flame": "#00ddff",
+            "wheels": 0,
+            "finish": "pearl",
+            "spoiler": true,
+            "livery": false,
+            "kit": true
+          }
+        }
       },
       "snapshot": [
         0,
@@ -55,7 +207,153 @@
           "flame": "#ff6309",
           "wheels": 2
         },
-        "blood": 1
+        "blood": 1,
+        "career": {
+          "balance": 0,
+          "races": 0,
+          "lm": false,
+          "stamps": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "upgrades": [
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            },
+            {
+              "engine": 0,
+              "grip": 0,
+              "boost": 0
+            }
+          ]
+        },
+        "masterVolume": 100,
+        "musicVolume": 60,
+        "effectsVolume": 100,
+        "finishes": {
+          "classic": {
+            "color": "#ff5609",
+            "finish": "metallic",
+            "livery": false,
+            "spoiler": true,
+            "caliper": "#e82238",
+            "flame": "#00ddff",
+            "wheels": 0
+          },
+          "aurex": {
+            "color": "#e36b1c",
+            "caliper": "#ff760e",
+            "flame": "#00ddff",
+            "wheels": 0,
+            "finish": "metallic",
+            "spoiler": false,
+            "livery": false,
+            "kit": true
+          },
+          "vortex": {
+            "color": "#acb6c2",
+            "caliper": "#00e2ff",
+            "flame": "#00ddff",
+            "wheels": 0,
+            "finish": "metallic",
+            "spoiler": true,
+            "livery": false,
+            "kit": true
+          },
+          "ferron": {
+            "color": "#b50922",
+            "caliper": "#ffcb16",
+            "flame": "#00ddff",
+            "wheels": 0,
+            "finish": "pearl",
+            "spoiler": false,
+            "livery": false,
+            "kit": true
+          },
+          "kairo": {
+            "color": "#113575",
+            "caliper": "#c81c21",
+            "flame": "#00ddff",
+            "wheels": 0,
+            "finish": "metallic",
+            "spoiler": true,
+            "livery": true,
+            "kit": true
+          },
+          "zenith": {
+            "color": "#f4f7ff",
+            "caliper": "#1585ff",
+            "flame": "#00ddff",
+            "wheels": 0,
+            "finish": "pearl",
+            "spoiler": true,
+            "livery": false,
+            "kit": true
+          }
+        }
       },
       "snapshot": [
         0,

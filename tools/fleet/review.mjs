@@ -47,14 +47,34 @@ try{
     await page.click('[data-set="kit"][data-value="true"]')
    }
    await page.evaluate(t=>{qa.settings.track=t},[0,1,3,5,6][i])
-   await page.click('#go')
+   if(!i&&!gl){
+    let release
+    const hold=new Promise(resolve=>release=resolve)
+    await page.route('**/gate.glb',async route=>{await hold;await route.continue()},{times:1})
+    await page.click('#go')
+    await page.locator('#boot.race-load').waitFor()
+    await page.screenshot({path:'evidence/detail/race-load.jpg',quality:93})
+    release()
+   }else await page.click('#go')
    await page.waitForFunction(()=>qa.mode==='count'||qa.mode==='race',null,{timeout:90000})
    await page.keyboard.down('w')
    await page.waitForFunction(()=>qa.mode==='race'&&qa.race.time>.8,null,{timeout:90000})
    await page.keyboard.down('Shift')
-   await page.waitForTimeout(650)
+   const frameStats=await page.evaluate(async()=>{
+    const samples=[]
+    const start=performance.now()
+    let last=start
+    while(last-start<1100){
+     const now=await new Promise(requestAnimationFrame)
+     if(last!==start)samples.push(now-last)
+     last=now
+    }
+    samples.sort((a,b)=>a-b)
+    return {frames:samples.length,p50ms:samples[Math.floor(samples.length*.5)],p95ms:samples[Math.floor(samples.length*.95)],quality:qa.settings.quality,scale:qa.stats.renderScale}
+   })
    await snap(s.key+'-race'+(gl?'-gl':''))
    const info=await page.evaluate(()=>({name:qa.model.root.name,speed:qa.race.cars[0].speed,backend:qa.stats.backend,electric:qa.race.specs[0].electric}))
+   Object.assign(info,frameStats)
    console.log(info)
    report.push(info)
    assert.equal(info.electric,s.type==='Electric')

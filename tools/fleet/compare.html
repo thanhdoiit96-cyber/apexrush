@@ -1,0 +1,41 @@
+﻿<!doctype html><html lang="vi">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Apex Rush · So sánh 13 xe</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080e16;color:white;font:16px Arial,sans-serif}
+main{width:min(96%,1100px);margin:4vh auto}header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font:italic 1000 30px Arial;letter-spacing:-1px}em,b{color:#deff38}
+button,select,a{color:inherit;font:bold 14px Arial;padding:10px 14px;border:1px solid #43505c;background:#111c27;cursor:pointer;text-decoration:none}
+button[aria-pressed=true],button:hover{background:#deff38;color:black}
+figure{position:relative;margin:20px 0;overflow:hidden;--split:50%}
+img{display:block;width:100%}img+img{position:absolute;inset:0;clip-path:inset(0 0 0 var(--split))}
+input{width:100%;margin:0;position:absolute;inset:0;height:100%;opacity:0;cursor:ew-resize;touch-action:pan-y}
+figure:focus-within{outline:2px solid white}i{position:absolute;inset:0 auto 0 var(--split);width:2px;background:#deff38;pointer-events:none}
+i:after{content:'↔';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:7px;border-radius:50%;color:black;background:#deff38}
+small{position:absolute;top:3%;left:2%;background:#080e16da;padding:5px 10px;font-weight:bold}small+small{left:auto;right:2%}
+footer{color:#adbaca;font-size:14px}a{padding:6px 10px}p{margin:.5em 0;line-height:1.5}
+</style>
+<main>
+<header><h1>APEX <em>RUSH</em></h1><nav><select aria-label="Mẫu xe"></select>
+<button aria-pressed="true" data-side="front">Đầu xe</button><button aria-pressed="false" data-side="rear">Đuôi xe</button></nav></header>
+<figure><img alt="Phiên bản trước" width="1080" style="aspect-ratio:2"><img alt="Phiên bản mới">
+<small>TRƯỚC</small><small><b>SAU</b></small><i></i><input type="range" value="50" aria-label="Kéo để so sánh"></figure>
+<footer><p>Kéo vạch giữa hai ảnh để so sánh cùng góc máy và ánh sáng.</p><nav>
+<a href="launch.jpg">Khởi động</a><a href="race-load.jpg">Vào chặng</a></nav></footer>
+</main><script>
+const names=CAR_NAMES
+const select=document.querySelector('select'),range=document.querySelector('input')
+names.forEach((name,i)=>select.add(new Option(String(i+1).padStart(2,'0')+'  /  '+name,i)))
+let side='front'
+function update(){
+ document.querySelectorAll('img').forEach((img,i)=>img.src=(i?'after':'before')+'/'+select.value+'-'+side+'.jpg')
+}
+for(const button of document.querySelectorAll('button'))button.onclick=()=>{
+ side=button.dataset.side
+ for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',b===button)
+ update()
+}
+range.oninput=()=>document.querySelector('figure').style.setProperty('--split',range.value+'%')
+select.onchange=update
+update()
+</script></html>

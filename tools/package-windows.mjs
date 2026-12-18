@@ -21,13 +21,13 @@ function include(dir){
  }
 }
 files.push('vite.config.js','wrangler.jsonc','vercel.json','DEPLOY.md')
-for(const dir of ['src','public','dist','tools','test','cloudflare','evidence/fleet'])include(dir)
+for(const dir of ['src','public','dist','tools','test','cloudflare','evidence/fleet','evidence/detail'])include(dir)
 for(const file of readdirSync(join(root,'evidence'))){
  if(/\.json$/.test(file)||/^(garage|engine|tune|tracks|ramps|live|real-finish|grid|charge|tunnel|contact|stunt|quality-0|quality-2|close-camera|nitro|vfx-[\w-]+|career-[\w-]+)\.jpg$/.test(file))files.push('evidence/'+file)
 }
 const fleet=JSON.parse(read('src/fleet.json'))
 const models=fleet.flatMap(({key})=>['','-low'].map(suffix=>'fleet/'+key+suffix+'.glb'))
-for(const file of ['gate.glb','light.glb','vesper.glb',...models])assert.equal(hash(read('dist/'+file)),hash(read('public/'+file)),file)
+for(const file of ['gate.glb','light.glb','vesper.glb','launch.jpg',...models])assert.equal(hash(read('dist/'+file)),hash(read('public/'+file)),file)
 const mtime=file=>statSync(join(root,file)).mtimeMs
 const built=mtime('dist/index.html')
 for(const file of files.filter(f=>f.startsWith('src/')||f==='index.html'))assert.ok(mtime(file)<=built,'Rebuild after changing '+file)
@@ -36,6 +36,13 @@ for(const report of ['profile','gl-profile','features','options','audio-v21','la
  assert.deepEqual(result.errors,[])
  if(report.startsWith('fleet/'))assert.deepEqual(result.report.map(r=>r.model??r.name),fleet.map(s=>s.name))
  if(report.endsWith('profile'))assert.equal(result.metrics.length,8)
+}
+const detail=JSON.parse(read('evidence/detail/after/render.json'))
+assert.deepEqual(detail.errors,[])
+assert.equal(detail.rows.length,13)
+for(const file of ['compare.html','launch.jpg','mobile.jpg','race-load.jpg','garage-front.jpg','garage-rear.jpg'])assert.ok(read('evidence/detail/'+file).length)
+for(const i of detail.rows.keys())for(const phase of ['before','after'])for(const side of ['front','rear']){
+ assert.ok(read('evidence/detail/'+phase+'/'+i+'-'+side+'.jpg').length)
 }
 const tar=(...args)=>execFileSync('tar.exe',args,{cwd:dirname(root),windowsHide:true,maxBuffer:64*1024*1024})
 const entries=files.map(file=>basename(root)+'/'+file)

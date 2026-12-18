@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {workshop} from './workshop.js'
-import {positionLocal,uniform,reflector,texture,wgslFn,glslFn,mix} from 'three/tsl'
+import {reflector,texture,positionWorld,cameraPosition,normalWorld} from 'three/tsl'
 export const events=[
  ['Tokyo','Neon City','Mưa đêm',0x07132d,0x36496a,0x9ccaff,.0036],
  ['Nevada','Desert','Nắng gắt',0x2069ad,0xffdfbd,0xffdfad,.002],
@@ -36,36 +36,67 @@ export function probe(id){
   if(y<.5)c.multiplyScalar(studio?.09:.27)
   const cell=Math.floor(i/17)
   if(y>.45&&y<.55+.095*Math.sin(cell*55))c.multiplyScalar(.17)
-  const band=((x*5)%1)
-  if(studio||night){
+  if(studio){
+   // Reflected softboxes: broad neutral ceiling panels, cool rim and warm strips.
+   const bay=Math.abs(((x*4+.5)%1)-.5)
+   const strip=(p,half)=>Math.min(1,Math.max(0,(half-Math.abs(p))*340+.5))
+   const fill=strip(y-.737,.031)*strip(bay-.18,.158)
+   const rim=strip(y-.595,.074)*strip(bay-.398,.009)
+   const top=strip(y-.853,.006)*strip(bay,.28)
+   const bounce=strip(y-.468,.005)*strip(bay,.38)
+   c.multiplyScalar(y>.57?.48:1)
+   c.r+=fill*5.9+rim*4+top*8+bounce*1.1
+   c.g+=fill*6.2+rim*6+top*7+bounce*1.3
+   c.b+=fill*6.55+rim*8+top*5.5+bounce*.5
+  }else if(night){
+   const band=x*5%1
    if(y>.71&&y<.749&&band<.87||y>.54&&y<.59&&band<.11||y>.78&&band<.052)c.setRGB(5.8,6.4,7)
-   if(!studio&&y>.48&&y<.65&&i%39<3)c.setRGB(...(i%78<4?[4,.045,.7]:[.04,2,4]))
+   if(y>.48&&y<.65&&i%39<3)c.setRGB(...(i%78<4?[4,.045,.7]:[.04,2,4]))
   }else if((x-.3)**2+(y-.68)**2<.001)c.setRGB(12,10,8)
   buf[k]=T.DataUtils.toHalfFloat(c.r);buf[k+1]=T.DataUtils.toHalfFloat(c.g);buf[k+2]=T.DataUtils.toHalfFloat(c.b);buf[k+3]=15360
  }
  const t=new T.DataTexture(buf,W,H,T.RGBAFormat,T.HalfFloatType)
  t.mapping=T.EquirectangularReflectionMapping;t.needsUpdate=true;return t
 }
-export function shadow(scene){
- const m=canvasMap(128,256,(g,w,h)=>{
- for(let j=0;j<50;j++){g.fillStyle='rgba(0,0,0,.066)';g.beginPath();g.roundRect(4+j*.5,10+j*.72,w-8-j,h-20-j*1.44,36);g.fill()}
+export function shadow(scene,root){
+ const m=canvasMap(256,512,(g,w,h)=>{
+  // Bake the chassis penumbra and four contact patches into one draw per car.
+  for(let j=0;j<48;j++){
+   g.fillStyle='rgba(0,0,0,.045)'
+   g.beginPath();g.roundRect(14+j*1.09,32+j*1.56,w-28-j*2.18,h-64-j*3.12,59);g.fill()
+  }
+  for(const wheel of root.children.filter(o=>/knuckle|carrier/.test(o.name))){
+   g.save()
+   g.translate(w*(.5+wheel.position.x/3.25),h*(.5+wheel.position.z/6.1))
+   g.scale(24,39)
+   const contact=g.createRadialGradient(0,0,0,0,0,1)
+   contact.addColorStop(0,'#000');contact.addColorStop(.33,'#000e');contact.addColorStop(1,'#0000')
+   g.fillStyle=contact;g.fillRect(-1,-1,2,2);g.restore()
+  }
  })
  const o=new T.Mesh(new T.PlaneGeometry(3.25,6.1),new T.MeshBasicMaterial({map:m,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
  o.rotation.x=-Math.PI/2;scene.add(o);return o
 }
-export function studio(){
+export function studio(quality){
  const scene=new T.Scene()
  scene.environment=probe(-1);scene.environmentIntensity=.85
  scene.background=new T.Color(0x121e2c);scene.fog=new T.FogExp2(0x263749,.058)
  scene.add(new T.HemisphereLight(0xe3f0ff,0x87939c,.65))
  const key=new T.DirectionalLight(0xffedd7,1.32);key.position.set(5,8,5);scene.add(key)
+ key.castShadow=quality>0
+ key.shadow.mapSize.setScalar(quality===2?2048:1024)
+ Object.assign(key.shadow.camera,{left:-3.5,right:3.5,top:3.5,bottom:-3.5,near:4,far:18})
+ key.shadow.camera.updateProjectionMatrix()
+ key.shadow.bias=-.00015;key.shadow.normalBias=.006
  const rim=new T.DirectionalLight(0xc3eaff,1.46);rim.position.set(-4,6,-6);scene.add(rim)
  const n=grain();n.repeat.set(12,12)
  const mirror=reflector({resolutionScale:.55,generateMipmaps:true,bounces:false})
  const wear=workshop(scene,canvasMap)
  const floor=new T.MeshStandardNodeMaterial({color:0x3a4653,map:wear,roughnessMap:wear,metalness:.26,roughness:.77,bumpMap:n,bumpScale:.012})
- floor.emissiveNode=mirror.level(2.65).rgb.mul(texture(n).r.mul(.106).add(.19))
+ const fresnel=normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs().saturate().oneMinus().pow(5)
+ floor.emissiveNode=mirror.level(2.65).rgb.mul(texture(n).r.mul(.11).add(.6)).mul(fresnel.mul(.55).add(.09))
  const slab=new T.Mesh(new T.PlaneGeometry(60,60),floor)
+ slab.receiveShadow=true
  slab.rotation.x=-Math.PI/2;slab.add(mirror.target);scene.add(slab)
  const steel=new T.MeshStandardMaterial({color:0x17212b,metalness:.56,roughness:.4})
  const joint=new T.MeshStandardMaterial({color:0x0a121a,roughness:.47})
@@ -95,6 +126,5 @@ export function studio(){
   for(let j=-5;j<=5;j++)box(group,j*.5,.003,-4.4,.2,.002,.5,steel).rotation.y=.5
   box(group,0,.003,-4,5.5,.002,.035,accent)
  }
- const sh=shadow(scene);sh.position.y=.012
  return scene
 }

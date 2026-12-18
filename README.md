@@ -2,6 +2,15 @@
 
 Game đua arcade góc nhìn thứ ba cho PC. Đua nhanh với năm đối thủ AI hoặc chọn **Multiple** để đua trực tuyến với 2–4 người. Mỗi đường có hai lối tắt, một nhánh nạp nitro, hai dốc nhảy, các mốc cứu xe và bản đồ nhỏ. Chọn 1–3 vòng và ba độ khó trong phần cài đặt. Thành tích vòng nhanh nhất, xe, tùy chỉnh và thiết lập được lưu trên trình duyệt theo địa chỉ truy cập.
 
+## Xem chi tiết xe
+
+Trong **Garage**, chọn **Đầu xe**, **Toàn xe** hoặc **Đuôi xe** rồi kéo chuột trên xe để đổi góc nhìn. [So sánh 13 mẫu xe](evidence/detail/compare.html) cho phép kéo vạch phân cách giữa ảnh trước và sau. Trang này dùng các ảnh trong hai thư mục bên cạnh, mở trực tiếp sau khi giải nén gói Windows.
+
+- **Chi tiết cao** giữ độ phân giải cố định theo màn hình, tăng số mẫu sương và bóng che tiếp xúc. **Cân bằng** điều chỉnh độ phân giải cảnh đua từ 72% đến 100% khi cần. Chữ và bảng điều khiển vẫn ở độ phân giải gốc.
+- **Hiệu năng** bỏ qua lớp hậu kỳ thể tích và bóng động. Xe đối thủ dùng mô hình rút gọn ở cả ba mức.
+- Các mốc trên [màn hình tải](evidence/detail/launch.jpg) tương ứng với từng bước chuẩn bị xe, cảnh, đường đua và khung hình đầu tiên. Phần trăm biểu thị tiến độ theo bước.
+- Chạy `node tools/fleet/inspection.mjs` để chụp lại 26 ảnh cận cảnh và tạo trang so sánh. Bộ ảnh gốc nằm trong `evidence/detail/before`.
+
 ## Bộ xe mới trong Garage
 
 Garage có 13 xe. Chọn xe số 09–13 để lái ngay. Mỗi xe mới ghi nhớ ngoại hình riêng trên trình duyệt. [Thư viện ảnh ngoại tuyến](evidence/fleet/Apex-Rush.html) có bảng thiết kế, 9 góc chụp từ mô hình 3D, garage và đường đua cho từng xe.

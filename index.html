@@ -14,6 +14,11 @@
 <div class="switch"><button id="prev" aria-label="Đường đua trước">‹</button><div id="dots"></div><button id="next" aria-label="Đường đua sau">›</button></div>
 </section>
 <section id="tuning" hidden></section><section id="tracks" hidden></section><section id="contracts" hidden></section>
+<div id="views" role="group" aria-label="Góc nhìn garage">
+ <button data-end="-1" aria-pressed="false">Đầu xe</button>
+ <button data-end="0" aria-pressed="true">Toàn xe</button>
+ <button data-end="1" aria-pressed="false">Đuôi xe</button>
+</div>
 <footer><button id="carselect"><span class="eyebrow">XE ĐÃ CHỌN</span><strong id="model"></strong><i>›</i></button>
 <div id="hint"><kbd>↔</kbd> Kéo để xoay xe</div><button id="inspect">Mở khoang V10</button>
 <button class="primary" id="go">Bắt đầu đua <span>❯❯</span></button></footer></main>
@@ -31,5 +36,14 @@
 </div>
 <dialog id="online" aria-label="Multiple"></dialog>
 <div id="overlay" hidden><article id="dialog"></article></div>
-<div id="boot"><div class="logo">APEX<i>RUSH</i></div><progress></progress><span>Đang khởi động động cơ</span></div>
+<div id="boot" role="status" aria-live="polite">
+ <img src="/launch.jpg" fetchpriority="high" alt="">
+ <div class="load-brand"><svg viewBox="0 0 78 46" aria-hidden="true"><path fill="currentColor" d="M0 43 39 3H56L74 43H55L45 18 20 43ZM30 43 44 29 49 43Z"/></svg>WORLD SERIES</div>
+ <div class="load-title"><small id="loadRound">APEX RUSH</small><strong id="loadName">APEX</strong><em id="loadSub">RUSH</em><p id="loadInfo"></p></div>
+ <div class="load-strip">
+  <div><span id="loadStatus">Đang khởi động</span><b id="loadPct">0%</b></div>
+  <progress id="loadProgress" aria-label="Tiến độ tải" max="100" value="0"></progress>
+  <button id="loadRetry" hidden>Thử lại</button>
+ </div>
+</div>
 <script type="module" src="/src/main.js"></script></body></html>

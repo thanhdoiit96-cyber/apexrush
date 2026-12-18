@@ -42,6 +42,7 @@ def build(spec,low=False):
     tires=spec['tires']
     S=(-1,1)
     colors={
+        'Graphite':('#424951',.74,.35),'Lining':('#07090c',.04,.81),
         'Paint':(spec['color'],.57,.205),'Carbon':('#21232b',.42,.32),
         'Rubber':('#171820',.03,.61),'Seal':('#090b10',.08,.4),
         'Void':('#050609',.01,.65),'Chrome':('#c0c7cd',.86,.19),
@@ -99,6 +100,39 @@ def build(spec,low=False):
         grid(mat,n if not low else 4,len(points)-1,vert,full=True)
     def oval(mat,x,z,h,w,d,b):
         grid(mat,24,12,lambda u,t:(x+w*cos(TAU*u)*sin(pi*t),z+d*sin(TAU*u)*sin(pi*t),h+b*cos(pi*t)),(-1,0,0))
+    def duct(p,w,h,depth,vanes,trim,normal,grille=True):
+        # Section through the flange, rolled rim, taper and recessed radiator.
+        def port(u,t,r,d):
+            return p(.5+(u-.5)*(1-2*r/w),.5+(t-.5)*(1-2*r/h),d)
+        lip=min(.016,h*.105,w*.088)
+        section=[(0,-.059),(.002,.008),(lip*.42,depth-.005),(lip,depth),
+                 (lip*1.36,depth-.002),(lip*1.6,depth-.008),(lip*2,.003),(lip*2.12,-.006)]
+        if low:section=section[::3]
+        for edge in range(4):
+            def rail(u,r,d):
+                x,y=((u,0),(1,u),(1-u,1),(0,1-u))[edge]
+                return port(x,y,r,d)
+            for (r,d),(R,D) in zip(section,section[1:]):
+                mat=trim if r<lip else 'Graphite' if r<lip*1.5 else 'Carbon'
+                grid(mat,22,1,lambda u,t:rail(u,lerp(r,R,t),lerp(d,D,t)),normal)
+        def core(u,t,d=0):return port(u,t,lip*2,.006+d)
+        grid('Void' if low else 'Lining',28,14,lambda u,t:core(u,t,-.009),normal)
+        if low:return
+        if grille:
+            cols,rows=max(4,round(w/.029)),max(3,round(h/.025))
+            for row in range(rows):
+                for col in range(cols-row%2):
+                    U,T=(col+.5+.5*(row%2))/cols,(row+.5)/rows
+                    def cell(u,t):
+                        angle=TAU*u+pi/6
+                        rad,d=[(1,0),(.81,.001),(.77,-.004)][round(2*t)]
+                        return core(U+cos(angle)*rad/(cols*sqrt(3)),T+sin(angle)*rad*2/(rows*3),d)
+                    grid('Graphite',6,2,cell,normal,full=True)
+        for i in range(vanes):
+            level=(i+1)/(vanes+1)
+            def blade(u,t):return core(u,level+.012*(t-.5)/h,(depth-.012)*t)
+            grid('Carbon',18,4,blade,normal)
+            tube('Graphite',[blade(u,1) for u in seq(16)],.004)
     def door(s):return 'DoorL' if s<0 else 'DoorR'
     # Lofted crown, shoulders, negative side cuts and rolled arch returns
     nose=.723 if k else .442 if v else .485 if e else .512
@@ -224,13 +258,16 @@ def build(spec,low=False):
             def scoop(u,t,offset=0):
                 z=lerp((.58 if not e else .92)-.51*t+.057*(2*t-1)**4, .954-(.38 if a else .26)*t-.067*(2*t-1)**4,u)
                 b=.11+.65*t if not e else .73+.22*t
-                return flank(z,b,s,offset+.008+.012*sin(pi*u)*sin(pi*t))
-            grid('Void',18,20,scoop,(s,0,0))
-            for j in S:
-                tube('Accent' if v and j==1 else 'Carbon',[scoop((j+1)/2,t,.004) for t in seq(16)],.011)
-            if not low:
-                for i in range(1,14):
-                    tube('Carbon',[scoop(t,i/14,.004) for t in seq(6)],.004)
+                x,_,h=flank(z,b,s)
+                clearance=max(.001,W-abs(x)-.001)
+                rise=offset+.008+.012*sin(pi*u)*sin(pi*t)
+                return x+s*min(1,clearance/.092)*rise,z,h
+            if not e:
+                duct(scoop,.397,.341,.068 if v else .044,2 if a else 3,'Carbon' if v else 'Paint',(s,0,0))
+            else:
+                grid('Void',18,20,scoop,(s,0,0))
+                for i in range(1,5):
+                    tube('Graphite',[scoop(t,i/5,.006) for t in seq(12)],.004)
             if v:
                 grid('Carbon',26,10,lambda u,t:crown(lerp(.41,1.86,u),.64+.198*t*sin(pi*u),s,.009),(0,0,1))
                 tube('Accent',[crown(lerp(.41,1.86,u),.64+.198*sin(pi*u),s,.015) for u in seq(24)],.007)
@@ -318,7 +355,8 @@ def build(spec,low=False):
     def face(j,q,t,off=0):
         x,_,y=crown(j*L,abs(q),1)
         edge=abs(flank(j*L,t,1)[0])
-        return q*edge,j*(L-.048*(1-q*q)*sin(t*pi)+off),lerp(y,.158,t)
+        inset=.067*sm((t-.16)/.25)*sm((1-abs(q))/.27)
+        return q*edge,j*(L-.048*(1-q*q)*sin(t*pi)+off-inset),lerp(y,.158,t)
     for j in S:
         grid('Paint',80,22,lambda u,t:face(j,u*2-1,t),(0,j,0))
         # Wrap the chin and diffuser lip into each front and rear wheel return.
@@ -335,28 +373,66 @@ def build(spec,low=False):
             if j<0 and not k and x1>0:
                 y+=.033*t*u
                 edge+=.021*(1-t)
-            return s*lerp(x1+edge+slope*t,x2-edge,u),j*(L+.004-.002*cos(u*pi)),y
-        grid(mat,32,12,pos,(0,j,0))
-        if not k:
-            for side in [0,1]:
-                def bevel(u,t):
-                    x,z,h=pos(side,u)
-                    return x+s*(side*2-1)*.041*t,z+j*(.021*sin(t*pi)-.049*t),h
-                grid('Carbon',16,5,bevel,(0,j,0))
-        if not low:
-            for t in (0,1):tube('Carbon',[pos(u,t) for u in seq(7)],.009)
-            for u in (0,1):tube('Carbon',[pos(u,t) for t in seq(10)],.01)
-    panel(-1,-.43,.43,.167,.455 if k else .324,1,slope=0 if k else .091)
+            x=lerp(x1+edge+slope*t,x2-edge,u)
+            if mat!='Seal':
+                if x1<0:
+                    # Each grille has its own sweep and rake.
+                    if y1<.3:x*=1+(.23 if v else -.19 if a else -.12 if f else 0)*(t-.5)
+                    if j>0 and not k and y1<.3:
+                        y+=(.052 if a else .059 if f else .012)*t*abs(2*u-1)**2
+                    if j<0 and e:y+=.045*abs(2*u-1)**2
+                elif v:
+                    x+=.068*(t-.4)
+                    y+=.067*t*u
+                elif a:y+=.052*t*(1-u)
+                elif e:x+=.073*(1-t)*(1-u)
+            return s*x,j*(L+.004-.002*cos(u*pi)),y
+        if mat=='Seal':
+            grid(mat,32,12,pos,(0,j,0))
+            for t in (0,1):tube('Carbon',[pos(u,t) for u in seq(32)],.009)
+            for u in (0,1):tube('Graphite',[pos(u,t) for t in seq(12)],.008)
+            return
+        def point(u,t,d):
+            x,z,h=pos(u,t)
+            relief=.018 if y1>.37 else .006 if j>0 else 0
+            return x,z+j*(d-relief),h
+        vanes=(2 if a else 3 if f else 1) if x1>0 else int(v or e)
+        duct(point,x2-x1,y2-y1,.041 if j>0 else .056,vanes,
+             'Carbon' if j>0 or v else 'Paint',(0,j,0),not(k and j<0 and x1<0))
+    width0=.38 if k else .345 if a else .32 if v else .36
+    panel(-1,-width0,width0,.167,.455 if k else .376 if f else .302 if a else .354 if v else .28,1)
     if k:
-        for i in range(14):block('Chrome',0,-L-.009,.186+i*.018,.71,.009,.008)
+        panel(-1,-.315,.315,.525,.672,1,'Carbon')
+        block('Badge',0,-L-.058,.597,.079,.02,.049)
+    elif not e:
+        for s in S:
+            def hood(u,t,d):
+                return crown(-L+.444+.38*u+.067*t,(.14 if v else .26)+.178*t+.096*u,s,.007+d)
+            grid('Lining',18,9,lambda u,t:hood(u,t,0),(0,0,1))
+            for i in range(4 if v else 3):
+                grid('Carbon',8,9,lambda u,t:hood((i+.78*u)/(4 if v else 3),t,.004+.022*u*sin(pi*t)),(0,0,1))
+            tube('Seal',[hood(u,0,.004) for u in seq(15)],.004)
+    if k:
+        for i in range(11):block('Chrome',0,-L-.023,.218+i*.018,.65,.023,.006)
     for s in S:
-        panel(-1,.421,.781 if not k else .812,.157,.418 if not k else .476,s,slope=.068 if v or e else -.028)
-        for i in range(4 if k else 0):
-            block('Carbon',s*(.526+.054*i),-L-.009,.277,.008,.016,.173)
+        panel(-1,.424,.781 if not k else .812,.157,.418 if not k else .476,s,slope=.068 if v or e else -.028)
+        def splitter(u,t):
+            return s*(.874*u+.018*t),-L-.056+.042*u**4+.28*t,.112+.035*u**8+.009*sin(t*pi)
+        grid('Carbon',30,7,splitter,(0,0,1))
+        tube('Graphite',[splitter(u,0) for u in seq(28)],.008)
+        if not low:
+            tube('Chrome',[(s*.384,-L-.05,.121),(s*.418,-L+.036,.235)],.006)
+            for i in range(2 if v or k else 1):
+                grid('Carbon',16,5,lambda u,t:(s*(.784+.092*t+.067*u),-L-.025+.321*u,.174+.069*i+.127*u*u+.019*t),(0,0,1))
         if not k:
             def eye(u,t,off=0):
                 return crown(-L+.057+.227*u+.209*t*(.28+.72*u),.369+.467*u+.027*t,s,.008+off)
             grid('Seal',30,10,eye,(0,0,1))
+            if not low and not e:
+                for m in range(3 if a or v else 4):
+                    def lens(u,t):return eye(.101+m*.195+u*.132,.38+.41*t,.011)
+                    grid('Graphite',8,4,lens,(0,0,1))
+                    tube('White',[lens(u,.54) for u in seq(6)],.006)
             if e:
                 for m in range(8):
                     for n in range(2):
@@ -373,7 +449,26 @@ def build(spec,low=False):
         if v or e:
             tube('Accent',[(s*x,-L-.008,y) for x,y in [(.363,.172),(.787,.166),(.717,.37)]],.006)
     panel(1,-.853 if k else -.817,.853 if k else .817,.587 if k else .496 if v else .566,.837 if k else .747,1,'Seal')
-    panel(1,-.74,.74,.145,.344 if k else .486 if v else .413,1,'Carbon')
+    panel(1,-.74,.74,.145,.344 if k else .486 if v else .474 if a else .413,1,'Carbon')
+    if k:
+        block('Carbon',0,L+.012,.456,.476,.041,.171)
+        block('Lining',0,L+.037,.456,.447,.018,.149)
+        for s in S:
+            for h in (.409,.503):oval('Chrome',s*.184,L+.049,h,.007,.005,.007)
+        for i,bits in enumerate(['110101110101101','111001111001111','101101111001001']):
+            for j,bit in enumerate(bits):
+                if bit=='1':block('Chrome',.082*(i-1)+.019*(j%3-1),L+.051,.456+.019*(2-j//3),.02,.008,.02)
+    if a:
+        panel(1,-.362,.362,.582,.722,1,'Carbon')
+    if e and not low:
+        for i in range(-13,14):
+            block('Graphite',.021*i,L+.009,.637,.005,.007,.063)
+    for s in S:
+        tube('Seal',[(s*x,L+.007,h) for x,h in [(0,.571 if k else .547),(.65,.571 if k else .547),(.827,.52)]],.004)
+        if k:
+            panel(1,.529,.79,.394,.53,s,'Carbon')
+        if v or e:
+            tube('Accent',[(s*x,L+.052,h) for x,h in [(0,.172),(.379,.172),(.674,.214),(.703,.3)]],.005)
     for s in S:
         grid('Carbon',26,5,lambda u,t:(s*(.044+.788*u),L+.026-.084*t,.128+.17*t+(.062 if v else .043)*sin(u*pi)),(0,1,0))
         tube('Carbon',[(s*(.044+.788*u),L+.026,.171+.043*sin(u*pi)) for u in seq(24)],.014)
@@ -391,19 +486,34 @@ def build(spec,low=False):
             tube('Red',[(s*(.339+.44*u),L+.012,.692-.043*u+.024*u**9) for u in seq(18)],.012)
             if f:tube('Red',[(s*(.339+.44*u),L+.012,.692-.041*sm(6*u)-.024*u+.039*u**6) for u in seq(18)],.008)
         if not low:
-            for i in range(13 if not k else 0):
-                x=s*(.288+.036*i)
-                block('Seal',x,L+.012,.383,.009,.012,.064)
-        if e or v:
-            tube('Accent',[(s*x,L+.024,y) for x,y in [(0,.325),(.473,.33),(.67,.207),(.774,.191)]],.006)
+            for i in range(21):
+                x=s*(.293+.022*i)
+                block('Graphite',x,L+.009,.637 if not k else .745,.006,.009,.066)
+            if not k:
+                for i in range(5):
+                    tube('Graphite',[(s*(.703+.01*i),L+.022,.337+.038*i),(s*(.798+.01*i),L+.018,.343+.038*i)],.006)
+        if not low:
+            for i in range(3):
+                pos=.697+.024*i
+                block('Red',s*pos,L+.021,.369 if k else .541,.019,.01,.012)
         for i in range(4):
-            block('Carbon',s*(.119+.157*i),L-.112,.192,.018,.294,.139,-.163)
+            def strake(u,t):
+                return s*(.119+.171*i+.041*u*u),L-.393+.45*u-.033*t**4,.111+.017*u*u+(.083 if k else .12+.086*(i/3)**2)*t*sm(u*2.3)
+            for side in S:
+                def cheek(u,t):
+                    x,z,h=strake(u,t)
+                    return x+side*.008,z,h
+                grid('Carbon',20,5,cheek,(side,0,0))
+            tube('Graphite',[strake(u,0) for u in seq(18)]+[strake(1,t) for t in seq(8)[1:]],.009)
     for x,y in spec['ports']:
         r=.094 if k else .067 if v else .076
+        if not low:
+            for radius,d in [(r+.006,.044),(r-.003,.065)]:
+                tube('Graphite' if d<.05 else 'Chrome',[(x+cos(TAU*u)*radius,L+d,y+sin(TAU*u)*radius) for u in seq(40)],.004)
         for mat,r1,r2,z1,z2 in [('Chrome',r,r,.008,.063),('Chrome',r,r-.009,.063,.065),('Seal',r-.009,r-.012,.065,.018),('Void',r-.012,.0001,.018,.017)]:
             grid(mat,36,2,lambda u,t:(x+cos(TAU*u)*lerp(r1,r2,t),L+lerp(z1,z2,t),y+sin(TAU*u)*lerp(r1,r2,t)),(-1,0,0) if r1==r2 else (0,1,0))
     if not f:
-        tube('Badge',[(x,L+.02,.72-abs(x)*.83) for x in [-.042,0,.042]],.006)
+        tube('Badge',[(x,L+(.035 if a else .02),(.67 if a else .72)-abs(x)*.83) for x in [-.042,0,.042]],.006)
     for s in S:
         tube('Badge',[crown(-L+.092+.06*t,.04*t,s,.005) for t in seq(6)],.006)
     part='Wing'

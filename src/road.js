@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {MeshStandardNodeMaterial} from 'three/webgpu'
-import {reflector,texture,positionWorld,cameraPosition,vec2,vec3,uv} from 'three/tsl'
+import {reflector,texture,normalWorld,positionWorld,cameraPosition,vec2,vec3,uv} from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const clamp = (x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x))
@@ -249,7 +249,8 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
     group.add(mirror.target)
     const pool=texture(asphalt.roughnessMap).g.mul(-2.85).add(1.42).clamp(.07,.82)
     const falloff=positionWorld.distance(cameraPosition).smoothstep(9,52).oneMinus()
-    const reflection=mirror.level(1.65).rgb.mul(pool).mul(falloff).mul(id===0?.46:.28)
+    const fresnel=normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs().saturate().oneMinus().pow(5)
+    const reflection=mirror.level(1.65).rgb.mul(pool).mul(falloff).mul(fresnel.mul(.86).add(.035)).mul(id===0?.88:.59)
     asphalt.emissiveNode=id===0?reflection.add(texture(asphalt.emissiveMap).rgb.mul(.55)):reflection
   }
   const cement=paint(512,192,(g,w,h)=>{

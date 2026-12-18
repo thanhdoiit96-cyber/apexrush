@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {bodyDetail} from './bodyDetail.js'
 import {fleet,assemble,templateFor} from './fleet.js'
 import {MeshPhysicalNodeMaterial} from 'three/webgpu'
 import {uniform,texture,vec2,mix as blend,positionLocal} from 'three/tsl'
@@ -53,8 +54,26 @@ function pixels(n,fn,srgb=false) {
 function surfaceMaps(){
   let seed=417
   const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
-  const micro=pixels(128,()=>[112+random()*30,112+random()*30,253])
-  const finish=pixels(128,()=>[247,176+random()*76,234+random()*20])
+  // Fine orange peel under the clear coat, sparse mineral flecks and hairline
+  // polishing marks. Use the same seeded field for normals and gloss.
+  const n=256,grain=new Float32Array(n*n)
+  for(let i=0;i<grain.length;i++)grain[i]=random()*.47
+  for(let i=0;i<64;i++){
+    const x=random()*n,y=random()*n,angle=random()*6.28
+    for(let j=0;j<6+random()*38;j++){
+      const X=Math.round(x+j*cos(angle))&255,Y=Math.round(y+j*sin(angle))&255
+      grain[Y*n+X]-=.42
+    }
+  }
+  const at=(x,y)=>grain[(y&255)*n+(x&255)]
+  const micro=pixels(n,(x,y)=>[128+71*(at(x+1,y)-at(x-1,y)),128+71*(at(x,y+1)-at(x,y-1)),250])
+  const finish=pixels(n,(x,y)=>[255,Math.max(116,191+109*at(x,y)),228+random()*26])
+  const twill=pixels(128,(x,y)=>{
+    const a=x+y,b=x-y
+    const across=((Math.floor(a/8)+Math.floor(b/8))&3)<2
+    const fiber=across?a:b
+    return [128+26*sin(fiber*PI/4),128+(across?1:-1)*27*sin(fiber*PI/4),250]
+  })
   const weave=pixels(64,(x,y)=>{
     const warp=(Math.floor(x/4)+Math.floor(y/4))%4<2
     const v=warp?36+8*(x%4):17+4*(y%4)
@@ -65,7 +84,8 @@ function surfaceMaps(){
     const v=(dx*dx+dy*dy)<10?5:54+dy*5
     return [v,v+1,v+2]
   },true)
-  return {micro,finish,weave,grille}
+  for(const tex of [micro,finish,weave,grille,twill])tex.anisotropy=8
+  return {micro,finish,weave,grille,twill}
 }
 let maps
 
@@ -130,7 +150,8 @@ export function createCar(index=0,options={},low=false,course=-1){
   const {color='#ff5708',finish='metallic',livery=false,wheels=0,spoiler=false,caliper='#ef3026',flame='#3cd9ff'}=options
   const root=new T.Group(),body=new T.Group(),wheelsData=[],jets=[]
   root.name=spec.name;body.name='Sprung chassis';root.add(body)
-  const {add,grid,tube,bar,box,batch}=build(body)
+  const builder=build(body)
+  const {add,grid,tube,bar,box,batch}=builder
   const L=length/2,W=width/2,R=index===2?.352:index===1?.323:.339
   const lm=index===7,muscle=index===2,track=index===4||lm,concept=index===5,electric=spec.type==='Electric'
   const vesper=index===0||lm,hasEngine=vesper&&!low&&!!engineAssembly
@@ -144,7 +165,7 @@ export function createCar(index=0,options={},low=false,course=-1){
     clearcoat:matte?.09:1,clearcoatRoughness:matte?.37:.105,
     iridescence:finish==='pearl'?.37:0,iridescenceIOR:1.38,
     side:T.DoubleSide,
-    ...(!low?{normalMap:maps.micro,normalScale:new T.Vector2(.042,.042),roughnessMap:maps.finish,metalnessMap:maps.finish}:{}),
+    ...(!low?{normalMap:maps.micro,normalScale:new T.Vector2(.085,.085),clearcoatNormalMap:maps.micro,clearcoatNormalScale:new T.Vector2(.027,.027),roughnessMap:maps.finish,metalnessMap:maps.finish}:{}),
   })
   paint.name='Coachwork'
   const residue=uniform(0)
@@ -160,7 +181,11 @@ export function createCar(index=0,options={},low=false,course=-1){
   }
   const glass=standard('Smoked glass',0x132130,.52,.12,{envMapIntensity:1.45})
   const black=standard('Obsidian trim',0x10131a,.38,.32)
-  const carbon=low?black:standard('Carbon twill',0xcacaca,.36,.35,{map:maps.weave})
+  const carbon=low?black:new T.MeshPhysicalMaterial({color:0xb4b7ba,metalness:.29,roughness:.38,side:T.DoubleSide,
+    map:maps.weave,normalMap:maps.twill,normalScale:new T.Vector2(.16,.16),clearcoat:.53,clearcoatRoughness:.21})
+  if(!low)carbon.name='Carbon twill'
+  const lining=low?black:standard('Duct lining',0x06070a,.05,.84,{envMapIntensity:.18})
+  const alloy=low?black:standard('Anodised graphite',0x475058,.74,.35,{roughnessMap:maps.finish})
   const mesh=low?black:standard('Perforated grille',0xd3d3d3,.33,.46,{map:maps.grille})
   const chrome=standard('Alloy',0xb5c2d1,.89,.22)
   const rubber=low?black:standard('Tread',0x121419,.04,.72,{normalMap:maps.micro,normalScale:new T.Vector2(.25,.25)})
@@ -177,7 +202,7 @@ export function createCar(index=0,options={},low=false,course=-1){
     if(!template)throw Error('Missing geometry for '+spec.name)
     const vent=standard('Perforated intake',0x595d65,.47,.53,low?{}:{map:maps.grille})
     const rig=assemble(template,spec,root,body,low,options,{
-      Paint:paint,Void:vent,Glass:glazing,Rim:wheelMat,Rotor:rotor,Rubber:rubber,Carbon:carbon,
+      Paint:paint,Void:vent,Graphite:alloy,Lining:lining,Glass:glazing,Rim:wheelMat,Rotor:rotor,Rubber:rubber,Carbon:carbon,
       White:white,Red:red,Caliper:standard('Caliper',caliper,.34,.26)
     })
     for(const [x,y] of spec.ports)jets.push([x,y,L])
@@ -185,6 +210,7 @@ export function createCar(index=0,options={},low=false,course=-1){
       flame,jets,length,width,red,white,raceFinish,residue,dusty,salt,matte,electric,actuate:rig.actuate})
     return {...car,openDoors:rig.openDoors}
   }
+  const detail=bodyDetail(builder,{paint,carbon,black,white,chrome,mesh,alloy,lining},index,low)
   const stripe=standard('Race stripe',0xf1f2ec,.35,.24)
   const gold=lm?standard('Satin champagne',0xfbc967,.74,.26):null
   const half=curve([[-1,muscle?.88:concept?.62:.74],[-.955,.862],[-.87,.965],[axles[0],1],[-.045,.956-bulge],[axles[1],1.015],[.855,.996],[.961,.963],[1,muscle?.934:.876]])
@@ -266,7 +292,14 @@ export function createCar(index=0,options={},low=false,course=-1){
       // following the top of each fender.
       grid(carbon,42,8,(u,v)=>[s*(W*.936+.14*v+.024*sin(PI*u)),.118+.068*v**3+.091*u**7,mix(sillStart,sillEnd,u)*L],[6,1])
       grid(gold,48,4,(u,v)=>side(mix(sillStart,sillEnd,u),.827-.46*u**2+.103*v,s,.024),[4,1])
-      for(let j=0;j<2;j++)grid(carbon,22,6,(u,v)=>[s*(W*.8+.195*u+(.15-.07*u)*v),.162+.112*j+.108*u*u+.035*v,L*(-1.048+.195*u+.024*v)],[2,1])
+      for(let j=0;j<2;j++){
+        const winglet=(u,v)=>{
+          const z=-1+.144*u
+          return [s*(half(z)*W-.092+.177*v),.196+.098*j+.108*u*u+.035*v,L*z-.046*(1-u)]
+        }
+        grid(carbon,22,6,winglet,[2,1])
+        tube(gold,seq(16,u=>winglet(u,1)),.003,18)
+      }
       for(const [a,b] of [[-1,-.32],[.38,.965]])grid(gold,48,3,(u,v)=>top(mix(a,b,u),.86-.123*sin(u*PI)+.032*v,s,.012),[4,1])
       for(let i=0;i<6;i++)grid(carbon,5,9,(u,v)=>top(-.753+.039*i+.027*u,.66+.22*v,s,.01+.022*(1-u)*sin(v*PI)),[1,2])
       grid(carbon,12,8,(u,v)=>[s*(.11+.066*u)*sin(v*PI*.5),roof+.016+.094*cos(v*PI*.5)*(1-.83*u),-.26+.54*u],[2,1])
@@ -274,12 +307,10 @@ export function createCar(index=0,options={},low=false,course=-1){
     }
     grid(carbon,20,6,(u,v)=>[s*(half(mix(sillStart,sillEnd,u))*W-.052+.091*sin(v*PI)),.209-.11*v+.046*pow(2*u-1,4),L*mix(sillStart,sillEnd,u)],[3,1],s<0)
     if(!muscle&&!electric){
-      grid(mesh,18,12,(u,v)=>side(mix(-.144+.29*v,sillEnd-.018,u),.28+.591*v,s,.008),[3,2],s<0)
-      grid(paint,26,6,(u,v)=>side(mix(-.168,sillEnd-.012,u),.23+.058*v-.047*sin(u*PI),s,.004+.036*sin(PI*v)*sin(PI*u)),[2,1],s<0)
-      if(!low)for(let i=0;i<4;i++) {
-        const v=.39+i*.123
-        grid(carbon,14,7,(u,a)=>side(mix(-.08+i*.056,sillEnd-.024,u),v-.036*u+.059*a,s,.012+.041*sin(a*PI)*sin(u*PI)),[3,1],s<0)
-      }
+      detail.duct((u,v,d)=>{
+        const z=mix(-.114+.226*v+.024*(2*v-1)**6,sillEnd-.029-.029*(2*v-1)**6,u)
+        return side(z,.286+.552*v-.04*u,s,d+.015)
+      },.56,.308,track?.067:.052,track?3:2)
     }
     if(!low){
       for(const t of axles) {
@@ -322,11 +353,11 @@ export function createCar(index=0,options={},low=false,course=-1){
       const [x,y]=top(end,f)
       return [x*(1-.052*v),mix(y,.156,v),end*(L+h+.05*(1-f*f)*sin(Math.PI*v)-.019*v)]
     }
-    if(!rear||!vesper)grid(paint,low?16:48,10,(u,v)=>face(u*2-1,v),[3,1],rear)
-    if(!rear||!vesper)grid(carbon,30,6,(u,v)=>{
-      const f=u*2-1,a=face(f,1,.015)
-      return [a[0]*1.063,.177-.084*v+.034*(1-f*f),a[2]+end*(.062*sin(v*PI)+.02)]
-    },[4,1],rear)
+    if(!rear||!vesper)grid(paint,low?22:68,low?10:28,(u,v)=>{
+      const f=u*2-1
+      const recess=clamp((v-(rear?.435:.34))*10)*clamp((.965-v)*12)*clamp((1-abs(f))*7)
+      return face(f,v,-.057*recess)
+    },[3,1],rear)
     const inset=(mat,f0,f1,y,h,z,bend=0,tip=0)=>{
       grid(mat,low?10:32,3,(u,v)=>{
         const f=mix(f0,f1,u),k=pow(abs(u*2-1),4)
@@ -351,8 +382,7 @@ export function createCar(index=0,options={},low=false,course=-1){
         const f=u*2-1,a=top(1,f,1,.002),b=fascia(f,.101,.033)
         return [mix(a[0],b[0],v),mix(a[1],b[1],v)+.033*sin(PI*v),mix(a[2],b[2],v)+.031*sin(PI*v)]
       },[4,1],true)
-      grid(mesh,40,8,(u,v)=>fascia((2*u-1)*(.93-.14*v),.412+.447*v,.014),[8,2.5],true)
-      grid(carbon,44,6,(u,v)=>fascia((2*u-1)*(.984+.043*v),.774+.215*v,.028+.059*v),[6,1],true)
+      detail.tail(fascia,L,true)
       for(const s of [-1,1]){
         grid(paint,16,14,(u,v)=>{
           const a=side(1,v,s),b=fascia(s*(.987-.012*sin(v*PI)),v,.046)
@@ -381,23 +411,18 @@ export function createCar(index=0,options={},low=false,course=-1){
           tube(chrome,seq(12,u=>fascia(s*(.35+.55*u),.458-.045*u,.053)),.0036,15)
         }
         // Heat-stained jet shells, concentric chamfered lips, dark throats.
-        const x=s*.563,y=.325,z=L+.168
+        const x=s*.563,y=.325,z=L+.192
         const shell=(angle,r,d)=>[x+r*cos(angle)*1.24,y+r*sin(angle),z+d]
         grid(carbon,32,6,(u,v)=>shell(2*PI*u,.124+.017*sin(PI*v),mix(-.137,-.018,v)),[4,1])
         grid(chrome,32,5,(u,v)=>shell(2*PI*u,mix(.103,.09,v),mix(-.064,.006,v)),[3,1])
-        grid(black,32,5,(u,v)=>shell(2*PI*u,mix(.09,.081,v),mix(.006,-.047,v)),[3,1])
-        add(black,new T.CircleGeometry(.085,32).scale(1.24,1,1),[x,y,z-.044])
+        grid(black,32,5,(u,v)=>shell(2*PI*u,mix(.09,.081,v),mix(.006,-.031,v)),[3,1])
+        add(lining,new T.CircleGeometry(.085,32).scale(1.24,1,1),[x,y,z-.03])
         if(!low){
           tube(chrome,seq(32,u=>shell(2*PI*u,.091,.007)),.005,40)
           tube(black,seq(32,u=>shell(2*PI*u,.117,-.009)),.009,40)
           for(let j=0;j<13;j++)bar(chrome,shell(j*PI*2/13,.081,-.034),shell(j*PI*2/13+.13,.076,-.022),.0027)
         }
         jets.push([x,y,z+.006])
-        for(let i=0;i<4;i++){
-          const x=s*[.076,.223,.38,.741][i]
-          grid(carbon,10,4,(u,v)=>[x+s*.015*v,.074+.128*v+.054*(1-u)**2,L-.27+.472*u-.061*(1-v)**3],[2,1])
-          tube(black,seq(9,u=>[x,.075+.054*(1-u)**2,L-.27+.472*u-.061]),.009,10)
-        }
         const hook=fascia(s*.066,.221,.054)
         bar(chrome,hook,fascia(0,.302,.059),.008)
         bar(chrome,fascia(s*.048,.227,.054),fascia(0,.261,.058),.004)
@@ -412,8 +437,7 @@ export function createCar(index=0,options={},low=false,course=-1){
       }
     }else if(rear){
       inset(black,-.981,.981,.097,.313,.014,-.012,.47)
-      inset(mesh,-.82,.82,.45,.359,.013,.03,.73)
-      inset(carbon,-.69,.69,.746,.254,.027,.13,.58)
+      detail.tail(face,L,false)
       if(!muscle&&index!==3&&index!==1)inset(red,-.927,.927,.196,.034,.031,-.059,.15)
       for(const s of [-1,1]){
         if(muscle){
@@ -433,8 +457,22 @@ export function createCar(index=0,options={},low=false,course=-1){
           }
           if(!low)inset(red,s*.42,s*.913,.184,.012,.034,-.053,.2)
         }
-        if(!low)for(let k=0;k<3;k++){
-          box(carbon,[s*(.115+k*.155),.181,L-.063],[.024,.174-.022*k,.32],[-.16,0,0])
+      }
+      if(!low){
+        for(const s of [-1,1]){
+          tube(black,seq(28,u=>face(s*(.033+.93*u),.375-.056*u**4,.037)),.011,32)
+          tube(alloy,seq(24,u=>face(s*(.033+.92*u),.106-.016*u,.031)),.004,28)
+          if(index===1||index===3){
+            for(const f of [.51,.748]){
+              const [x,y,z]=face(s*f,.235,.033)
+              add(alloy,new T.TorusGeometry(.074,.006,8,32),[x,y,z-.002])
+              add(lining,new T.CircleGeometry(.067,32),[x,y,z-.006])
+              for(let k=0;k<14;k++)add(red,new T.SphereGeometry(.0038,6,4),[x+.046*cos(k*PI/7),y+.046*sin(k*PI/7),z+.006])
+            }
+          }else if(muscle){
+            for(let k=0;k<3;k++)for(const h of [.177,.215,.253,.291])
+              inset(black,s*(.492+.144*k),s*(.576+.144*k),h,.008,.034,0,.15)
+          }
         }
       }
       const badge=tail-.178
@@ -442,13 +480,20 @@ export function createCar(index=0,options={},low=false,course=-1){
       if(!electric&&!concept) for(const s of [-1,1]){
         const count=muscle||track?2:1
         for(let i=0;i<count;i++){
-          const x=s*(count===1?.617:.498+.166*i),y=muscle?.278:.309,z=L+.059
-          add(chrome,new T.CylinderGeometry(.08,.089,.145,low?12:28,1,true),[x,y,z-.05],[PI/2,0,0])
-          add(black,new T.CircleGeometry(.078,low?12:28),[x,y,z+.01])
-          add(chrome,new T.TorusGeometry(.08,.008,5,low?12:32),[x,y,z+.023])
-          jets.push([x,y,z+.012])
+          const x=s*(count===1?.617:.482+.19*i),y=muscle?.278:.309,z=L+.059
+          const ring=(angle,r,offset)=>[x+r*cos(angle),y+r*sin(angle),z+offset]
+          for(const [surface,r0,r1,d0,d1] of [
+            [carbon,.095,.091,-.099,.036],[alloy,.091,.086,.036,.042],
+            [chrome,.086,.076,.042,.045],[lining,.076,.068,.045,-.005]
+          ])grid(surface,low?16:48,3,(u,v)=>ring(u*PI*2,mix(r0,r1,v),mix(d0,d1,v)),[4,1])
+          add(lining,new T.CircleGeometry(.069,low?16:40),[x,y,z+.002])
+          if(!low){
+            tube(chrome,seq(36,t=>ring(t*PI*2,.081,.046)),.0025,40,5)
+            for(let j=0;j<16;j++)bar(alloy,ring(j*PI/8,.073,.024),ring((j+.22)*PI/8,.072,.016),.0025)
+          }
+          jets.push([x,y,z+.045])
         }
-      } else for(const s of [-1,1])jets.push([s*.54,.213,L+.056])
+      } else if(!electric)for(const s of [-1,1])jets.push([s*.54,.213,L+.056])
       if(!low){
         if(!muscle&&!electric&&!hasEngine){
           grid(black,18,16,(u,v)=>top(mix(back,.907,u),(v*2-1)*(.57-.058*u),1,.007),[3,1])
@@ -457,61 +502,29 @@ export function createCar(index=0,options={},low=false,course=-1){
             grid(carbon,7,16,(u,v)=>top(t+(.88-back)*.164*u,(v*2-1)*(.543-.012*i),1,.027-.016*u),[1,3])
           }
         }
-        // Rear registration plate with an original stencilled R09 mark.
+        // Stamped model code and countersunk registration screws.
         const py=tail*.41+.087
         box(black,[0,py,L+.081],[.36,.128,.017])
         for(const s of [-1,1]) {
           box(chrome,[s*.157,py+.046,L+.093],[.014,.009,.005])
           box(chrome,[s*.157,py-.046,L+.093],[.014,.009,.005])
         }
-        const glyphs=[['110','101','110','101','101'],['111','101','101','101','111'],['111','101','111','001','111']]
+        const codes=['R09','S04','440','SV5','GT4','LX5','E06']
+        const font={0:'111101101101111',4:'101101111001001',5:'111100111001111',6:'111100111101111',S:'111100111001111',V:'101101101101010',G:'111100101101111',T:'111010010010010',L:'100100100100111',X:'101101010101101',E:'111100110100111'}
+        const glyphs=[...codes[index]].map(c=>font[c].match(/.../g))
         glyphs.forEach((glyph,i)=>glyph.forEach((row,r)=>[...row].forEach((bit,c)=>{
           if(bit==='1')box(stripe,[(i-1)*.073+(c-1)*.016+(2-r)*.003,py+.015*(2-r),L+.093],[.016,.015,.003])
         })))
       }
     }else{
-      inset(mesh,-.489,.489,.386,.485,.019,-.09,.48)
-      if(vesper){
-        // Roll the nose around the grille apertures, then cant the lower
-        // splitter outwards into the pressure stream.
-        grid(carbon,36,8,(u,v)=>face((2*u-1)*(.95+.105*v),.815+.166*v,.032+.093*v),[4,1])
-        grid(mesh,30,7,(u,v)=>face((2*u-1)*(.466+.074*v),.385+.443*v,.044+.022*v),[5,2])
-        for(const s of [-1,1]){
-          grid(paint,24,5,(u,v)=>face(s*(.024+.461*u),.352+.054*v-.062*u,.053+.025*sin(v*PI)),[2,1])
-          grid(paint,8,14,(u,v)=>face(s*(.476+.048*u+.101*v),.297+.557*v,.078+.026*sin(u*PI)),[1,1])
-          grid(black,16,6,(u,v)=>face(s*(.561+.41*u+.028*v),.339+.475*v-.036*u,.042+.018*v),[2,1])
-          grid(paint,9,10,(u,v)=>{
-            const p=face(s*(1+.028*sin(PI*u)),.276+.6*v,.097*u)
-            p[0]+=s*.016*sin(PI*v)
-            return p
-          },[1,1])
-          grid(carbon,18,4,(u,v)=>face(s*(.53+.468*u),.289-.019*u+.046*v,.093*sin(v*PI*.5)),[2,1])
-          grid(paint,18,5,(u,v)=>face(s*.476*u,.349-.058*u,.05*v),[2,1])
-          for(let k=0;k<3;k++){
-            grid(carbon,18,6,(u,v)=>face(s*(.595+.362*u+.02*v),.386+k*.138+.067*v-.053*u,.055+.028*sin(PI*v)),[2,1])
-          }
-          tube(chrome,seq(16,u=>face(s*(.038+.421*u),.376-.057*u,.081)),.0045,20)
-          tube(carbon,seq(16,u=>face(s*(.561+.425*u),.834-.01*u,.123)),.012,20)
-          for(let i=0;i<4;i++){
-            const p=face(s*(.57+.089*i),.174,.039)
-            add(black,new T.SphereGeometry(.029,14,8).scale(1,.7,.45),p)
-            add(chrome,new T.TorusGeometry(.018,.004,5,14),[p[0],p[1],p[2]-.012])
-            add(white,new T.CircleGeometry(.016,14),[p[0],p[1],p[2]-.014])
-          }
-        }
-      }
+      detail.nose(face,top)
       for(const s of [-1,1]){
-        inset(mesh,s*.555,s*.942,.433,.416,.019,-.11,.64)
         inset(black,s*.426,s*.961,.062,.229,.021,.012,.55)
         inset(white,s*.468,s*.92,.103,vesper?.024:.057,.03,.012,.33)
         if(!vesper)inset(white,s*.591,s*.908,.215,.026,.032,-.023,.34)
         if(!low) {
-          for(let i=0;i<3;i++)inset(carbon,s*.612,s*.888,.452+i*.1,.028,.028,-.061,.45)
           grid(black,12,7,(u,v)=>top(-.999+.152*u,.454+.29*u+(.39-.27*u)*v,s,.007),[2,1],s<0)
           grid(white,12,3,(u,v)=>top(-.999+.146*u,.47+.29*u+.026*v,s,.013),[1,1],s<0)
-          if(vesper)for(let k=0;k<5;k++){
-            grid(white,5,4,(u,v)=>top(-.986+.024*k+.007*u,.57+.051*k+(.182-.031*k)*v,s,.015),[1,1],s<0)
-          }
         }
       }
       if(muscle) {

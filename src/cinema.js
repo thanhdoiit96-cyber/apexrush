@@ -14,8 +14,8 @@ export function cinema(renderer,scene,camera,id,quality){
  const depth=layer.getTextureNode('depth')
  const bloomPass=bloom(color.min(4),studio?.16:night?.27:.14,.39,.83)
  const ambient=ao(depth,null,camera)
- ambient.resolutionScale=studio||quality===2?.75:.5
- ambient.samples.value=quality===2?15:9
+ ambient.resolutionScale=studio&&quality===2?1:studio||quality===2?.75:.5
+ ambient.samples.value=quality===2?(studio?24:16):9
  ambient.radius.value=studio?.34:.83
  ambient.thickness.value=studio?.42:1.5
  const occ=ambient.getTextureNode().r
@@ -23,6 +23,10 @@ export function cinema(renderer,scene,camera,id,quality){
  const tail=[uniform(new T.Vector2()),uniform(new T.Vector2())],heat=uniform(0),pulse=uniform(0),aspect=uniform(1)
  const projected=new T.Vector3()
  const sun=uniform(new T.Vector3()),altitude=uniform(0),power=uniform(1)
+ const origin=uniform(new T.Vector3())
+ const lamps=scene.children.filter(n=>n.isSpotLight).slice(0,2).map(light=>({
+  light,position:uniform(new T.Vector3()),axis:uniform(new T.Vector3()),intensity:uniform(0)
+ }))
  const off=uv().sub(vec2(.5,.52))
  const r2=off.dot(off)
  let image=color.rgb
@@ -45,18 +49,42 @@ export function cinema(renderer,scene,camera,id,quality){
  if(!studio){
   const ray=basis.mul(vec3(uv().sub(.5).mul(lens),-1))
   const dist=layer.getViewZNode().negate().min(240)
-  // Integrate an exponential aerosol layer along each visible camera ray, stopping at geometry.
-  let sum=float(0)
-  for(let k=0;k<6;k++){
-   const height=altitude.add(ray.y.mul(dist).mul((k+.5)/6))
-   sum=sum.add(height.max(0).mul(-.053).exp())
+  // Midpoint integration along the depth-limited ray. Sample denser near
+  // the camera, where thin banks of mist move across the headlight cones.
+  const direction=ray.normalize(),range=dist.mul(ray.length())
+  const steps=quality===2?12:8
+  let optical=float(0),shafts=float(0)
+  for(let k=0;k<steps;k++){
+   const a=(k/steps)**2,b=((k+1)/steps)**2
+   const offset=direction.mul(range.mul(.5*(a+b)))
+   const world=origin.add(offset)
+   const height=altitude.add(offset.y).max(0)
+   const drift=world.x.mul(.081).add(world.z.mul(.052)).add(pulse.mul(.32)).sin()
+   const bank=world.z.mul(.14).sub(world.x.mul(.035)).sub(pulse.mul(.26)).cos()
+   const density=height.mul(-.092).exp().mul(drift.mul(bank).mul(.34).add(1))
+   optical=optical.add(density.mul(range.mul(b-a)))
   }
-  const optical=sum.mul(dist).mul(ray.length()).mul(events[id][6]*.072).mul(power)
-  const trans=optical.negate().exp()
-  const facing=ray.normalize().dot(sun).max(0)
-  const haze=uniform(new T.Color(events[id][4])).mul(.57)
-  const scatter=uniform(new T.Color(events[id][5])).mul(facing.pow(12).mul(.46).add(facing.pow(75).mul(1.5)))
+  // Integrate local in-scattering separately to avoid undersampling the
+  // first 39 metres on long rays. Read the live spotlight poses and cutoff.
+  const reach=range.min(47),count=quality===2?9:5
+  for(let i=0;i<count;i++){
+   const point=direction.mul(reach.mul((i+.5)/count))
+   for(const lamp of lamps){
+    const delta=point.sub(lamp.position)
+    const r=delta.length().max(.01)
+    const angle=delta.dot(lamp.axis).div(r)
+    const cone=angle.smoothstep(Math.cos(lamp.light.angle),Math.cos(lamp.light.angle*(1-lamp.light.penumbra)))
+    const falloff=r.div(lamp.light.distance).pow(4).oneMinus().saturate().pow(2).div(r.mul(r).add(3))
+    shafts=shafts.add(cone.mul(falloff).mul(lamp.intensity))
+   }
+  }
+  const trans=optical.mul(events[id][6]*-.128).mul(power).exp()
+  const mu=direction.dot(sun).clamp(-1,1),g=.63
+  const phase=float(1-g*g).div(float(1+g*g).sub(mu.mul(2*g)).pow(1.5))
+  const haze=uniform(new T.Color(events[id][4])).mul(.62)
+  const scatter=uniform(new T.Color(events[id][5])).mul(phase.mul(.205))
   image=image.mul(trans).add(haze.add(scatter).mul(trans.oneMinus()))
+   .add(vec3(.68,.84,1).mul(shafts).mul(reach).mul(.0038/count))
  }
  const hdr=image.add(bloomPass.rgb)
  const lum=hdr.dot(vec3(.2126,.7152,.0722))
@@ -68,6 +96,12 @@ export function cinema(renderer,scene,camera,id,quality){
   draw(p,tunnel,ground,outlets,tick){
    if(!studio){
     camera.updateMatrixWorld()
+    origin.value.copy(camera.position)
+    for(const {light,position,axis,intensity} of lamps){
+     position.value.subVectors(light.position,camera.position)
+     axis.value.subVectors(light.target.position,light.position).normalize()
+     intensity.value=light.intensity
+    }
     pulse.value=tick;aspect.value=camera.aspect
     heat.value=outlets.length?(p.nitro?.006:.0022*p.throttle):0
     for(let i=0;i<2&&outlets.length;i++){
