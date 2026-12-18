@@ -26,7 +26,7 @@ for(const file of readdirSync(join(root,'evidence'))){
  if(/\.json$/.test(file)||/^(garage|engine|tune|tracks|ramps|live|real-finish|grid|charge|tunnel|contact|stunt|quality-0|quality-2|close-camera|nitro|vfx-[\w-]+|career-[\w-]+)\.jpg$/.test(file))files.push('evidence/'+file)
 }
 const fleet=JSON.parse(read('src/fleet.json'))
-const models=fleet.flatMap(({key})=>['','-low'].map(suffix=>'fleet/'+key+suffix+'.glb'))
+const models=[...fleet,...JSON.parse(read('src/vinfast.json'))].flatMap(({key})=>['','-low'].map(suffix=>'fleet/'+key+suffix+'.glb'))
 for(const file of ['gate.glb','light.glb','vesper.glb','launch.jpg',...models])assert.equal(hash(read('dist/'+file)),hash(read('public/'+file)),file)
 const mtime=file=>statSync(join(root,file)).mtimeMs
 const built=mtime('dist/index.html')

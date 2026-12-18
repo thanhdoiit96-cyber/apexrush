@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import designs from './fleet.json' with {type:'json'}
 
 export const fleet=designs.map(spec=>({
@@ -13,7 +14,7 @@ export async function prepareCar(spec,low=false,read){
   if(!spec?.key)return
   const url=asset(spec,low)
   if(!library.has(url)){
-    const loader=new GLTFLoader()
+    const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     const load=read?read(url).then(data=>loader.parseAsync(data,'')):loader.loadAsync(url)
     library.set(url,load.then(g=>{sources.set(url,g.scene);return g.scene}).catch(error=>{library.delete(url);throw error}))
   }
@@ -72,6 +73,7 @@ export function assemble(template,spec,root,body,low,options,materials){
       geo.translate(-p.x,-p.y,-p.z)
     }
     const mat=materials[finish]??(materials[finish]=mesh.material.clone())
+    if(spec.suv)mat.side=T.DoubleSide
     const piece=new T.Mesh(geo,mat)
     piece.name=parent===body?mat.name:part==='Wing'?'Aerofoil '+finish:part.startsWith('Door')?part+' '+finish:mat.name
     piece.castShadow=finish!=='Glass'

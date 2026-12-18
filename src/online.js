@@ -1,10 +1,13 @@
 import {events} from './lighting.js'
 import {cars} from './cars.js'
-import {$,format,settings,selectedCarLocked} from './ui.js'
+import {switchPlayer,flushPlayer} from './player.js'
+import {$,format,settings,selectedCarLocked,save} from './ui.js'
 import {liveRace} from './liveRace.js'
 
 import {api,configured,socketFor} from './cloudflare.js'
 const errors={
+ conflict:'Có bản lưu mới hơn trên thiết bị khác. Hãy tải lại trang.',
+ car_locked:'Xe này chưa mở khóa trong tài khoản.',
  fields:'Kiểm tra thông tin nhập, tên tay đua và mật khẩu.',login:'Phiên đã hết hạn. Hãy đăng nhập lại.',
  password:'Mật khẩu phòng chưa đúng.',closed:'Phòng không tồn tại, đã đóng hoặc hết thời gian kết nối.',
  locked:'Phòng đã bắt đầu đua.',duplicate:'Bạn đã ở trong phòng này trên một cửa sổ khác.',
@@ -26,6 +29,11 @@ export function setupOnline(game){
  const dialog=$('online')
  let user,page=0,nick='',room,live,timer,busy=false,started=false,ended=false,loaded=false
  let requestId=0,lastSuccess=0,scheduled=false,listTimer
+ async function account(session){
+  user=session?.user
+  if(switchPlayer(settings,session))await game.refreshPlayer()
+  nick=settings.nickname||''
+ }
  function show(title,body,back=close){
   clearTimeout(listTimer)
   dialog.innerHTML='<div class="eyebrow"><b></b> Multiple <span>/</span> 02 – 04</div>'+
@@ -118,25 +126,34 @@ export function setupOnline(game){
    (page?directory+'<div class="manualJoin">'+input('ID phòng','id="roomCode" required maxlength="8" pattern="[a-fA-F0-9]{8}" placeholder="Ví dụ 08AC41EF" autocomplete="off"'):'<div class="trackOptions">'+track+laps+'</div>')+
    input('Mật khẩu phòng','id="roomPass" type="password" maxlength="24" autocomplete="off" placeholder="'+(page?'Nếu phòng có mật khẩu':'Tùy chọn')+'"')+
    (page?'</div>':note('Phòng không có mật khẩu sẽ xuất hiện trong danh sách Join. Đặt mật khẩu để giữ phòng riêng tư.'))+
-   note(selectedCarLocked()?'Vesper LM đang khóa. Hãy mở khóa hoặc chọn xe khác trong Garage.':'Xe của bạn · '+cars[settings.car].name+'　/　Đua không va chạm giữa các xe')+submit(page?'Vào bằng ID':'Tạo phòng')+'</form>'+
+   note(selectedCarLocked()?cars[settings.car].name+' đang khóa. Hãy mở khóa hoặc chọn xe khác trong Garage.':'Xe của bạn · '+cars[settings.car].name+'　/　Đua không va chạm giữa các xe')+submit(page?'Vào bằng ID':'Tạo phòng')+'</form>'+
    '<div class="identity"><span></span>'+button('signOut','Đăng xuất')+'</div>')
   tabs()
   dialog.querySelector('.identity span').textContent=user.email
+  $('nickname').onchange=()=>{
+   settings.nickname=$('nickname').value.trim()
+   save()
+  }
   $('nickname').value=nick||'Tay đua '+user.id.slice(0,4).toUpperCase()
   if(!page){$('onlineTrack').value=settings.track;$('onlineLaps').value=settings.laps}
   else roomDirectory()
   $('signOut').onclick=()=>submitOnce(async()=>{
+   await flushPlayer().catch(()=>{})
    await api('logout')
-   user=null;nick='';entry()
+   await account(null)
+   entry()
   })
   dialog.querySelector('form').onsubmit=e=>{
    e.preventDefault()
    submitOnce(async()=>{
     if(selectedCarLocked()){
-     status('Hãy mở khóa Vesper LM hoặc chọn xe khác trong Garage.')
+     status('Hãy mở khóa '+cars[settings.car].name+' hoặc chọn xe khác trong Garage.')
      return
     }
     nick=$('nickname').value.trim()
+    settings.nickname=nick
+    save()
+    await flushPlayer()
     const result=await rpc(page?'join':'create',{
      listed:!page&&!$('roomPass').value,
      room_code:page?$('roomCode').value.trim().toUpperCase():'',
@@ -160,7 +177,8 @@ export function setupOnline(game){
    submitOnce(async()=>{
     const credentials={email:$('loginEmail').value.trim(),password:$('loginPass').value}
     const data=await api(register?'signup':'login',credentials)
-    user=data.user;entry()
+    await account(data)
+    entry()
    })
   }
  }
@@ -322,9 +340,10 @@ export function setupOnline(game){
   if(!configured)return entry()
   show('Đua cùng bạn',note('Đang kiểm tra tài khoản…'),null)
   try{
+   await flushPlayer().catch(()=>{})
    const session=await api('session')
    if(!dialog.open)return
-   user=session.user
+   await account(session)
    entry()
   }catch(e){show('Đăng nhập',note(message(e)))}
  }

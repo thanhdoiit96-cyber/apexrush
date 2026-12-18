@@ -1,6 +1,6 @@
 # APEX RUSH
 
-Game đua arcade góc nhìn thứ ba cho PC. Đua nhanh với năm đối thủ AI hoặc chọn **Multiple** để đua trực tuyến với 2–4 người. Mỗi đường có hai lối tắt, một nhánh nạp nitro, hai dốc nhảy, các mốc cứu xe và bản đồ nhỏ. Chọn 1–3 vòng và ba độ khó trong phần cài đặt. Thành tích vòng nhanh nhất, xe, tùy chỉnh và thiết lập được lưu trên trình duyệt theo địa chỉ truy cập.
+Game đua arcade góc nhìn thứ ba cho PC. Đua nhanh với năm đối thủ AI hoặc chọn **Multiple** để đua trực tuyến với 2–4 người. Mỗi đường có hai lối tắt, một nhánh nạp nitro, hai dốc nhảy, các mốc cứu xe và bản đồ nhỏ. Chọn 1–3 vòng và ba độ khó trong phần cài đặt. Đăng nhập trong **Multiple** để đồng bộ hồ sơ với Cloudflare D1. Khi chơi khách, tiến độ nằm trong trình duyệt theo địa chỉ truy cập.
 
 ## Xem chi tiết xe
 
@@ -13,7 +13,21 @@ Trong **Garage**, chọn **Đầu xe**, **Toàn xe** hoặc **Đuôi xe** rồi 
 
 ## Bộ xe mới trong Garage
 
-Garage có 13 xe. Chọn xe số 09–13 để lái ngay. Mỗi xe mới ghi nhớ ngoại hình riêng trên trình duyệt. [Thư viện ảnh ngoại tuyến](evidence/fleet/Apex-Rush.html) có bảng thiết kế, 9 góc chụp từ mô hình 3D, garage và đường đua cho từng xe.
+Garage hiển thị 16 xe. Người chơi mới có Vesper R9, Orion S4 và Forge 440. Chọn xe khác và bấm biểu tượng khóa để xem giá, số CR còn thiếu và xác nhận mua. Kiếm CR bằng cách hoàn thành chặng và nhiệm vụ trong Đua nhanh. Giá mở khóa từ 900 đến 4.200 CR, cấu hình trong [career.js](src/career.js). Các nâng cấp và Vesper LM đã mua được giữ lại.
+
+Ba SUV điện V-Line là thiết kế concept lấy cảm hứng từ ba mẫu VinFast. [Mã dựng Blender](tools/fleet/vf.py) dùng chung [thông số](src/vinfast.json) với game. Mỗi mẫu có hai mức chi tiết GLB. Three.js dựng hệ treo, trục lái, bánh quay và sơn theo điều kiện đường đua. Chỉ số vận hành được chỉnh cho game.
+
+Xem [prompt và hướng dẫn dựng lại bộ ảnh](tools/fleet/V-Line.md). Sau khi kết xuất, mở [bộ 27 góc nhìn](evidence/V-Line/index.html) để chọn xe, phóng to và tải ảnh PNG. Ba tệp Blender và ảnh nằm ngoài bản tải của game.
+
+| Xe | Giá | Đặc điểm trong game |
+|---|---:|---|
+| [VF 7](https://vinfastauto.com/vn_vi/dat-coc-xe-dien-vf7) | 1.200 CR | Mui vuốt thấp, gọn và linh hoạt nhất trong ba SUV |
+| [VF 8](https://vinfastauto.com/vn_vi/thong-so-ky-thuat-vf8-kich-thuoc-va-thiet-ke) | 1.700 CR | Thân bo tròn, tăng tốc nhanh, mâm bảy chấu |
+| [VF 9](https://vinfastauto.com/vn_vi/cau-hoi-thuong-gap/cau-hoi-xe-o-to/san-pham/vf-9) | 2.200 CR | Trục cơ sở dài, thân nặng, cần vào cua sớm hơn |
+
+Chạy `node tools/fleet/vinfast.mjs` để chụp năm góc mỗi xe và tạo ảnh so sánh trong `evidence/fleet/VinFast.jpg`.
+
+**Năm xe dựng bằng Blender** [Thư viện ảnh ngoại tuyến](evidence/fleet/Apex-Rush.html) có bảng thiết kế, 9 góc chụp từ mô hình 3D, garage và đường đua cho từng xe.
 
 | Xe | Đặc điểm | Tệp Blender |
 |---|---|---|
@@ -25,13 +39,13 @@ Garage có 13 xe. Chọn xe số 09–13 để lái ngay. Mỗi xe mới ghi nh�
 
 [Thông số xe](src/fleet.json) dùng đơn vị mét. Các chỉ số tốc độ, tăng tốc và độ bám là giá trị cân bằng trong game. Năm xe dùng hệ treo, vật liệu sơn, hiệu ứng va chạm và âm thanh tổng hợp của Apex Rush. Mâm của từng xe mới có ba lựa chọn hoàn thiện bề mặt. Bảng thiết kế và mô hình 3D có thể khác nhau ở các chi tiết như khe gió, cản và nội thất.
 
-Từ thư mục gốc, chạy `blender -b --factory-startup --python-exit-code 1 -P tools/fleet/build.py` với Blender 5.3 để tạo lại năm tệp trong `tools/fleet` và hai mức chi tiết GLB mỗi xe trong `public/fleet`. Lệnh này ghi lại các tệp cùng tên. Sau đó chạy `node tools/vehicle-v2-check.mjs` và `npm run build`. Dùng `node tools/fleet/windows.mjs` sau khi có thư viện ảnh để kiểm tra bản Windows với Edge.
+Từ thư mục gốc, chạy `blender -b --factory-startup --python-exit-code 1 -P tools/fleet/build.py` với Blender 5.3 để tạo lại năm tệp trong `tools/fleet` và hai mức chi tiết GLB mỗi xe trong `public/fleet`. Lệnh này ghi lại các tệp cùng tên. Sau đó chạy `node tools/fleet/compress.mjs` để nén Meshopt, `node tools/vehicle-v2-check.mjs` để kiểm tra hai mức chi tiết và `npm run build` để phát hành. Riêng năm mẫu đầu tiên giảm từ 30,20 MB xuống khoảng 10,35 MB sau nén. Trình duyệt chỉ tải tệp cần dùng. Dùng `node tools/fleet/windows.mjs` sau khi có thư viện ảnh để kiểm tra bản Windows với Edge.
 
 Khi máy chủ phát triển chạy ở cổng 5188, dùng `node tools/fleet/review.mjs all`, `node tools/fleet/review.mjs race` và `node tools/fleet/review.mjs race gl`. Chạy `node tools/fleet/gallery.mjs` để ghép ảnh chụp và năm bảng thiết kế `evidence/fleet/*-design.png` vào một tệp HTML. Ảnh chụp đường đua chỉ kiểm tra giai đoạn xuất phát.
 
 ## Multiple và Vercel
 
-Khi phát hành bộ xe mới, áp dụng [migration D1 0003](cloudflare/migrations/0003_fleet.sql) trước khi đưa Worker và bản giao diện mới lên máy chủ. Bảng kết quả cũ chỉ chấp nhận mã xe 0–7. Migration giữ lại kết quả cũ và cho phép mã xe đến 12.
+Cập nhật D1 qua [0003](cloudflare/migrations/0003_fleet.sql) và [0004](cloudflare/migrations/0004_profiles.sql) trước khi triển khai Worker rồi giao diện. D1 giữ kết quả cũ, chấp nhận mã xe 0–15 và lưu hồ sơ từng tài khoản.
 
 Xem [hướng dẫn triển khai Vercel, Cloudflare D1 và đăng nhập](DEPLOY.md). Chọn **Multiple → Tạo phòng** hoặc **Multiple → Join**. Đăng nhập bằng email để chơi online. Game ghi nhớ đăng nhập trên cùng trình duyệt tối đa 30 ngày. Chủ phòng chọn đường đua và số vòng. **Join** hiển thị tối đa ba phòng công khai còn chỗ, cập nhật mỗi 10 giây. Bấm **Vào** để tham gia ngay. Nếu muốn đua riêng, đặt mật khẩu rồi gửi ID phòng và mật khẩu cho bạn bè. Chế độ online đua không va chạm giữa các xe, tách riêng khỏi phần thưởng và nâng cấp chơi đơn.
 
@@ -51,7 +65,7 @@ Mở **Play Apex Rush.cmd** trong thư mục dự án. Bản dựng có sẵn tr
 | Esc | Tạm dừng hoặc tiếp tục |
 | M | Bật hoặc tắt âm khi đua |
 
-Trong garage, kéo để xem quanh xe. Chọn thân xe, màu, lớp sơn, kiểu mâm và kẹp phanh, tem, cánh gió và màu nitro. Kestrel GT có cánh gió cố định. Xe có trợ lái theo hướng đường. Giữ ga vẫn cần chọn làn, phanh và xử lý lực trượt ở cua để giữ tốc độ. Bám đuôi, drift và đáp đất giúp nạp nitro. Lái về mép có biển **CUT** trước điểm chia làn. Dốc xanh ngọc có ký hiệu 360° cho phép lộn vòng ở tốc độ trên 112 km/h. Cọc tiêu chỉ là vật trang trí có thể bị hất văng.
+Trong garage, kéo để xem quanh xe. Chọn thân xe, màu, lớp sơn, kiểu mâm và kẹp phanh, tem, cánh gió và màu nitro. Kestrel GT có cánh gió cố định. Trên đường chính, khi thả phím lái, xe tự về giữa chậm hơn và văng ra ngoài cua sớm hơn ở tốc độ cao. Các nhánh hẹp vẫn hỗ trợ giữ hướng. Giữ ga vẫn cần chọn làn, phanh và xử lý lực trượt ở cua để giữ tốc độ. Bám đuôi, drift và đáp đất giúp nạp nitro. Lái về mép có biển **CUT** trước điểm chia làn. Dốc xanh ngọc có ký hiệu 360° cho phép lộn vòng ở tốc độ trên 112 km/h. Cọc tiêu chỉ là vật trang trí có thể bị hất văng.
 
 Chọn **Vesper R9** và nhấn **Mở khoang V10** để xem cụm động cơ. Kéo để xoay góc nhìn. Khi đua, đường xanh vàng có biển **CUT** ngắn hơn đường chính. Nhánh xanh ngọc có biển **NITRO** dài hơn, có nhiều khúc chuyển hướng và nạp thêm 21,5% dung lượng bình mỗi giây. Đồng hồ trên tốc độ hiển thị số và vòng tua. Flux E6 dùng một tỉ số truyền.
 
@@ -86,7 +100,7 @@ Sau khi dựng game và chạy các bài kiểm tra, dùng `node tools/package-w
 
 Xem [garage](evidence/garage.jpg), [khoang V10](evidence/engine.jpg), [tám chặng](evidence/tracks.jpg), [dốc nhảy](evidence/ramps.jpg), [nhánh nitro](evidence/charge.jpg), [đường hầm](evidence/tunnel.jpg), [nhào lộn](evidence/stunt.jpg) và [vòng đua Tokyo](evidence/live.jpg).
 
-- `npm test` kiểm tra mô phỏng, `node tools/vehicle-v2-check.mjs` kiểm tra chuyển động bánh, biến dạng và phục hồi lưới của 13 mẫu xe ở hai mức chi tiết.
+- `npm test` kiểm tra mô phỏng, `node tools/vehicle-v2-check.mjs` kiểm tra chuyển động bánh, biến dạng và phục hồi lưới của 16 mẫu xe ở hai mức chi tiết.
 - Chạy dev server trước `node tools/audio-check.mjs`. Bài đo [tín hiệu](evidence/audio-v2.json) cần các mô-đun nguồn ở cổng 5188.
 - Với máy chủ bản dựng 5189, dùng `node tools/features.mjs` để kiểm tra [các tình huống riêng](evidence/features.json). Bài này chủ động đặt xe tại các điểm kiểm tra và tạo va chạm thử. `node tools/options.mjs` kiểm tra [thiết lập](evidence/options.json). `node tools/lap.mjs` chạy [một vòng liên tục](evidence/lap.json) với phím mô phỏng.
 - Bài review tám chặng lấy mẫu ngắn ở lưới xuất phát, dịch xe tới dốc bằng API kiểm thử rồi tăng tốc mô phỏng tới bảng kết quả. Không suy ra tốc độ cả vòng từ các mẫu này. Thêm `?gl` vào địa chỉ chơi để ép WebGL 2.

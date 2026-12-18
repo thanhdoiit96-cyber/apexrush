@@ -2,6 +2,14 @@ import {randomBytes,createHash} from 'node:crypto'
 export {RaceRoom} from './room.js'
 import {passwordHash,checkPassword} from './password.js'
 
+import {profile,validProgress} from '../src/profile.js'
+import {prices,carLocked} from '../src/career.js'
+
+async function saved(db,id){
+ const row=await db.prepare('SELECT data,revision FROM player_profiles WHERE user_id=?').bind(id).first()
+ return row?{profile:JSON.parse(row.data),revision:row.revision}:{revision:0}
+}
+
 const fail=error=>({error})
 const digest=value=>createHash('sha256').update(value).digest('hex')
 const sessionSeconds=30*24*60*60
@@ -42,9 +50,9 @@ async function handle(request,env,headers,origin){
  const browser=path==='/browser'
  if(request.method!=='POST'||(!browser&&path!=='/api')||!request.headers.get('Content-Type')?.startsWith('application/json'))return fail('fields')
  const length=Number(request.headers.get('Content-Length'))
- if(length>4096)return fail('fields')
+ if(length>8192)return fail('fields')
  const raw=await request.text()
- if(raw.length>4096)return fail('fields')
+ if(raw.length>8192)return fail('fields')
  let body
  try{body=JSON.parse(raw)}catch{return fail('fields')}
  if(!body||typeof body.action!=='string')return fail('fields')
@@ -53,9 +61,11 @@ async function handle(request,env,headers,origin){
   const key='auth:'+request.headers.get('CF-Connecting-IP')
   if(!(await env.LIMITER.limit({key})).success)return fail('limit')
   const result=await authenticate(env.DB,action,body)
-  if(!browser||result.error)return result
+  if(result.error)return result
+  const progress=await saved(env.DB,result.user.id)
+  if(!browser)return {...result,...progress}
   headers['Set-Cookie']=sessionCookie(result.token,sessionSeconds,origin)
-  return {user:result.user}
+  return {user:result.user,...progress}
  }
  const cookie=browser&&request.headers.get('Cookie')?.match(/(?:^|;\s*)apex_session=([a-f0-9]{64})(?:;|$)/)?.[1]
  // An existing tab can upgrade its previous session without re-entering credentials.
@@ -71,7 +81,22 @@ async function handle(request,env,headers,origin){
    await env.DB.prepare('UPDATE sessions SET expires_at=? WHERE token_hash=?').bind(Date.now()+sessionSeconds*1000,hash).run()
    headers['Set-Cookie']=sessionCookie(token,sessionSeconds,origin)
   }
-  return {user}
+  return {user,...await saved(env.DB,user.id)}
+ }
+ if(action==='saveProfile'){
+  if(body.owner!==user.id||!body.profile?.career)return fail('fields')
+  const old=await saved(env.DB,user.id)
+  if(body.revision!==old.revision)return fail('conflict')
+  const next=profile(body.profile)
+  const previous=old.profile?.career??profile().career
+  // The first import may include pre-lock upgrades bought on a guest save.
+  if(!validProgress(previous,next.career,!old.revision))return fail('fields')
+  const data=JSON.stringify(next),now=Date.now()
+  const write=old.revision
+   ?env.DB.prepare('UPDATE player_profiles SET data=?,updated_at=?,revision=revision+1 WHERE user_id=? AND revision=?').bind(data,now,user.id,old.revision)
+   :env.DB.prepare('INSERT INTO player_profiles(user_id,revision,data,updated_at) VALUES(?,1,?,?) ON CONFLICT DO NOTHING').bind(user.id,data,now)
+  const result=await write.run()
+  return result.meta.changes?{revision:old.revision+1}:fail('conflict')
  }
  if(action==='list'){
   const {results}=await env.DB.prepare(`SELECT code,track,laps,host_name AS host,json_array_length(members) AS count
@@ -91,8 +116,9 @@ async function handle(request,env,headers,origin){
   if(!(await env.LIMITER.limit({key:'room:'+user.id})).success)return fail('limit')
   const {alias_name:name,passphrase:pass,model,paint}=body
   if(typeof name!=='string'||!name.trim()||!/^[-\p{L}\p{N}\p{M} ._]{1,18}$/u.test(name)||
-    typeof pass!=='string'||pass.length>24||!Number.isInteger(model)||model<0||model>12||
+    typeof pass!=='string'||pass.length>24||!Number.isInteger(model)||model<0||model>=prices.length||
     typeof paint!=='string'||!/^#[a-f\d]{6}$/i.test(paint))return fail('fields')
+  if(prices[model]&&carLocked((await saved(env.DB,user.id)).profile?.career??profile().career,model))return fail('car_locked')
  }
  // Only an authenticated identity can be passed to the room. Never forward the session or email.
  const result=await env.ROOMS.getByName(code).fetch('https://room/control',{

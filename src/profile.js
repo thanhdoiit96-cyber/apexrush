@@ -1,0 +1,39 @@
+import {career,prices,parts} from './career.js'
+
+// Only persist fields used by gameplay. Keep graphics/audio preferences local.
+const color=(s,fallback)=>typeof s==='string'&&/^#[a-f0-9]{6}$/i.test(s)?s:fallback
+function tune(v={}){
+ return {color:color(v?.color,'#ff5609'),finish:['matte','pearl'].includes(v?.finish)?v.finish:'metallic',
+  caliper:color(v?.caliper,'#e82238'),flame:color(v?.flame,'#00ddff'),
+  livery:v?.livery===true,spoiler:v?.spoiler===true,kit:v?.kit!==false,wheels:[1,2].includes(v?.wheels)?v.wheels:0}
+}
+export function profile(v={}){
+ const best={},finishes={}
+ for(let i=0;i<8;i++){
+  const lap=v?.best?.[i]
+  if(Number.isFinite(lap)&&lap>0&&lap<86400)best[i]=lap
+ }
+ for(const [key,value] of Object.entries(v?.finishes??{}).slice(0,prices.length)){
+  if(/^[a-z0-9]{1,16}$/.test(key))finishes[key]=tune(value)
+ }
+ const nickname=typeof v?.nickname==='string'&&/^[-\p{L}\p{N}\p{M} ._]{1,18}$/u.test(v.nickname)?v.nickname.trim():''
+ const car=Number.isInteger(v?.car)&&prices[v.car]!=null?v.car:0
+ return {nickname,car,tune:tune(v?.tune),finishes,best,career:career(v?.career)}
+}
+
+// Solo races run locally. Check CR accounting even when several offline
+// races and purchases arrive together. The browser still simulates the race.
+export function validProgress(previous,next,importing=false){
+ let spent=0
+ for(const [i,price] of prices.entries()){
+  if(previous.owned[i]&&!next.owned[i])return false
+  if(!previous.owned[i]&&next.owned[i])spent+=price
+  for(const [key,part] of Object.entries(parts)){
+   const a=previous.upgrades[i][key],b=next.upgrades[i][key]
+   if(b<a||(!importing&&!next.owned[i]&&b>a))return false
+   for(let j=a;j<b;j++)spent+=part.prices[j]
+  }
+ }
+ const races=next.races-previous.races,earned=next.balance-previous.balance+spent
+ return races>=0&&earned>=150*races&&earned<=3200*races
+}

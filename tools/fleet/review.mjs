@@ -27,6 +27,7 @@ try{
  }else{
   await page.goto(base+'?qa'+(gl?'&gl':''))
   await page.waitForFunction(()=>window.qa?.mode==='home')
+  await page.evaluate(()=>qa.settings.career.owned.fill(true))
   await page.click('[data-tab="1"]')
   for(let j=0;j<7;j++)await page.click('#carNext')
   for(const [i,s] of specs.entries()){

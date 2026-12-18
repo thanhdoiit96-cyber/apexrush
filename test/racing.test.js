@@ -145,9 +145,9 @@ test('controls change player dynamics, recharge nitro and allow checkpoint recov
   const charge=p.boost,speed=p.speed
   for(let i=0;i<50;i++) race.step(dt,{gas:true,nitro:true})
   assert.ok(p.speed>speed&&p.boost<charge&&p.nitro)
-  const spent=p.boost
+  const spent=p.boost,beforeDrift=p.offset
   for(let i=0;i<30;i++) race.step(dt,{gas:true,drift:true,steer:1})
-  assert.ok(p.drift&&p.boost>spent&&p.offset>0)
+  assert.ok(p.drift&&p.boost>spent&&p.offset>beforeDrift+.8)
   const fast=p.speed
   for(let i=0;i<50;i++) race.step(dt,{brake:true})
   assert.ok(p.speed<fast&&p.brake)

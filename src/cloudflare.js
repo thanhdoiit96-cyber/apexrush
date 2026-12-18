@@ -12,7 +12,7 @@ export async function api(action,params={}){
   }catch{}
  }
  const response=await fetch('/apex-api',{
-  method:'POST',credentials:'same-origin',headers,body:JSON.stringify({action,...params}),signal:AbortSignal.timeout(10000)
+  method:'POST',credentials:'same-origin',headers,body:JSON.stringify({action,...params}),keepalive:action==='saveProfile',signal:AbortSignal.timeout(action==='session'?5000:10000)
  })
  if(response.status===401)throw new Error('login')
  const data=await response.json()

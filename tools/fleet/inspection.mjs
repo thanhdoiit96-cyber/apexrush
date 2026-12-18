@@ -41,7 +41,7 @@ try{
  }
  await page.goto(base+'tools/car-review.html?gpu')
  await page.waitForFunction(()=>window.review)
- for(const i of cars.keys()){
+ for(const i of cars.slice(0,13).keys()){
   for(const [side,angle] of [['front',9],['rear',10]]){
    const stat=await page.evaluate(([i,a])=>review(i,a),[i,angle])
    if(side==='front')rows.push(stat)
@@ -57,7 +57,7 @@ try{
  if(!process.argv.includes('before')){
   const template=await readFile(new URL('compare.html',import.meta.url),'utf8')
   const path='evidence/detail/compare.html'
-  await writeFile(path,template.replace('CAR_NAMES',JSON.stringify(cars.map(c=>c.name))))
+  await writeFile(path,template.replace('CAR_NAMES',JSON.stringify(cars.slice(0,13).map(c=>c.name))))
   await page.goto(base+path)
   await page.selectOption('select','12')
   await page.click('[data-side=rear]')

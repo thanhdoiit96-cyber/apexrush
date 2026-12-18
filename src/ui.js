@@ -1,7 +1,8 @@
+import {savePlayer,playerStatus} from './player.js'
 import {events} from './lighting.js'
 import {cars} from './cars.js'
 import {createTrack} from './tracks.js'
-import {career,credits,LM,lmPrice,carLocked,missions,parts,offer,purchase} from './career.js'
+import {career,credits,prices,carLocked,missions,parts,offer,purchase} from './career.js'
 export const $=id=>document.getElementById(id)
 const pad=n=>String(n).padStart(2,'0')
 export const format=t=>pad(Math.floor(t/60))+':'+pad(Math.floor(t)%60)+'.'+pad(Math.floor(t*100)%100)
@@ -22,8 +23,7 @@ for(const key of Object.keys(soundChannels)){
 }
 export const selectedCarLocked=()=>carLocked(settings.career,settings.car)
 export function save(){
- try{localStorage.setItem('apex-v2',JSON.stringify(settings));return true}
- catch{return false}
+ return savePlayer(settings)
 }
 export function mapPainter(canvas,t){
  const {width:w,height:h}=canvas,ctx=canvas.getContext('2d')
@@ -77,7 +77,7 @@ export function menu(changeCar,resize,audio,backend){
   const locked=selectedCarLocked(),go=$('go')
   go.classList.toggle('locked',locked)
   go.innerHTML=locked?lockIcon:startLabel
-  go.title=locked?'Mở khóa '+cars[s.car].name+' · '+credits(lmPrice):'Bắt đầu đua'
+  go.title=locked?'Mở khóa '+cars[s.car].name+' · '+credits(prices[s.car]):'Bắt đầu đua'
   go.setAttribute('aria-label',go.title)
   $('carselect').querySelector('.eyebrow').textContent=locked?'Xe chưa mở khóa':'Xe đã chọn'
   $('wallet').textContent=credits(bank.balance)
@@ -100,20 +100,21 @@ export function menu(changeCar,resize,audio,backend){
    const item=offer(bank,s.car,key)
    return '<button class="buy" data-buy="'+key+'" '+(!item||bank.balance<item.cost?'disabled':'')+'><div><b>'+part.title+' · '+levels[key]+'/3</b><small>'+part.detail+'</small></div><em>'+(item?credits(item.cost):'Tối đa')+'</em></button>'
   }).join('')
-  const unlock=bank.lm?'':'<button class="buy prize" data-buy="lm" '+(bank.balance<lmPrice?'disabled':'')+'><div><b>Mở khóa Vesper LM</b><small>V10 · Bản đường đua</small></div><em>'+credits(lmPrice)+'</em></button>'
   if(selectedCarLocked()){
-   const hint=bank.balance<lmPrice?'Cần thêm '+credits(lmPrice-bank.balance)+'. Đua bằng xe khác để kiếm CR.':'Đủ CR để mở khóa xe.'
+   const price=prices[s.car],car=cars[s.car]
+   const unlock='<button class="buy prize" data-buy="unlock" '+(bank.balance<price?'disabled':'')+'><div><b>Mở khóa '+car.name+'</b><small>'+car.type+'</small></div><em>'+credits(price)+'</em></button>'
+   const hint=bank.balance<price?'Cần thêm '+credits(price-bank.balance)+'. Đua bằng xe khác để kiếm CR.':'Đủ CR để mở khóa xe.'
    return unlock+'<p class="aside">'+hint+'</p>'
   }
-  return '<p class="aside">Mức tăng mỗi cấp cho xe này. Số dư <b>'+credits(bank.balance)+'</b></p>'+buttons+unlock
+  return '<p class="aside">Mức tăng mỗi cấp cho xe này. Số dư <b>'+credits(bank.balance)+'</b></p>'+buttons
  }
  function chooseCar(index){
   s.finishes??={}
-  const slot=i=>cars[i].key??'classic'
+  const slot=i=>cars[i].key??'car'+i
   s.finishes[slot(s.car)]={...s.tune}
   s.car=index
   const car=cars[index]
-  s.tune={...(s.finishes[slot(index)]??{
+  s.tune={...(s.finishes[slot(index)]??(!car.key?s.finishes.classic:null)??{
    color:car.color??palette[0],caliper:car.caliper??'#e82238',flame:'#00ddff',wheels:0,
    finish:['ferron','zenith'].includes(car.key)?'pearl':'metallic',
    spoiler:['vortex','kairo','zenith'].includes(car.key),livery:car.key==='kairo',kit:true
@@ -123,14 +124,14 @@ export function menu(changeCar,resize,audio,backend){
   const car=cars[s.car],o=s.tune
   const opts=(key,values,labels)=>values.map((v,i)=>'<button aria-label="'+key+' '+v+'" data-set="'+key+'" data-value="'+v+'" class="'+(labels?'':'chip ')+(o[key]===v?'on':'')+'" '+(labels?'':'style="--swatch:'+v+'"')+'>'+(labels?labels[i]:'')+'</button>').join('')
   const level=bank.upgrades[s.car]
-  const head='<div class="eyebrow">'+car.type+' &nbsp;/&nbsp; '+pad(s.car+1)+' / '+pad(cars.length)+'</div><div class="choose"><button id="carPrev">‹</button><strong>'+car.name+'</strong><button id="carNext">›</button></div><div class="meta">Tốc độ '+Math.round(car.speed*(1+.015*level.engine))+'　Tăng tốc '+Math.round(car.accel*(1+.03*level.engine))+'　Lái '+Math.round(car.handling*(1+.035*level.grip))+'</div>'+
+  const head='<div class="eyebrow">'+(car.label??car.type)+' &nbsp;/&nbsp; '+pad(s.car+1)+' / '+pad(cars.length)+'</div><div class="choose"><button id="carPrev">‹</button><strong>'+car.name+'</strong><button id="carNext">›</button></div><div class="meta">Tốc độ '+Math.round(car.speed*(1+.015*level.engine))+'　Tăng tốc '+Math.round(car.accel*(1+.03*level.engine))+'　Lái '+Math.round(car.handling*(1+.035*level.grip))+'</div>'+
    '<div class="garageTabs"><button data-panel="paint" aria-pressed="'+!upgrading+'">Ngoại hình</button><button data-panel="power" aria-pressed="'+upgrading+'">Nâng cấp</button></div>'
   if(upgrading){$('tuning').innerHTML=head+upgradeList();return}
-  $('tuning').innerHTML=head+(selectedCarLocked()?'<button class="choice" data-panel="power">Mở khóa xe <small>'+credits(lmPrice)+'　❯</small></button>':'')+
+  $('tuning').innerHTML=head+(selectedCarLocked()?'<button class="choice" data-panel="power">Mở khóa xe <small>'+credits(prices[s.car])+'　❯</small></button>':'')+
   row('Màu sơn',opts('color',car.key?[car.color,...palette.slice(1)]:palette))+row('Bề mặt',opts('finish',['metallic','matte','pearl'],['Kim loại','Lì','Ngọc trai']))+
   row('Mâm xe',opts('wheels',[0,1,2],['01','02','03']))+row('Kẹp phanh',opts('caliper',car.key?[car.caliper,...palette.slice(1,6)]:palette.slice(0,6)))+
   row('Cánh gió',['zenith','vortex'].includes(car.key)?'Tự động':car.type==='Track Racing'?'Cố định':opts('spoiler',[false,true],['Tắt','Bật']))+row('Tem đua',opts('livery',[false,true],['Tắt','Bật']))+
-  (car.key==='zenith'?'':row('Nitro',opts('flame',['#00ddff','#ff6309','#ab68ff'])))+
+  (car.key==='zenith'||car.suv?'':row('Nitro',opts('flame',['#00ddff','#ff6309','#ab68ff'])))+
   (car.key==='kairo'?row('Ốp vòm bánh',opts('kit',[false,true],['Tháo','Lắp'])):'')
  }
  function tab(n){
@@ -154,11 +155,10 @@ export function menu(changeCar,resize,audio,backend){
   if(b.dataset.buy){
    const key=b.dataset.buy,item=offer(bank,s.car,key)
    if(!item||bank.balance<item.cost)return
-   const name=key==='lm'?'Mở khóa Vesper LM':parts[key].title+' · Cấp '+item.level
-   modal('<div class="eyebrow">'+(key==='lm'?'Xe mới':cars[s.car].name)+'</div><br><h3>'+name+'</h3><p>Chi '+credits(item.cost)+' · Còn '+credits(bank.balance-item.cost)+'</p>',[
+   const name=key==='unlock'?'Mở khóa '+cars[s.car].name:parts[key].title+' · Cấp '+item.level
+   modal('<div class="eyebrow">'+(key==='unlock'?'Xe mới':cars[s.car].name)+'</div><br><h3>'+name+'</h3><p>Chi '+credits(item.cost)+' · Còn '+credits(bank.balance-item.cost)+'</p>',[
     ['Xác nhận',()=>{
      if(!purchase(bank,s.car,key))return
-     if(key==='lm'){chooseCar(LM);changeCar()}
      garage();refresh()
     },'primary'],['Hủy',()=>{}]])
    return
@@ -207,7 +207,10 @@ export function menu(changeCar,resize,audio,backend){
   modal('<h3>Cài đặt</h3>'+field('Đồ họa','quality',['Hiệu năng','Cân bằng','Chi tiết cao'])+field('Đối thủ','difficulty',['Dễ','Tiêu chuẩn','Khó'])+field('Số vòng','laps',['','1 vòng','2 vòng','3 vòng'])+field('Máu khi va đập','blood',['Tắt','Bật'])+'<p>'+backend+' · W A S D hoặc phím mũi tên</p><p>Space để drift · Shift để dùng nitro<br>R để cứu xe · C đổi camera · Esc tạm dừng</p>',[['Áp dụng',()=>{for(const k of ['laps','difficulty','quality','blood'])s[k]=+$(k).value;resize();refresh()},'primary']])
   $('laps').options[0].remove()
   attachMixer()
+  const info=document.createElement('p')
+  info.textContent=playerStatus()+' · '+bank.races+' trận đơn · '+bank.owned.filter(Boolean).length+'/'+cars.length+' xe'
+  $('dialog').querySelector('h3').after(info)
  }
  tab(0);audio.setVolumes(s);audio.mute(s.muted)
- return {next,tab,shop,toggleMute,attachMixer}
+ return {next,tab,shop,toggleMute,attachMixer,refreshPlayer(){tab(page);return changeCar()}}
 }

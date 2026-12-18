@@ -40,6 +40,7 @@ footer{bottom:5.5vh}#carselect{display:grid;grid-template-columns:auto 35px;text
 .primary{background:var(--acid);color:#080e14;justify-content:space-between;gap:3vw;padding:0 2.3em;min-height:clamp(55px,8.3vh,108px);clip-path:polygon(6% 0,100% 0,94% 100%,0 100%);font:bold italic clamp(18px,1.52vw,35px) Arial;letter-spacing:-.035em;min-width:22vw}
 .primary:focus-visible{color:#080e14;outline:0;box-shadow:inset 0 0 0 3px var(--acid),inset 0 0 0 5px #080e14}
 .primary:hover{color:#060b10;background:#f3ff9a;transform:translateX(4px)}.primary span{letter-spacing:-.24em;transform:skew(-9deg);font-size:.85em}
+#sync:not(:empty){position:absolute;z-index:5;right:5vw;top:14%;background:#0b1321;color:#ffe590;padding:.5em 1em;max-width:85vw}
 #go.locked{justify-content:center;background:#273446;color:#e0e9f3;box-shadow:inset 0 0 0 2px #728095}
 #go.locked svg{width:1.45em;height:1.45em;stroke-width:2}
 #go.locked:is(:hover,:focus-visible){color:var(--acid);box-shadow:inset 0 0 0 2px var(--acid)}

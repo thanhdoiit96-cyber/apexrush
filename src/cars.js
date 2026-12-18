@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {vinfast} from './vinfast.js'
 import {bodyDetail} from './bodyDetail.js'
 import {fleet,assemble,templateFor} from './fleet.js'
 import {MeshPhysicalNodeMaterial} from 'three/webgpu'
@@ -21,7 +22,7 @@ export const cars = [
   {name:'Lyra X',type:'Concept',speed:95,accel:96,handling:79,length:4.79,width:2.05,axles:[-.635,.635],roof:1.105,cabin:[-.67,.77],rise:-.045,bulge:.055,tail:.72},
   {name:'Flux E6',type:'Electric',speed:85,accel:99,handling:86,length:4.75,width:1.96,axles:[-.63,.62],roof:1.36,cabin:[-.56,.79],rise:.04,bulge:0,tail:.91},
   {name:'Vesper LM',type:'Track Racing',speed:99,accel:96,handling:97,length:4.62,width:2.09,axles:[-.63,.61],roof:1.112,cabin:[-.635,.53],rise:-.019,bulge:.074,tail:.814},
-  ...fleet
+  ...fleet,...vinfast
 ]
 const {sin,cos,PI,sqrt,abs,max,min,pow}=Math
 const vec=(...args)=>new T.Vector3(...args)
@@ -198,6 +199,13 @@ export function createCar(index=0,options={},low=false,course=-1){
     const glazing=new T.MeshPhysicalMaterial({color:0x344658,roughness:.105,metalness:.24,clearcoat:1,envMapIntensity:1.27,
       transparent:true,opacity:low?.93:.74,side:T.DoubleSide,depthWrite:false})
     glazing.name='Tinted canopy'
+    if(spec.suv){
+      glazing.color.setHex(0x172432)
+      glazing.metalness=.43
+      glazing.transparent=false
+      glazing.opacity=1
+      glazing.depthWrite=true
+    }
     const template=templateFor(spec,low)
     if(!template)throw Error('Missing geometry for '+spec.name)
     const vent=standard('Perforated intake',0x595d65,.47,.53,low?{}:{map:maps.grille})
@@ -206,7 +214,7 @@ export function createCar(index=0,options={},low=false,course=-1){
       White:white,Red:red,Caliper:standard('Caliper',caliper,.34,.26)
     })
     for(const [x,y] of spec.ports)jets.push([x,y,L])
-    const car=animateCar({root,body,wheelsData:rig.wheels,R:spec.tires[0][1],low,wheelMat,wheels,rotor,paint,
+    const car=animateCar({root,body,wheelsData:rig.wheels,R:spec.tires[0][1],low,wheelMat,wheels,spokeCount:spec.spokes,rotor,paint,
       flame,jets,length,width,red,white,raceFinish,residue,dusty,salt,matte,electric,actuate:rig.actuate})
     return {...car,openDoors:rig.openDoors}
   }
@@ -598,6 +606,7 @@ export function createCar(index=0,options={},low=false,course=-1){
   const wheelMat=low?chrome:standard('Forged rims',[0x8e9aad,0x343740,0xd3aa62][wheels]??0x9ca9b7,.87,.245)
   const rotor=low?black:standard('Ventilated rotor',0x424650,.68,.44)
   const caliperMat=low?black:standard('Caliper',caliper,.42,.28)
+  const spokeCount=low?5:[5,7,10][wheels]??5
   for(const s of [-1,1])for(const t of axles){
     const frontWheel=t<0
     const hub=new T.Group(),spin=new T.Group()
@@ -616,7 +625,6 @@ export function createCar(index=0,options={},low=false,course=-1){
     w.add(black,new T.CylinderGeometry(.228,.228,.275,seg,1,true),[0,0,0],[0,0,PI/2])
     w.add(rotor,new T.CylinderGeometry(R*.629,R*.629,.023,seg),[s*.091,0,0],[0,0,PI/2])
     w.add(wheelMat,new T.CylinderGeometry(.061,.061,.06,seg),[s*.133,0,0],[0,0,PI/2])
-    const spokeCount=low?5:[5,7,10][wheels]??5
     for(let j=0;j<spokeCount;j++){
       const a=2*PI*j/spokeCount
       for(const branch of low||wheels===2?[1]:[-1,1]){
@@ -650,11 +658,11 @@ export function createCar(index=0,options={},low=false,course=-1){
     w.batch()
     wheelsData.push({hub,spin,frontWheel,side:s,z:t*L})
   }
-  return animateCar({root,body,wheelsData,R,low,wheelMat,wheels,rotor,paint,flame,jets,length,width,
+  return animateCar({root,body,wheelsData,R,low,wheelMat,wheels,spokeCount,rotor,paint,flame,jets,length,width,
     red,white,raceFinish,residue,dusty,salt,matte,electric})
 }
 
-function animateCar({root,body,wheelsData,R,low,wheelMat,wheels,rotor,paint,flame,jets,length,width,
+function animateCar({root,body,wheelsData,R,low,wheelMat,wheels,spokeCount,rotor,paint,flame,jets,length,width,
   red,white,raceFinish,residue,dusty,salt,matte,electric,actuate}){
   const glow=new T.Group()
   const wisps=pixels(64,(x,y)=>{
@@ -682,7 +690,7 @@ function animateCar({root,body,wheelsData,R,low,wheelMat,wheels,rotor,paint,flam
   }
   body.add(glow);glow.visible=false
   const original=paint.color.clone()
-  const animate=suspension(root,body,wheelsData,R,low,wheelMat,[5,7,10][wheels]??5)
+  const animate=suspension(root,body,wheelsData,R,low,wheelMat,spokeCount??[5,7,10][wheels]??5)
   const scar=low?null:createDamage(body,length,width)
   const engine=body.getObjectByName('Vesper R9 powertrain')
   let heat=0

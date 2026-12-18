@@ -15,6 +15,7 @@ import {trackLife} from './trackLife.js'
 import {AudioEngine} from './audio.js'
 import {Race} from './race.js'
 import {$,menu,courses,mapPainter,modal,format,selectedCarLocked,settings as s} from './ui.js'
+import {restorePlayer} from './player.js'
 import {LM} from './career.js'
 import {resetDisplay,showProgress,crossLine,dolly,showResults} from './raceDisplay.js'
 const params=new URLSearchParams(location.search)
@@ -99,10 +100,11 @@ function drawMenu(){
  const wide=camera.aspect>=1
  if(detailEnd&&$('tuning').hidden)setEnd(0)
  const expanded=!$('quick').hidden
- const range=Math.max(6.65,12.65/camera.aspect)*(wide?(expanded?1.13:1):.79)
+ const suv=cars[s.car].suv
+ const range=(suv?1.09:1)*Math.max(6.65,12.65/camera.aspect)*(wide?(expanded?1.13:1):.79)
  const theta=angle+Math.sin(time*.21)*.062
- camera.fov=34;camera.position.set(range*Math.sin(theta),1.66+Math.sin(time*.31)*.07,range*Math.cos(theta))
- camera.lookAt(0,.62,0);camera.setViewOffset(innerWidth,innerHeight,wide?-innerWidth*(expanded?.19:.16):0,wide?0:-innerHeight*.12,innerWidth,innerHeight)
+ camera.fov=34;camera.position.set(range*Math.sin(theta),(suv?2.04:1.66)+Math.sin(time*.31)*.07,range*Math.cos(theta))
+ camera.lookAt(0,suv?.83:.62,0);camera.setViewOffset(innerWidth,innerHeight,wide?-innerWidth*(expanded?.19:.16):0,wide?0:-innerHeight*.12,innerWidth,innerHeight)
  const dt=Math.min(.08,time-lastMenuTime);lastMenuTime=time
  inspectMix=T.MathUtils.damp(inspectMix,inspect?1:0,9.6,dt)
  const lid=model.root.getObjectByName('Inspection canopy')
@@ -113,8 +115,8 @@ function drawMenu(){
  if(detailEnd){
   const z=detailEnd*cars[s.car].length*.5
   const radius=Math.max(2.53,(wide?6.85:4.2)/camera.aspect)
-  camera.position.set(radius*Math.sin(detailAngle),.94,z+detailEnd*radius*Math.cos(detailAngle))
-  camera.lookAt(0,.54,z)
+  camera.position.set(radius*Math.sin(detailAngle),suv?1.13:.94,z+detailEnd*radius*Math.cos(detailAngle))
+  camera.lookAt(0,suv?.86:.54,z)
   camera.setViewOffset(innerWidth,innerHeight,wide?-innerWidth*.188:0,wide?-innerHeight*.024:-innerHeight*.086,innerWidth,innerHeight)
  }else if(!model.openDoors&&inspectMix>.0001){
   const r=Math.max(1,1.5/camera.aspect)
@@ -281,8 +283,9 @@ function drawRace(dt){
  bank=follow(bank,p.steer*.023+T.MathUtils.clamp((p.loadX||0)*.012,-.034,.034),5)
  look=follow(look,p.steer*.43+ahead.forward.dot(here.right)*2.25,9)
  if(p.recovery>1.64)snap=true
- camDistance=follow(camDistance,p.wreck?9.55:[6.22,8.9,5.36][camIndex],p.wreck?5:9)
- camHeight=follow(camHeight,p.wreck?3.85:[2.22,3.55,1.61][camIndex],p.wreck?5:9)
+ const heightDelta=Math.max(0,cars[s.car].roof-1.36)
+ camDistance=follow(camDistance,p.wreck?9.55:[6.22,8.9,5.36][camIndex]+heightDelta*1.45,p.wreck?5:9)
+ camHeight=follow(camHeight,p.wreck?3.85:[2.22,3.55,1.61][camIndex]+heightDelta*1.9,p.wreck?5:9)
  target.copy(here.pos).addScaledVector(dir,-camDistance).addScaledVector(here.right,sway)
  target.y+=camHeight+heave
  const shake=p.hit*.085+(p.nitro?.018:0)
@@ -342,7 +345,7 @@ function bind(){
  }
  $('inspect').onclick=()=>{setEnd(0);inspect=!inspect;drawMenu()}
  $('view').onlostpointercapture=()=>dragX=null
- online=setupOnline({load:start,home,begin(at){
+ online=setupOnline({load:start,home,refreshPlayer:ui.refreshPlayer,begin(at){
   goAt=at;mode='count';prev=performance.now();audio.mute(s.muted)
  }})
  $('go').onclick=()=>start();$('pause').onclick=pause
@@ -375,6 +378,7 @@ function bind(){
  })
 }
 async function init(){
+ const restored=restorePlayer(s)
  await loading(6,'Khởi tạo đồ họa')
  await renderer.init()
  backend=renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2'
@@ -383,6 +387,7 @@ async function init(){
  await loading(27,'Tải mô hình và vật liệu')
  installEngine((await new GLTFLoader().loadAsync('/vesper.glb')).scene)
  await loading(52,'Chuẩn bị garage')
+ await restored
  resize();showroom=studio(s.quality);await changeCar()
  light=new T.PointLight(0xffefdd,0,3);light.position.set(.32,1.84,1.5);showroom.add(light)
  display=cinema(renderer,showroom,camera,-1,s.quality)

@@ -1,7 +1,8 @@
-import fleet from './fleet.json' with {type:'json'}
-export const LM=7, lmPrice=3000
+export const LM=7
+// Stable garage order, including the original Vesper LM and the three electric SUVs.
+export const prices=[0,0,0,900,1400,1800,2100,3000,3600,4200,2800,1600,3900,1200,1700,2200]
 export function carLocked(profile,index){
- return index===LM&&!profile.lm
+ return !Number.isInteger(index)||!profile.owned[index]
 }
 export const parts={
  engine:{title:'Động cơ',detail:'Tăng tốc +3% · Tốc độ tối đa +1,5%',prices:[500,950,1550]},
@@ -12,14 +13,14 @@ const int=(v,limit=1e9)=>Number.isSafeInteger(v)?Math.max(0,Math.min(limit,v)):0
 export const credits=n=>n.toLocaleString('vi-VN')+' CR'
 export function career(raw={}){
  return {
-  balance:int(raw?.balance),races:int(raw?.races),lm:raw?.lm===true,
+  balance:int(raw?.balance),races:int(raw?.races),owned:prices.map((cost,i)=>!cost||raw?.owned?.[i]===true||(i===LM&&raw?.lm===true)),
   stamps:Array.from({length:8},(_,i)=>int(raw?.stamps?.[i],15)),
-  upgrades:Array.from({length:8+fleet.length},(_,i)=>Object.fromEntries(
+  upgrades:Array.from({length:prices.length},(_,i)=>Object.fromEntries(
    Object.keys(parts).map(k=>[k,int(raw?.upgrades?.[i]?.[k],3)])))
  }
 }
 export function offer(profile,car,key){
- if(key==='lm')return profile.lm?null:{cost:lmPrice,level:1}
+ if(key==='unlock')return Number.isInteger(car)&&prices[car]&&carLocked(profile,car)?{cost:prices[car]}:null
  if(!profile.upgrades[car]||carLocked(profile,car)||!Object.hasOwn(parts,key))return null
  const lvl=profile.upgrades[car][key],cost=parts[key].prices[lvl]
  return cost?{cost,level:lvl+1}:null
@@ -28,7 +29,7 @@ export function purchase(profile,car,key){
  const item=offer(profile,car,key)
  if(!item||profile.balance<item.cost)return false
  profile.balance-=item.cost
- if(key==='lm')profile.lm=true
+ if(key==='unlock')profile.owned[car]=true
  else profile.upgrades[car][key]=item.level
  return true
 }

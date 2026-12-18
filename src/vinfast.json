@@ -1,0 +1,134 @@
+[
+  {
+    "key": "vf7",
+    "suv": 7,
+    "name": "VinFast VF 7",
+    "type": "Electric",
+    "label": "SUV điện · 5 chỗ",
+    "length": 4.545,
+    "width": 1.89,
+    "roof": 1.636,
+    "base": 2.84,
+    "nose": 0.91,
+    "tracks": [
+      1.565,
+      1.565
+    ],
+    "tires": [
+      [
+        0.27,
+        0.361,
+        0.277248
+      ],
+      [
+        0.27,
+        0.361,
+        0.277248
+      ]
+    ],
+    "color": "#b32233",
+    "rim": "#484c54",
+    "caliper": "#df2624",
+    "sound": 6,
+    "ports": [],
+    "speed": 83,
+    "accel": 95,
+    "handling": 90,
+    "dynamics": [
+      2040,
+      0.51,
+      0.52,
+      0.71,
+      0.34
+    ],
+    "spokes": 5
+  },
+  {
+    "key": "vf8",
+    "suv": 8,
+    "name": "VinFast VF 8",
+    "type": "Electric",
+    "label": "SUV điện · 5 chỗ",
+    "length": 4.75,
+    "width": 1.934,
+    "roof": 1.667,
+    "base": 2.95,
+    "nose": 0.965,
+    "tracks": [
+      1.609,
+      1.609
+    ],
+    "tires": [
+      [
+        0.27,
+        0.369,
+        0.283392
+      ],
+      [
+        0.27,
+        0.369,
+        0.283392
+      ]
+    ],
+    "color": "#176288",
+    "rim": "#b8c1c8",
+    "caliper": "#df2624",
+    "sound": 6,
+    "ports": [],
+    "speed": 85,
+    "accel": 96,
+    "handling": 85,
+    "dynamics": [
+      2350,
+      0.51,
+      0.55,
+      0.76,
+      0.33
+    ],
+    "spokes": 7
+  },
+  {
+    "key": "vf9",
+    "suv": 9,
+    "name": "VinFast VF 9",
+    "type": "Electric",
+    "label": "SUV điện · 7 chỗ",
+    "length": 5.118,
+    "width": 2.004,
+    "roof": 1.696,
+    "base": 3.15,
+    "nose": 1.01,
+    "tracks": [
+      1.679,
+      1.679
+    ],
+    "tires": [
+      [
+        0.27,
+        0.387,
+        0.29721600000000004
+      ],
+      [
+        0.27,
+        0.387,
+        0.29721600000000004
+      ]
+    ],
+    "color": "#e5e1d7",
+    "rim": "#686e79",
+    "caliper": "#df2624",
+    "sound": 6,
+    "ports": [],
+    "speed": 86,
+    "accel": 92,
+    "handling": 78,
+    "dynamics": [
+      2790,
+      0.5,
+      0.58,
+      0.85,
+      0.32
+    ],
+    "spokes": 10
+  }
+]

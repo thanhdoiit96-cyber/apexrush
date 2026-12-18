@@ -1,5 +1,5 @@
 import {prepareCar} from '../src/fleet.js'
-import {Box3,Vector3} from 'three'
+import {Box3,Vector3,Raycaster} from 'three'
 import assert from 'node:assert/strict'
 import {cars,createCar,installEngine} from '../src/cars.js'
 import {readFile} from 'node:fs/promises'
@@ -10,6 +10,24 @@ installEngine(scene)
 for(const index of cars.keys())for(const low of [false,true]){
   const spec=cars[index]
   const source=await prepareCar(spec,low,async url=>new Uint8Array(await readFile(new URL('../public'+url,import.meta.url))).buffer)
+  if(source){
+    source.updateMatrixWorld(true)
+    const tires=source.children.filter(m=>m.userData.finish==='Rubber'&&m.userData.part.startsWith('Wheel'))
+    assert.equal(tires.length,4)
+    for(const tire of tires){
+      const part=tire.userData.part,side=part.endsWith('R')?1:-1,index=Number(part.at(-2))
+      const [,radius,rim]=spec.tires[index]
+      const depth=spec.axles[index]*spec.length/2
+      // Shared Blender index accessors must preserve each wheel's sidewall.
+      for(let j=0;j<16;j++){
+        const angle=(j+.31)*Math.PI/8,r=(radius+rim)*.5
+        const origin=new Vector3(side*2,radius+Math.sin(angle)*r,depth+Math.cos(angle)*r)
+        const ray=new Raycaster(origin,new Vector3(-side,0,0))
+        const hit=ray.intersectObject(tire)[0]
+        assert.ok(hit&&side*hit.point.x>spec.tracks[index]/2,spec.name+' '+part+' tyre gap '+j)
+      }
+    }
+  }
   if(source&&!low){
     const size=new Box3().setFromObject(source,true).getSize(new Vector3())
     assert.ok(Math.abs(size.z-spec.length)<.001&&Math.abs(size.y-spec.roof)<.001,spec.name)

@@ -15,7 +15,7 @@ const app=createServer(async (req,res)=>{
       let bytes=0
       for await(const chunk of req){
         bytes+=chunk.length
-        if(bytes>4096){res.writeHead(413);res.end();return}
+        if(bytes>8192){res.writeHead(413);res.end();return}
         chunks.push(chunk)
       }
       const upstream=await fetch(endpoint+'/browser',{method:'POST',headers,body:Buffer.concat(chunks),signal:AbortSignal.timeout(10000)})

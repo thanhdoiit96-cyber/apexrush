@@ -1,8 +1,10 @@
 // Web Audio synthesis. All buffers are generated locally from oscillators
 // and seeded noise. No external recordings, impulses or music tracks.
 import fleet from './fleet.json' with {type:'json'}
+import {vinfast} from './vinfast.js'
 import {materials, podium, raceTheme} from './audio-design.js'
-const voiceIndex=index=>fleet[index-8]?.sound??index%7
+const voices=[...fleet,...vinfast]
+const voiceIndex=index=>voices[index-8]?.sound??index%7
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v))
 const gain = (ctx, value, output) => {
   const node = ctx.createGain()

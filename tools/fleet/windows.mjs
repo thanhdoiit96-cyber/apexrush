@@ -40,6 +40,12 @@ try{
     await page.getByRole('button',{name:'Trước',exact:true}).click()
   }
   console.log('Offline gallery OK')
+  // A fresh isolated context needs a funded guest profile for race checks.
+  await page.addInitScript(()=>{
+    if(location.protocol==='http:'&&!localStorage.getItem('apex-v2'))localStorage.setItem('apex-v2',JSON.stringify({
+     car:0,track:0,laps:1,tune:{},best:{},career:{owned:Array(16).fill(true)}
+    }))
+  })
   await page.goto(url)
   await page.locator('#boot').waitFor({state:'hidden',timeout:60000})
   await page.click('[data-tab="1"]')

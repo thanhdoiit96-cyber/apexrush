@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {profile} from '../src/profile.js'
+import {purchase} from '../src/career.js'
 import {localBackend} from '../tools/cloudflare-local.mjs'
 
 test('D1 login, rooms, socket tickets and race results on workerd',async t=>{
@@ -16,7 +18,7 @@ test('D1 login, rooms, socket tickets and race results on workerd',async t=>{
   assert.notEqual(response.status,500,action+' server error')
   return data
  }
- const options={listed:true,passphrase:'test-pass',alias_name:'Hải Đăng',model:12,paint:'#ff9900',circuit:2,lap_count:3}
+ const options={listed:true,passphrase:'test-pass',alias_name:'Hải Đăng',model:15,paint:'#ff9900',circuit:2,lap_count:3}
  assert.equal((await fetch(url+'/api',{headers:{Origin:'https://other.invalid'}})).status,403)
  assert.equal((await call(1,'create',options)).error,'login')
  for(let n=1;n<=5;n++){
@@ -32,6 +34,22 @@ test('D1 login, rooms, socket tickets and race results on workerd',async t=>{
    sessions[n]=(await call(n,'login',credentials)).token
   }
  }
+ assert.equal((await call(1,'create',options)).error,'car_locked')
+ const data=profile({nickname:'Hải Đăng',car:15,career:{balance:2200,races:4}})
+ for(let n=1;n<=5;n++){
+  const owner=users[n]
+  const save=(revision,profile)=>call(n,'saveProfile',{owner,revision,profile})
+  assert.equal((await save(0,data)).revision,1)
+  const copy=structuredClone(data)
+  copy.career.owned[15]=true
+  assert.equal((await save(1,copy)).error,'fields')
+  copy.career.owned[15]=false
+  assert.ok(purchase(copy.career,15,'unlock'))
+  assert.equal((await save(1,copy)).revision,2)
+  assert.equal((await save(1,data)).error,'conflict')
+  assert.deepEqual((await call(n,'session')).profile,copy)
+ }
+ assert.equal((await call(2,'saveProfile',{owner:users[1],revision:2,profile:data})).error,'fields')
  const lobby=await call(1,'create',options)
  assert.equal(lobby.host,users[1])
  assert.equal(lobby.track,2)
@@ -73,7 +91,7 @@ test('D1 login, rooms, socket tickets and race results on workerd',async t=>{
  await call(1,'leave')
  assert.equal((await call(2,'poll')).players[0].ms,ms)
  assert.equal((await db.prepare('SELECT finish_ms FROM results').first()).finish_ms,ms)
- assert.equal((await db.prepare('SELECT car FROM results').first()).car,12)
+ assert.equal((await db.prepare('SELECT car FROM results').first()).car,15)
  const open={...options,passphrase:''}
  const list=async n=>(await call(n,'list')).rooms
  code=(await call(5,'create',open)).code

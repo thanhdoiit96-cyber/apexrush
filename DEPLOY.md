@@ -4,7 +4,7 @@
 
 ## Hệ thống đang dùng
 
-- Cloudflare D1 **apexrush** tại APAC lưu tài khoản, phiên đăng nhập, chặng đã xuất phát và kết quả. Đã áp dụng [0001_apex.sql](cloudflare/migrations/0001_apex.sql) và [0002_open_rooms.sql](cloudflare/migrations/0002_open_rooms.sql). Bảng `open_rooms` lưu tạm các phòng công khai còn chỗ. Máy chủ kiểm tra lại khi người chơi chọn phòng. Không tạo lại database này khi cập nhật game.
+- Cloudflare D1 **apexrush** tại APAC lưu tài khoản, phiên đăng nhập, chặng đã xuất phát và kết quả. Các [migration 0001–0004](cloudflare/migrations) bao gồm bảng hồ sơ và kết quả cho 16 mẫu xe. Bảng `open_rooms` lưu tạm các phòng công khai còn chỗ. Máy chủ kiểm tra lại khi người chơi chọn phòng. Không tạo lại database này khi cập nhật game.
 - Vercel chuyển các yêu cầu `/apex-api` đến `https://apexrush-api.thanhdoi-it96.workers.dev/browser` để sử dụng cookie cùng tên miền. WebSocket kết nối trực tiếp tới Worker. URL Worker là địa chỉ backend, không phải link chơi.
 - Mỗi phòng có một [Durable Object](https://developers.cloudflare.com/durable-objects/best-practices/websockets/) tên lớp `RaceRoom`. Phòng chờ, danh sách xe và mật khẩu phòng đã băm được lưu tạm ở đây. Vé WebSocket dùng một lần, hết hạn sau 15 giây. Xe gửi tối đa 5 bản tin/giây. Không ghi tọa độ vào D1.
 - Vercel **doi96/apexrush** phục vụ game Vite và các tệp 3D. Máy người chơi chỉ cần trình duyệt hỗ trợ WebGL 2 hoặc WebGPU. Sau khi deploy, chủ phòng không phải chạy máy chủ trên PC.
@@ -16,6 +16,12 @@
 3. Chủ phòng chọn **Tạo phòng**, nhập tên tay đua, chọn một trong tám chặng, 1–3 vòng và mật khẩu phòng nếu muốn. Phòng không có mật khẩu sẽ công khai tên tay đua của chủ phòng, ID, chặng, số vòng và số người trong mục Join. Đặt mật khẩu để ẩn phòng. Chia sẻ ID 8 ký tự với bạn bè. Chỉ chia sẻ mật khẩu phòng.
 4. Những người còn lại chọn **Join** rồi bấm **Vào** ở một trong tối đa ba phòng còn chỗ. Danh sách tự cập nhật mỗi 10 giây khi tab đang hiển thị hoặc khi bấm **Làm mới**. Bạn cũng có thể nhập ID và mật khẩu nếu có. Khi có 2–4 người, chủ phòng bấm **Bắt đầu đua**. Đợi các máy tải xong và đếm ngược. Dùng W hoặc ↑ để tăng ga.
 5. **Esc** mở lựa chọn rời cuộc đua. Đồng hồ vẫn chạy. Khi về đích, bảng kết quả cập nhật theo thời gian máy chủ nhận thông báo. Chọn **Về garage** và tạo phòng mới để đua lại.
+
+## Lưu hồ sơ
+
+Khi đăng nhập, game tải tên tay đua, xe đang chọn, ngoại hình, CR, số trận đơn, xe đã mua, nâng cấp, nhiệm vụ và thành tích vòng từ D1. Khi chưa có dữ liệu trên D1, tài khoản đầu tiên được nhập tiến độ khách của trình duyệt này. Hãy mở game trên thiết bị đang giữ bản lưu trước khi đăng nhập trên thiết bị mới. Dữ liệu khách vẫn tách riêng sau khi đăng xuất. Thiết lập âm thanh và đồ họa thuộc từng máy.
+
+Mở **Cài đặt** để xem trạng thái đồng bộ. Bản lưu chờ gửi có thể được gửi lại khi có mạng. Khi hai máy cùng thay đổi tiến độ, D1 chỉ nhận phiên bản khớp và giữ bản đã đồng bộ trước. Hãy tải lại trang khi nhận thông báo xung đột. Các bản lưu không tự gộp.
 
 ## Triển khai lại từ Windows
 
@@ -60,4 +66,4 @@ Giá trị không chứa `/api` ở cuối. Khi đổi biến, tạo deployment 
 
 - Email hiện dùng làm tên đăng nhập. Chưa có xác minh chủ sở hữu hộp thư và chưa có khôi phục mật khẩu. Không dùng email tài khoản để xác nhận danh tính thật. Mật khẩu được băm bằng scrypt kèm salt riêng. D1 chỉ lưu bản băm của token phiên.
 - Sảnh tồn tại tối đa 30 phút, thời gian chờ tải tối đa 2 phút, cuộc đua tối đa 20 phút. Rời lâu hơn 45 giây ở sảnh hoặc 60 giây trong trận có thể mất chỗ. Tải lại trang không tự khôi phục cuộc đua.
-- Multiple không có bot, va chạm hoặc núp gió giữa xe. Không áp dụng nâng cấp hiệu năng, không cộng thưởng chơi đơn. Gara và tiến độ chơi đơn lưu trong trình duyệt. Trò chơi dành cho đua giao hữu. Độ trễ mạng ảnh hưởng kết quả và máy chủ chưa xác minh toàn bộ hành trình.
+- Multiple không có bot, va chạm hoặc núp gió giữa xe. Không áp dụng nâng cấp hiệu năng, không cộng thưởng chơi đơn. Worker kiểm tra quyền dùng xe và đối chiếu số dư với tiền mua xe, nâng cấp và khoảng thưởng theo số trận. Kết quả đua đơn vẫn do máy người chơi tính. Trò chơi dành cho đua giao hữu. Độ trễ mạng ảnh hưởng kết quả và máy chủ chưa xác minh toàn bộ hành trình.

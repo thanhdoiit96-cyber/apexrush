@@ -16,7 +16,7 @@ const specs={
 }
 export function drivetrain(stats={},id=0,difficulty=1,upgrades={}){
   const type=stats.type??'Hypercar'
-  const [mass,front,cg,cd,cl]=specs[type]??specs.Hypercar
+  const [mass,front,cg,cd,cl]=stats.dynamics??specs[type]??specs.Hypercar
   const level=key=>id?0:clamp(Math.trunc(Number(upgrades?.[key])||0),0,3)
   const engine=level('engine'),tires=level('grip'),boost=level('boost')
   const top=id?[69.8,81.4,86.2][difficulty]+1.48*id:(53+.327*(stats.speed??90))*(1+.015*engine)
@@ -133,7 +133,11 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   c.loadZ=damp(c.loadZ,clamp((c.speed-v)/(dt*G),-2.4,1.65),12,dt)
 
   const center=c.fork?.offset(d)??0
-  const assist=turn?0:clamp((center-c.offset)*(c.branch?1.7:.48),-2.95,2.95)*Math.min(1,v/7)
+  // Keep AI behaviour intact. A released steering key now holds a line for
+  // longer, especially on the main road. Narrow forks still offer some help.
+  const manual=c.id===0
+  const centering=manual?(c.branch?1.45:.16):(c.branch?1.7:.48)
+  const assist=turn?0:clamp((center-c.offset)*centering,-2.95,2.95)*Math.min(1,v/7)
   const commanded=c.steer*Math.min(v*.47,13.5*s.grip)*(1+.14*c.slide)*(c.branch?.52:1)
   const steerAngle=Math.atan2(commanded+assist,Math.max(v,9))
   const bodyAngle=Math.atan2(c.lateral,Math.max(v,9))
@@ -143,7 +147,7 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   const fraction=clamp(thrust/(traction*1.75),-.91,.85)
   const available=gripLoad*Math.sqrt(1-fraction*fraction)
   const demand=v*v*bend
-  const over=Math.max(0,Math.abs(demand)-2.1*available)
+  const over=Math.max(0,Math.abs(demand)-(manual?1.74:2.1)*available)
   const slideDirection=Math.sign(c.steer||bend)
   const oversteer=c.slide*slideDirection*.35
   c.frontSlip=steerAngle-bodyAngle
@@ -152,7 +156,7 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   const scrub=clamp(Math.abs(c.slipAngle)*2.56+Math.abs(c.frontSlip)*.64+Math.max(0,drive/traction-1),0,1)
   c.slip=damp(c.slip,c.jump?0:scrub,10,dt)
   c.traction=c.jump?0:clamp(1-c.slip*.48-Math.abs(fraction)*.16,.25,1)
-  const driftOut=Math.sign(bend)*Math.min(11.5,over*.116)*(1-c.slide*.74)*(c.branch?.16:1)
+  const driftOut=Math.sign(bend)*Math.min(11.5,over*(manual?.132:.116))*(1-c.slide*.74)*(c.branch?.16:1)
   const desired=commanded+assist-driftOut
   const steerForce=Math.max(8,available*3.6)*(1-.2*c.slide)
   const response=(desired-c.lateral)*(c.jump?1.2:8.7*roadGrip*(1-.43*c.slide))
