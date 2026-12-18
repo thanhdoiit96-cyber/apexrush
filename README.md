@@ -1,6 +1,6 @@
 # APEX RUSH
 
-Game đua arcade góc nhìn thứ ba cho PC. Đua nhanh với năm đối thủ AI hoặc chọn **Multiple** để đua trực tuyến với 2–4 người. Mỗi đường có hai lối tắt, một nhánh nạp nitro, hai dốc nhảy, các mốc cứu xe và bản đồ nhỏ. Chọn 1–3 vòng và ba độ khó trong phần cài đặt. Đăng nhập trong **Multiple** để đồng bộ hồ sơ với Cloudflare D1. Khi chơi khách, tiến độ nằm trong trình duyệt theo địa chỉ truy cập.
+Game đua arcade cho PC. Đua nhanh với năm đối thủ AI hoặc chọn **Multiple** để đua trực tuyến với 2–4 người. Mỗi đường có hai lối tắt, một nhánh nạp nitro, hai dốc nhảy, các mốc cứu xe và bản đồ nhỏ. Chọn 1–3 vòng và ba độ khó trong phần cài đặt. Đăng nhập trong **Multiple** để đồng bộ hồ sơ với Cloudflare D1. Khi chơi khách, tiến độ nằm trong trình duyệt theo địa chỉ truy cập.
 
 ## Xem chi tiết xe
 
@@ -17,7 +17,9 @@ Garage hiển thị 16 xe. Người chơi mới có Vesper R9, Orion S4 và Forg
 
 Ba SUV điện V-Line là thiết kế concept lấy cảm hứng từ ba mẫu VinFast. [Mã dựng Blender](tools/fleet/vf.py) dùng chung [thông số](src/vinfast.json) với game. Mỗi mẫu có hai mức chi tiết GLB. Three.js dựng hệ treo, trục lái, bánh quay và sơn theo điều kiện đường đua. Chỉ số vận hành được chỉnh cho game.
 
-Xem [prompt và hướng dẫn dựng lại bộ ảnh](tools/fleet/V-Line.md). Sau khi kết xuất, mở [bộ 27 góc nhìn](evidence/V-Line/index.html) để chọn xe, phóng to và tải ảnh PNG. Ba tệp Blender và ảnh nằm ngoài bản tải của game.
+Với VF 7, VF 8 và VF 9, bấm **Xem nội thất** trong Garage rồi kéo ngang để nhìn quanh. Bấm **Xem ngoại thất** để quay lại bảng tùy chỉnh. Khi đua, từ camera mặc định, nhấn **C** ba lần để vào góc nhìn người lái và thêm một lần để quay lại. Trên màn hình rộng từ 5:3, màn hình trung tâm thay đồng hồ và bản đồ nổi. Gương dùng phản chiếu môi trường tĩnh.
+
+Xem [prompt và hướng dẫn dựng lại bộ ảnh](tools/fleet/V-Line.md). Sau khi kết xuất, mở [27 ảnh ngoại thất và 3 ảnh nội thất](evidence/V-Line/index.html) để chọn xe, phóng to và tải ảnh PNG. Ba tệp Blender và ảnh nằm ngoài bản tải của game.
 
 | Xe | Giá | Đặc điểm trong game |
 |---|---:|---|

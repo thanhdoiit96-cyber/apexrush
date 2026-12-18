@@ -54,6 +54,22 @@ for(const index of cars.keys())for(const low of [false,true]){
       openDoors(0)
     }
   }
+  if(spec.suv){
+    const wheel=root.getObjectByName('Steering wheel')
+    const glass=root.getObjectByName('Tinted canopy')
+    assert.equal(!!wheel,!low)
+    assert.equal(glass.material.transparent,!low)
+    if(wheel){
+      const pivot=wheel.position.clone()
+      update(1/60,{tireAngle:.16})
+      assert.ok(wheel.rotation.z<-.9)
+      update(1/60,{tireAngle:-.16})
+      assert.ok(wheel.rotation.z>.9)
+      assert.ok(wheel.position.equals(pivot))
+      update(1/60,{tireAngle:0})
+      assert.ok(Math.abs(wheel.rotation.z)<1e-6)
+    }
+  }
   const y=hubs.map(h=>h.position.y)
   for(let i=0;i<120;i++){
     const load=Math.sin(i*.123)

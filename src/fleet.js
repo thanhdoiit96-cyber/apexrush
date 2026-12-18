@@ -43,6 +43,17 @@ export function assemble(template,spec,root,body,low,options,materials){
     doors[side<0?'L':'R']=door
     body.add(door)
   }
+  // Keep cockpit geometry rigid during exterior impact deformation.
+  const cabin=new T.Group(),handwheel=new T.Group()
+  if(spec.suv&&!low){
+    cabin.name='Passenger cell'
+    handwheel.name='Steering wheel'
+    handwheel.position.set(-.405,.949,-.443)
+    handwheel.rotation.order='XYZ'
+    handwheel.rotation.x=-Math.atan(.342)
+    body.add(cabin)
+    cabin.add(handwheel)
+  }
   const hubs={}
   for(const side of [-1,1])for(const [i,axle] of axles.entries()){
     const hub=new T.Group(),spin=new T.Group(),z=axle*spec.length/2
@@ -67,6 +78,12 @@ export function assemble(template,spec,root,body,low,options,materials){
       parent=part.startsWith('Wheel')?wheel.spin:wheel.hub
       const p=wheel.hub.position
       geo.translate(-p.x,-p.y,-p.z)
+    }else if(part==='Cabin'||part==='Handwheel'){
+      parent=part==='Cabin'?cabin:handwheel
+      if(parent===handwheel){
+        const p=handwheel.position
+        geo.translate(-p.x,-p.y,-p.z).rotateX(-handwheel.rotation.x)
+      }
     }else if(part==='Wing'||part==='Support'||part.startsWith('Door')){
       parent=part==='Wing'?wing:part==='Support'?supports:doors[part.at(-1)]
       const p=parent.position
@@ -88,6 +105,10 @@ export function assemble(template,spec,root,body,low,options,materials){
     }
   }
   return {wheels,openDoors:key==='vortex'?openDoors:null,actuate(dt,state){
+    if(handwheel.parent){
+      const angle=state.tireAngle??(state.steer||0)*(state.drift?-.27:.31)
+      handwheel.rotation.z=-angle*7.5
+    }
     if(!active&&key!=='kairo')return
     const lift=T.MathUtils.smoothstep(state.speed||0,28,62)
     const deploy=active?Math.max(lift,state.brake?1:0):0

@@ -8,7 +8,10 @@ button:hover,button:focus-visible{color:var(--acid)}button:active{transform:scal
 #views button{padding:.8em 1.28em;font:700 clamp(10px,.82vw,16px) Arial;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
 #views button:hover{color:var(--acid)}
 #views [aria-pressed=true]{background:var(--acid);color:#101604!important}
-#tuning[hidden]~#views{display:none}
+#tuning[hidden]~#views,#home.in-cabin :is(section,#views){display:none}
+@media(min-aspect-ratio:5/3){
+ #hud.in-cabin :is(#meter,#radar,#guide){display:none}
+}
 @media(max-aspect-ratio:1/1){#views{top:auto;bottom:19%;left:57%}}
 #inspect{color:var(--acid);font:bold clamp(10px,.91vw,16px) Arial;letter-spacing:.1em;text-transform:uppercase;border:1px solid #dfff3860;background:#02091199;padding:1em 1.3em;transform:skew(-10deg)}
 #inspect:hover{border-color:var(--acid)}

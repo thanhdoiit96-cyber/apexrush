@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {cockpit} from './cockpit.js'
 import './career.css'
 import './online.css'
 import {setupOnline} from './online.js'
@@ -92,7 +93,7 @@ async function changeCar(){
  if(model){showroom.remove(model.root,studioShadow);dispose(model.root);dispose(studioShadow)}
  model=createCar(s.car,s.tune);showroom.add(model.root)
  studioShadow=shadow(showroom,model.root);studioShadow.position.y=.012
- $('inspect').hidden=s.car!==0&&s.car!==LM&&!model.openDoors
+ $('inspect').hidden=s.car!==0&&s.car!==LM&&!model.openDoors&&!cars[s.car].suv
 }
 function drawMenu(){
  camera.up.copy(up)
@@ -101,6 +102,7 @@ function drawMenu(){
  if(detailEnd&&$('tuning').hidden)setEnd(0)
  const expanded=!$('quick').hidden
  const suv=cars[s.car].suv
+ $('home').classList.toggle('in-cabin',!!suv&&inspect)
  const range=(suv?1.09:1)*Math.max(6.65,12.65/camera.aspect)*(wide?(expanded?1.13:1):.79)
  const theta=angle+Math.sin(time*.21)*.062
  camera.fov=34;camera.position.set(range*Math.sin(theta),(suv?2.04:1.66)+Math.sin(time*.31)*.07,range*Math.cos(theta))
@@ -110,15 +112,22 @@ function drawMenu(){
  const lid=model.root.getObjectByName('Inspection canopy')
  if(lid)lid.visible=!inspect
  model.openDoors?.(inspectMix)
- light.intensity=1.37*inspectMix
- $('inspect').textContent=model.openDoors?(inspect?'Đóng cửa':'Mở cửa cánh bướm'):(inspect?'Đóng khoang V10':'Mở khoang V10')
+ light.intensity=(suv?.18:1.37)*inspectMix
+ if(suv)light.position.set(.06,1.49,-.12)
+ else light.position.set(.32,1.84,1.5)
+ $('inspect').textContent=suv?(inspect?'Xem ngoại thất':'Xem nội thất'):model.openDoors?(inspect?'Đóng cửa':'Mở cửa cánh bướm'):(inspect?'Đóng khoang V10':'Mở khoang V10')
  if(detailEnd){
   const z=detailEnd*cars[s.car].length*.5
   const radius=Math.max(2.53,(wide?6.85:4.2)/camera.aspect)
   camera.position.set(radius*Math.sin(detailAngle),suv?1.13:.94,z+detailEnd*radius*Math.cos(detailAngle))
   camera.lookAt(0,suv?.86:.54,z)
   camera.setViewOffset(innerWidth,innerHeight,wide?-innerWidth*.188:0,wide?-innerHeight*.024:-innerHeight*.086,innerWidth,innerHeight)
- }else if(!model.openDoors&&inspectMix>.0001){
+ }else if(suv&&inspect){
+  camera.fov=wide?66:83
+  camera.position.set(.009,1.282,.297)
+  camera.lookAt(Math.sin(inspectAngle),.993,.297-Math.cos(inspectAngle))
+  camera.clearViewOffset()
+ }else if(!suv&&!model.openDoors&&inspectMix>.0001){
   const r=Math.max(1,1.5/camera.aspect)
   const t=inspectMix*inspectMix*(3-2*inspectMix)
   const turn=Math.atan2(Math.sin(inspectAngle-theta),Math.cos(inspectAngle-theta))
@@ -142,6 +151,7 @@ function initRace(){
  remaining=3;acc=0;snap=true;lastBeat=4
  lens(0,null,false)
  $('count').textContent='3';$('hud').hidden=false;$('home').hidden=true
+ if(camIndex===3&&!cars[s.car].suv)camIndex=0
  camera.clearViewOffset();mode='count';prev=performance.now()
  audio.mute(s.muted)
 }
@@ -187,7 +197,7 @@ async function start(room=null,network=null){
   // Their opaque radiator backing already casts the same shadow.
   v.root.traverse(o=>{if(o.material?.name==='Anodised graphite')o.castShadow=false})
   const group=new T.Group();group.add(v.root);scene.add(group)
-  return {...v,group,shadow:shadow(scene,v.root)}
+  return {...v,group,shadow:shadow(scene,v.root),drive:!i&&spec.suv?cockpit(v.root,$('radar')):null}
  })
  film=cinema(renderer,scene,camera,t.id,q)
  mode='loading'
@@ -248,7 +258,6 @@ function updateHUD(p){
  const r=race.track.ramps.find(r=>r.start-d<70&&d<r.start)
  const charging=charge?(p.speed<=3?'TĂNG GA ĐỂ NẠP':p.boost>=.999?'NITRO ĐẦY':'NẠP NITRO'):'ĐƯỜNG TẮT'
  $('message').textContent=p.jump?(p.rotation?'BARREL ROLL':'AIR TIME')+'  '+p.airTime.toFixed(1)+' s':p.drift?'DRIFT  '+p.driftTime.toFixed(1)+' s':p.branch?charging:f?(f.side>0?label+'  ❯❯':'❮❮  '+label):r?(r.offset>0?'DỐC NHẢY  ❯':'❮  DỐC NHẢY'):p.nitro?'NITRO':p.draft?'NÚP GIÓ':''
- radar(race.cars)
  if(match){
   online.standings(race)
   if(p.wreck)$('message').textContent='HỒI SINH　'+(p.wreck.duration-p.wreck.age).toFixed(1)+' s'
@@ -283,19 +292,24 @@ function drawRace(dt){
  bank=follow(bank,p.steer*.023+T.MathUtils.clamp((p.loadX||0)*.012,-.034,.034),5)
  look=follow(look,p.steer*.43+ahead.forward.dot(here.right)*2.25,9)
  if(p.recovery>1.64)snap=true
+ const chase=camIndex===3?0:camIndex
+ const driving=camIndex===3&&!p.wreck&&mode!=='coast'
  const heightDelta=Math.max(0,cars[s.car].roof-1.36)
- camDistance=follow(camDistance,p.wreck?9.55:[6.22,8.9,5.36][camIndex]+heightDelta*1.45,p.wreck?5:9)
- camHeight=follow(camHeight,p.wreck?3.85:[2.22,3.55,1.61][camIndex]+heightDelta*1.9,p.wreck?5:9)
+ camDistance=follow(camDistance,p.wreck?9.55:[6.22,8.9,5.36][chase]+heightDelta*1.45,p.wreck?5:9)
+ camHeight=follow(camHeight,p.wreck?3.85:[2.22,3.55,1.61][chase]+heightDelta*1.9,p.wreck?5:9)
  target.copy(here.pos).addScaledVector(dir,-camDistance).addScaledVector(here.right,sway)
  target.y+=camHeight+heave
- const shake=p.hit*.085+(p.nitro?.018:0)
- target.y+=shake*Math.sin(time*103)
+ const shake=(p.hit*.085+(p.nitro?.018:0))*Math.sin(time*103)
+ target.y+=shake
  camera.position.copy(target)
  aim.copy(here.pos).addScaledVector(dir,11).addScaledVector(here.right,look)
  aim.y+=.84+p.height*.9
  if(p.wreck)aim.addScaledVector(dir,-9*T.MathUtils.smoothstep(p.wreck.age,0,.58))
  camera.up.copy(up).addScaledVector(here.right,bank);camera.lookAt(aim)
- const fov=mode==='coast'?dolly(race,camera,aim,here,p):[55,56,60][camIndex]+p.speed*.105+(p.nitro?6:0)
+ $('hud').classList.toggle('in-cabin',driving)
+ radar(race.cars)
+ vehicles[0].drive?.(camera,p,driving,time,shake)
+ const fov=mode==='coast'?dolly(race,camera,aim,here,p):driving?69+Math.min(6,p.speed*.07):[55,56,60][chase]+p.speed*.105+(p.nitro?6:0)
  camera.fov=snap?fov:T.MathUtils.damp(camera.fov,fov,6,dt);snap=false;camera.updateProjectionMatrix()
  const tunnel=world.inTunnel(p.distance)
  lighting(time,camera,here,p,tunnel,vehicles,race.cars)
@@ -338,12 +352,15 @@ function frame(now){
 function bind(){
  addEventListener('resize',resize)
  $('view').onpointerdown=e=>{if(mode==='home'){dragX=e.clientX;e.target.setPointerCapture(e.pointerId)}}
- $('view').onpointermove=e=>{if(dragX!==null){const delta=(e.clientX-dragX)*.008;if(detailEnd)detailAngle=T.MathUtils.clamp(detailAngle-delta*detailEnd,-1,1);else if(inspect&&!model.openDoors)inspectAngle-=delta;else angle-=delta;dragX=e.clientX}}
+ $('view').onpointermove=e=>{if(dragX!==null){const delta=(e.clientX-dragX)*.008;if(detailEnd)detailAngle=T.MathUtils.clamp(detailAngle-delta*detailEnd,-1,1);else if(inspect&&!model.openDoors)inspectAngle=cars[s.car].suv?T.MathUtils.clamp(inspectAngle+delta,-1,1):inspectAngle-delta;else angle-=delta;dragX=e.clientX}}
  $('views').onclick=e=>{
   const button=e.target.closest('button')
   if(button){setEnd(+button.dataset.end);drawMenu()}
  }
- $('inspect').onclick=()=>{setEnd(0);inspect=!inspect;drawMenu()}
+ $('home').addEventListener('click',e=>{
+  if(inspect&&cars[s.car].suv&&e.target.closest('nav,#wallet,#carselect')){inspect=false;drawMenu()}
+ },true)
+ $('inspect').onclick=()=>{setEnd(0);inspect=!inspect;inspectAngle=cars[s.car].suv?-.045:.18;drawMenu()}
  $('view').onlostpointercapture=()=>dragX=null
  online=setupOnline({load:start,home,refreshPlayer:ui.refreshPlayer,begin(at){
   goAt=at;mode='count';prev=performance.now();audio.mute(s.muted)
@@ -366,7 +383,7 @@ function bind(){
   if(['race','count','coast'].includes(mode)&&!e.repeat&&e.code==='KeyM')ui.toggleMute()
   if(mode!=='race'&&mode!=='count')return
   if(['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault()
-  if(!e.repeat&&e.code==='KeyC')camIndex=(camIndex+1)%3
+  if(!e.repeat&&e.code==='KeyC'){camIndex=(camIndex+1)%(vehicles[0].drive?4:3);snap=true}
   if(!e.repeat&&e.code==='KeyR'&&mode==='race'&&!race.cars[0].wreck){race.respawn();snap=true}
   keys.add(e.code)
  })

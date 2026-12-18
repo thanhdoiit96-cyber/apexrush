@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import models from '../../src/vinfast.json' with {type:'json'}
 const dir=new URL('../../evidence/V-Line/',import.meta.url)
 const out=path=>new URL(path,dir)
-const names=['front','front-left','left','rear-left','rear','rear-right','right','front-right','top']
+const names=['front','front-left','left','rear-left','rear','rear-right','right','front-right','top','cockpit']
 const labels=['Trước','Chéo trước trái','Trái','Chéo sau trái','Sau','Chéo sau phải','Phải','Chéo trước phải','Trên']
 const order=[1,0,7,2,8,6,3,4,5]
 const pad=n=>String(n).padStart(2,'0')
@@ -16,6 +16,16 @@ await mkdir(out('GLB/'),{recursive:true})
 await copyFile(new URL('V-Line.md',import.meta.url),out('Prompts.md'))
 for(const f of ['src/vinfast.json','tools/fleet/vf.py','tools/fleet/vf-gallery.mjs','tools/fleet/V-Line.md']){
  await copyFile(new URL('../../'+f,import.meta.url),out('source/'+f))
+}
+// Include a matched before/after viewer when earlier studio frames are available.
+const previous=await Promise.all(models.map(({key})=>readFile(out('../vf-before/'+key+'.png')).catch(err=>{
+ if(err.code!=='ENOENT')throw err
+ return null
+})))
+const compare=previous.every(Boolean)
+if(compare){
+ await mkdir(out('before/'),{recursive:true})
+ for(const {suv:n,key} of models)await writeFile(out('before/'+key+'.png'),previous[n-7])
 }
 const panels=[]
 for(const s of models){
@@ -37,7 +47,7 @@ for(const s of models){
   await writeFile(out('GLB/'+name),file)
  }
  const dims=[s.length,s.width,s.roof,s.base].map(v=>Math.round(1000*v))
- for(const i of order){
+ for(const i of [...order,9]){
   const file=await readFile(out(image(n,i)))
   assert.equal(file.readUInt32BE(16),1440)
   assert.equal(file.readUInt32BE(20),900)
@@ -69,9 +79,17 @@ footer b{color:#acbece;font:500 .93em Consolas}footer small{margin-left:auto}
 dialog{background:#0e1520;color:white;border:1px solid #475162;padding:0;width:min(96vw,1440px);max-height:96vh}
 dialog::backdrop{background:#060b11ee}dialog img{max-height:80vh;object-fit:contain}dialog footer{justify-content:space-between;padding:14px}
 @media(max-width:730px){header{align-items:start;flex-direction:column;margin:18px 0}main{grid-template-columns:1fr 1fr;gap:8px}footer{padding:9px}footer small{display:none}aside{gap:5vw}nav a:first-of-type{margin-left:0}}
+#comparison{margin:1vw auto;width:min(92vw,1250px);background:#151b24;padding:12px}
+#comparison summary{padding:14px;color:#d8f64a;cursor:pointer}
+#comparison figure{margin:0;position:relative;--cut:48%}
+#comparison .old{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+#comparison figure::after{position:absolute;top:0;bottom:0;left:var(--cut);content:"";width:2px;background:#ddff31}
+#comparison input{width:100%;margin:12px 0;accent-color:#ddff31}
+#comparison label{display:flex;gap:16px;align-items:center;padding:6px}
 </style>
-<nav><button>VF 7</button><button>VF 8</button><button>VF 9</button><a href="Prompts.md">Prompt</a><a id="blend">Blender</a><a id="glb">GLB</a><a id="sheet">Bảng 9 góc</a></nav>
+<nav><button>VF 7</button><button>VF 8</button><button>VF 9</button><a href="Prompts.md">Prompt</a><a id="blend">Blender</a><a id="glb">GLB</a><a id="sheet">Bảng 9 góc</a><a id="cabin">Khoang lái</a><a id="drive">Trên đường đua</a></nav>
 ${panels.join('')}
+${compare?'<details id="comparison"><summary>So sánh trước và sau ở cùng góc máy</summary><figure><img alt="Bản mới" id="after"><img class="old" alt="Bản cũ" id="before"></figure><label>Trước<input type="range" aria-label="Tỉ lệ ảnh cũ" value="48" min="0" max="100">Sau</label></details>':''}
 <dialog><img alt=""><footer><button id="prev">←</button><a download id="original"></a><button id="next">→</button><button id="close">Đóng ×</button></footer></dialog>
 <script>
 const q=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],modal=q('dialog')
@@ -82,6 +100,13 @@ function show(n){
  q('#blend').href='VF'+n+'/VF'+n+'.blend'
  q('#glb').href='GLB/vf'+n+'.glb'
  q('#sheet').href='VF'+n+'-sheet.jpg'
+ q('#cabin').href='VF'+n+'/10-cockpit.png'
+ q('#drive').href='game/vf'+n+'-driver.jpg'
+ if(q('#comparison')){
+  q('#before').src='before/vf'+n+'.png'
+  q('#after').src='VF'+n+'/02-front-left.png'
+  q('#comparison input').oninput=e=>q('#comparison figure').style.setProperty('--cut',e.target.value+'%')
+ }
 }
 function view(i){
  current=(i+9)%9
@@ -106,10 +131,22 @@ try{
  await p.evaluate(()=>Promise.all([...document.images].filter(img=>img.src).map(i=>i.decode())))
  for(const {suv:n} of models){
   await p.getByRole('button',{name:'VF '+n,exact:true}).click()
+  if(compare){
+   await p.locator('summary').click()
+   await p.locator('#comparison input').press('ArrowRight')
+   await p.evaluate(()=>Promise.all([document.getElementById('before').decode(),document.getElementById('after').decode()]))
+   await p.locator('summary').click()
+  }
+  await p.mouse.move(2,2)
   await p.locator('#vf'+n).screenshot({path:'evidence/V-Line/VF'+n+'-sheet.jpg',quality:96})
   await p.locator('#vf'+n+' .tile').first().click()
   await p.keyboard.press('ArrowRight')
   assert.match(await p.locator('dialog img').getAttribute('src'),/03-left.png$/)
   await p.keyboard.press('Escape')
+  for(const id of ['cabin','drive']){
+   const url=await p.locator('#'+id).evaluate(a=>a.href)
+   assert.ok(url.toLowerCase().includes('vf'+n))
+   await p.evaluate(async url=>{const img=new Image();img.src=url;await img.decode()},url)
+  }
  }
 }finally{await b.close()}

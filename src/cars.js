@@ -202,9 +202,10 @@ export function createCar(index=0,options={},low=false,course=-1){
     if(spec.suv){
       glazing.color.setHex(0x172432)
       glazing.metalness=.43
-      glazing.transparent=false
-      glazing.opacity=1
-      glazing.depthWrite=true
+      glazing.transparent=!low
+      glazing.opacity=low?1:.38
+      glazing.depthWrite=low
+      glazing.forceSinglePass=true
     }
     const template=templateFor(spec,low)
     if(!template)throw Error('Missing geometry for '+spec.name)

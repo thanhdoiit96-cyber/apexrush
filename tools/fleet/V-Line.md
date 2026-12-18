@@ -7,9 +7,9 @@ Dùng phần chỉ dẫn chung, **một** khối thiết kế xe và danh sách 
 
 Act as an automotive industrial designer, Blender technical artist and real-time vehicle artist. Create a cohesive studio reference set of a single original electric performance SUV derived from the proportions specified below. Design an independent Apex V-Line interpretation with a small open, double-chevron badge. Keep the cabin volume, wheelbase, tyre diameters and ride height plausible for the source SUV. Sculpt a continuous shoulder above the wheel openings, a shallow concave lower door, a clean rocker and generous radii along the hood. Use restrained pressure lines and real depth at the panel edges. Fit four passenger doors, a rear liftgate, two body-colour mirrors with signal repeaters, a split panoramic canopy, dark pillars, rear defroster filaments, a short roof spoiler and a recessed lower grille. The light blades sweep down to the badge on both ends. Use compact separate projectors below the daytime running lights. Keep the EV rear valance clean with a subtle diffuser.
 
-Build one metric master mesh per vehicle in Blender. Assign separate parts for the unsprung steering knuckles, rotating tyres, rims and rotors, fixed calipers and sprung body. Use metallic layered paint, glossy black trim, deep blue-black glazing, machined alloy highlights, fine rubber grooves, dark inserts, red calipers and emissive LED cores. Render in a neutral cool-grey photo cyclorama with a real contact shadow, a soft floor reflection, a broad key, an overhead sweep, a cool rim strip and controlled reflections that describe the surface. Keep the same lights, exposure, white balance, lens family, ground plane, trim, stance, tyre rotation and badge for all nine images. Show the complete vehicle including mirrors, wheels and roof in every shot. Leave clear space around it.
+Build one metric master mesh per vehicle in Blender. Assign separate parts for the unsprung steering knuckles, rotating tyres, rims and rotors, fixed calipers and sprung body. Use metallic layered paint, glossy black trim, thin smoke-tinted glazing with an angle-dependent reflection, machined alloy highlights, fine rubber grooves, dark inserts, red calipers and emissive LED cores. Render in a neutral cool-grey photo cyclorama with a real contact shadow, a soft floor reflection, a broad key, an overhead sweep, a cool rim strip and controlled reflections that describe the surface. Keep the same lights, exposure, white balance, lens family, ground plane, trim, stance, tyre rotation and badge for all nine images. Show the complete vehicle including mirrors, wheels and roof in every shot. Leave clear space around it.
 
-Lock the vehicle in world space and move only the camera. Retain one scene and nine named cameras. Render a separate 1440 × 900 PNG per view. Verify panel lines across adjacent views using the profile and plan as registration references. Preserve straight steering, closed doors, unoccupied cabin, consistent materials and stock aero. Exclude people, backgrounds with scenery, wide-angle distortion, illustrated shading, floating wheels, exhaust outlets, extra doors, changing badges, racing decals and text overlaid on the vehicle. Disable depth of field and motion blur. Save an editable Blender file with the camera markers. Use the same source geometry for a full-resolution GLB and a reduced-detail race opponent.
+Lock the vehicle in world space and move only the camera. Retain one scene and nine named exterior cameras. Add a tenth camera between the front seats for a separate cockpit image. Frame the mirror, stitched dash, steering wheel, navigation screen, light guides and brushed console trim. Keep the cabin visible through the side windows and panoramic roof. Arrange the seats in a 2+3 layout in VF 7 and VF 8 and a 2+3+2 layout in VF 9. Fit terracotta upholstery to VF 7, sand to VF 8 and warm ivory to VF 9. Render a separate 1440 × 900 PNG per view. Verify panel lines across adjacent views using the profile and plan as registration references. Preserve straight steering, closed doors, unoccupied cabin, consistent materials and stock aero. Exclude people, backgrounds with scenery, wide-angle distortion, illustrated shading, floating wheels, exhaust outlets, extra doors, changing badges, racing decals and text overlaid on the vehicle. Disable depth of field and motion blur. Save an editable Blender file with the camera markers. Use the same source geometry for a full-resolution GLB and a reduced-detail race opponent.
 
 ### 02  /  VF 7  ·  Garnet
 
@@ -38,10 +38,11 @@ The nose points along Blender +Y, the left flank lies at −X and Z is up. Frame
 | 07 | Right | Orthographic 6.14 m |
 | 08 | Front right 45° | Perspective |
 | 09 | Top, nose left | Orthographic 6.14 m |
+| 10 | Cockpit, supplementary | Perspective 18.5 mm |
 
 ### 06  /  Mở và dựng lại
 
-Mở tệp .blend của xe, chọn cảnh Studio rồi chuyển khung hình từ 1 đến 9 để đổi máy ảnh. Trong mỗi thư mục ảnh, thứ tự tên tệp trùng với khung hình. Khi chồng các bản chiếu trong Blender, dùng 3,84 m cho ảnh đầu và đuôi xe, 6,14 m cho ảnh ngang và nhìn từ trên. Bốn ảnh chéo có phối cảnh nên chỉ dùng để đối chiếu hình khối.
+Mở tệp .blend của xe, chọn cảnh Studio rồi chuyển khung hình từ 1 đến 9 để đổi góc ngoại thất. Khung 10 đặt máy 18,5 mm giữa hai ghế trước. Trong mỗi thư mục ảnh, thứ tự tên tệp trùng với khung hình. Khi chồng các bản chiếu trong Blender, dùng 3,84 m cho ảnh đầu và đuôi xe, 6,14 m cho ảnh ngang và nhìn từ trên. Bốn ảnh chéo có phối cảnh nên chỉ dùng để đối chiếu hình khối.
 
 Trong dự án, chạy các lệnh sau từ thư mục gốc. Lệnh Blender ghi lại các tệp xuất cùng tên. Dùng thư mục riêng nếu cần giữ bản chỉnh tay.
 
@@ -49,7 +50,7 @@ Trong dự án, chạy các lệnh sau từ thư mục gốc. Lệnh Blender ghi
 & 'D:\Blender Foundation\Blender 5.3\blender.exe' -b --factory-startup --python-exit-code 1 -P tools/fleet/vf.py -- build render
 node tools/fleet/compress.mjs
 node tools/vehicle-v2-check.mjs
-node tools/fleet/vf-gallery.mjs
 node tools/fleet/vf-drive.mjs
+node tools/fleet/vf-gallery.mjs
 npm.cmd run build
 ```

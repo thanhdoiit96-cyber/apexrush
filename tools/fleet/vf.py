@@ -8,7 +8,7 @@ from math import sin,cos,pi,sqrt,exp
 from mathutils import Vector
 ROOT=Path(__file__).resolve().parents[2]
 OUT=ROOT/'evidence'/'V-Line'
-NAMES=['01-front','02-front-left','03-left','04-rear-left','05-rear','06-rear-right','07-right','08-front-right','09-top']
+NAMES=['01-front','02-front-left','03-left','04-rear-left','05-rear','06-rear-right','07-right','08-front-right','09-top','10-cockpit']
 SIDES=(-1,1)
 def enum(obj,key,choice):
     return next(i.identifier for i in obj.bl_rna.properties[key].enum_items if i.identifier==choice)
@@ -51,6 +51,9 @@ def make(n,low=False):
     short,mid,long=n==7,n==8,n==9
     materials={
       'Paint':(spec['color'],.66,.238,1),'Glass':('172432',.43,.085,.96),
+      'Leather':(('b85c42' if short else 'd8c2a1' if mid else 'eadfcc'),.025,.44),
+      'Seam':('e8ccac',.08,.48),'Dash':('25272c',.045,.52),'Satin':('a29e94',.81,.29),
+      'Ambient':('77d6fc',.06,.24,0,1.65),'Display':('132533',.15,.28,.29,.38),
       'Skin':('0e151c',.46,.2,.88),'Lining':('080a0d',.05,.69),'Rubber':('17191d',.01,.54),
       'Graphite':('424752',.65,.33),'Trim':('21262c',.26,.365),'Chrome':('c2ccd6',.9,.206),
       'Rotor':('818488',.8,.4),'Rim':(spec['rim'],.76,.22,.7),'Caliper':(spec['caliper'],.36,.26),
@@ -107,7 +110,7 @@ def make(n,low=False):
     F,B=[x/L for x in ax]
     width=smooth([(-1,.90 if long else .856),(-.89,.978),(F,1),(-.15,.976),(.19,.974),(B,1),(.91,.977),(1,.925 if long else .892)])
     rail=smooth([(-1,.91 if long else .832),(-.84,.967 if long else .898),(F,1.006 if long else .954),(-.41,1.012),(.02,1.046),(B,1.142 if short else 1.089),(.878,1.15 if short else 1.106),(1,1.065 if long else 1.025)])
-    def edge(t):return t*(L-.032-(.146 if long else .174)*t**14)
+    def edge(t):return t*(L-.032-(.146 if long else .174)*t**10)
     def arch(t):
         d=min(abs(t*L-x) for x in ax)
         r=R+.051
@@ -119,8 +122,15 @@ def make(n,low=False):
     def bonnet(t,x,d=0):
         a=abs(x)
         y=rail(t)+(.066+.027*t)*(1-a**5)+.019*exp(-((a-.735)/.098)**2)*ease((-t-.44)/.28)
-        return (x*wall(t,rail(t)),t*(L-.032-(.146 if long else .174)*t**14*a**4),y+d)
-    grid('Paint',60,48,lambda u,v:bonnet(2*v-1,2*u-1),(0,0,1))
+        return (x*wall(t,rail(t)),t*(L-.032-(.146 if long else .174)*t**10*a**4),y+d)
+    if low:
+        grid('Paint',60,48,lambda u,v:bonnet(2*v-1,2*u-1),(0,0,1))
+    else:
+        # Leave the passenger cell open, with overlaps below the cowl and parcel shelf.
+        for a,b in [(-1,-.478),(.957 if long else .917 if mid else .87,1)]:
+            grid('Paint',72,24,lambda u,v:bonnet(at(a,b,v),2*u-1),(0,0,1))
+        for s in SIDES:
+            grid('Paint',9,64,lambda u,v:bonnet(at(-.478,.957 if long else .917 if mid else .87,v),s*(.861+.139*u)),(0,0,1))
     block('Lining',(0,0,.232),(2*W-.673,2*L-.59,.097))
     for s in SIDES:
         norm=(s,0,0)
@@ -142,13 +152,17 @@ def make(n,low=False):
         grid('Chrome' if long else 'Graphite',24,4,lambda u,v:side(s,sill(u),.226+.022*v+.054*u**5,.038),norm)
         grid('Stripe',24,2,lambda u,v:side(s,sill(u),.314+.132*u**5+.025*v,.004),norm)
         # Sculpted scallop just above the rocker.
-        pipe('Paint',[side(s,sill(u),.414+.266*u**3+.028*(1-u)**6,.001) for u in seq(35)],.006)
+        def crease(u,v):
+            t=sill(u)
+            y=.414+.266*u**3+.028*(1-u)**6+.038*(v-.5)
+            return side(s,t,y,.010*sin(pi*v)*sin(pi*u)**.65-.001)
+        grid('Paint',42,6,crease,norm)
         for t0 in [-.39,.125 if not long else .079,.62]:
             def shut(v):
                 t=t0+(.039*(1-v)**2 if t0<0 else -.093*(1-v)**3 if t0>.4 else -.014*(1-v))
                 return side(s,t,at(max(.283,arch(t)+.047),rail(t),v),.002)
             pipe('Ink',[shut(v) for v in seq(24)],.0031)
-        for t0 in [.03,.482 if short else .516]:
+        for t0 in [.038 if not long else -.012,.482 if short else .516]:
             def handle(u,v):return side(s,t0+u*.073,rail(t0)-.117+.022*v,.006+.012*sin(u*pi))
             grid('Skin',14,4,handle,norm)
             pipe('Chrome' if mid else 'Paint',[handle(u,.61) for u in seq(12)],.007)
@@ -168,12 +182,21 @@ def make(n,low=False):
         return s*(w+d),edge(t),y
     for s in SIDES:
         norm=(s,0,0)
-        grid('Skin',50,15,lambda u,v:cabin(s,u,v),norm)
+        if low:grid('Skin',50,15,lambda u,v:cabin(s,u,v),norm)
+        else:
+            for a,b in [(0,.016),(.411,.442),(.752,.779),(.983,1)]:
+                grid('Skin',4,16,lambda u,v:cabin(s,at(a,b,u),v),norm)
+                if a in [.411,.752]:
+                    pipe('Dash',[cabin(s,(a+b)/2,v,-.036) for v in seq(12)],.045,8)
         def border(u):return .066+(.40 if short else .18 if mid else .041)*ease((u-.676)/.327)
         for a,b in zip([.016,.442,.779],[.411,.752,.983]):
             def window(u,v):
                 k=at(a,b,u)
-                return cabin(s,k,at(border(k),.916-.051*abs(2*u-1)**7,v),.006)
+                return cabin(s,k,at(border(k),.916-.051*abs(2*u-1)**7,v),.006 if low else 0)
+            if not low:
+                grid('Skin',16,4,lambda u,v:cabin(s,at(a,b,u),border(at(a,b,u))*v),norm)
+                grid('Skin',16,4,lambda u,v:cabin(s,at(a,b,u),1-(.084+.051*abs(2*u-1)**7)*v),norm)
+                for h in [0,1]:pipe('Rubber',[window(u,h) for u in seq(16)],.005,5)
             grid('Glass',16,8,window,norm)
         for top in [True,False]:
             pipe('Chrome' if not short else 'Skin',[cabin(s,u,.958 if top else border(u)-.014,.009) for u in seq(36)],.0105)
@@ -192,12 +215,20 @@ def make(n,low=False):
         oval('Chrome',(s*(W+.083),z+.058,1.162),(.088,.028,.04))
         pipe('White',[(s*(W+.083+.106*cos(pi*u)),z-.089*sin(pi*u),1.165) for u in seq(16)],.0034)
         part='Body'
+    def glazed(mat,surface,r,a,b,norm):
+        if low:grid(mat,36,20,lambda u,v:surface(2*u-1,v),norm)
+        else:
+            for lo,hi in [(0,a),(b,1)]:
+                grid(mat,40,4,lambda u,v:surface(2*u-1,at(lo,hi,v)),norm)
+            for s in SIDES:
+                grid(mat,4,20,lambda u,v:surface(s*at(r,1,u),at(a,b,v)),norm)
+                pipe('Rubber',[surface(s*r,at(a,b,v)) for v in seq(20)],.006)
+        grid('Glass',40,20,lambda u,v:surface((2*u-1)*r,at(a,b,v),.005 if low else 0),norm)
     for end in [0,1]:
         def screen(x,v,d=0):
             w,z,y=cabin(1,end,v)
             return x*w,z+(2*end-1)*((.088-.067*v)*(1-x*x)+d),y+(.069-.027*v)*(1-x**4)
-        grid('Skin',42,16,lambda u,v:screen(2*u-1,v),(0,2*end-1,1))
-        grid('Glass',40,16,lambda u,v:screen((2*u-1)*.95,.053+.884*v,.005),(0,2*end-1,1))
+        glazed('Skin',screen,.95,.053,.937,(0,2*end-1,1))
         def cowl(x,t):
             a,b,c=screen(x,0)
             return a,b,c-.084*t
@@ -206,16 +237,141 @@ def make(n,low=False):
             if end:
                 for j in range(7):pipe('Graphite',[screen((2*u-1)*.892,.223+j*.093,.006) for u in seq(18)],.00086,4)
             else:
-                for s in SIDES:pipe('Ink',[screen(s*(.018+.778*u),.063+.024*u,.012) for u in seq(20)],.006)
+                for s in SIDES:
+                    pipe('Ink',[screen(s*(.018+.778*u),.063+.024*u,.012) for u in seq(20)],.006)
+                    pipe('Trim',[screen(s*at(.739,.36,t),.019+.055*t,.013) for t in seq(12)],.007)
     def roof(x,u,d=0):
         w,z,h=cabin(1,u,1)
         return x*w,z+.021*(2*u-1)*(1-x*x),h+.042*(1-x**4)+d
-    grid('Skin' if short else 'Paint',32,28,lambda u,v:roof(2*u-1,v),(0,0,1))
-    grid('Glass',32,24,lambda u,v:roof((2*u-1)*.856,.054+v*.816,.003),(0,0,1))
+    glazed('Skin' if short else 'Paint',roof,.856,.054,.87,(0,0,1))
     pipe('Skin',[roof((2*u-1)*.86,.416,.004) for u in seq(24)],.009)
     if not short:
         for s in SIDES:
             pipe('Chrome' if long else 'Graphite',[roof(s*.931,.065+.869*u,.012+.018*sin(u*pi)) for u in seq(32)],.017)
+    if not low:
+        part='Cabin'
+        # Upholstery sections use rounded, continuously varying cross-sections.
+        def rounded(mat,p,dims,lean=0,ex=.38,res=20):
+            x,z,y=p;w,l,h=[a/2 for a in dims]
+            def power(x):return math.copysign(abs(x)**ex,x)
+            def pt(u,v):
+                a=2*pi*u;t=power(cos(pi*v));k=power(sin(pi*v))
+                return x+w*k*power(cos(a)),z+l*k*power(sin(a))+t*lean,y+h*t
+            grid(mat,res,10,pt,(-1,0,0))
+        block('Lining',(0,.31,.313),(W*1.72,3.4,.071))
+        block('Lining',(0,-1.062,.67),(W*1.7,.18,.72))
+        luggage=1.85 if long else 1.26
+        block('Dash',(0,luggage,.697),(W*1.69,.147,.755))
+        shelf=edge(back)-.01
+        block('Dash',(0,(luggage+shelf)*.5,1.045),(W*1.68,shelf-luggage,.062))
+        for s in SIDES:
+            x=s*W
+            # Seamless sill cap follows the rising belt line.
+            grid('Dash',40,6,lambda u,v:(x*(.785+.117*v),edge(at(-.497,back,u)),rail(at(-.497,back,u))+.008-.017*(1-v)**2),(0,0,1))
+            grid('Dash',40,4,lambda u,v:(x*.785,edge(at(-.497,back,u)),at(.334,rail(at(-.497,back,u)),v)),(-s,0,0))
+            for j in [0,1]:
+                z=-.303+j*.974
+                rounded('Leather',(x*.777,z,.745),(.063,.908,.318),.016)
+                rounded('Dash',(x*.736,z+.024,.713),(.114,.758,.093))
+                rounded('Skin',(x*.731,z-.24,.866),(.09,.22,.074))
+                pipe('Satin',[(x*.679,z-.306,.874),(x*.684,z-.205,.864),(x*.707,z-.161,.874)],.009,8)
+                pipe('Ambient',[(x*.778,z-.427+u*.859,.934+.032*u*u) for u in seq(14)],.0024)
+            pipe('Dash',[cabin(s,0,v,-.04) for v in seq(18)],.046,10)
+        # Two bucket seats plus a three-place bench. Third row on the long chassis.
+        def seat(x,z,w,y,frontrow):
+            rounded('Dash',(x,z-.109,y-.105),(w,.469,.174))
+            rounded('Leather',(x,z-.12,y),(w,.485,.157),-.015)
+            rounded('Dash',(x,z+.133,y+.303),(w,.167,.614),.069)
+            rounded('Leather',(x,z+.085,y+.304),(w*.924,.136,.596),.069)
+            for s in SIDES:
+                q=x+s*w*.373
+                rounded('Leather',(q,z+.05,y+.272),(w*.265,.191,.507),.079,.59,16)
+                pipe('Seam',[(x+s*w*.283,z-.045+.128*t,y+.083+.413*t) for t in seq(9)],.0019,4)
+                pipe('Satin',[(x+s*.066,z+.19,y+.55),(x+s*.066,z+.19,y+.683)],.007)
+                if frontrow:rounded('Leather',(q,z-.133,y+.053),(.098,.421,.128),-.009,.6,16)
+            for j in range(6):
+                v=.122+j*.064
+                pipe('Dash',[(x+w*(u-.5)*.545,z+.017+.23*(v-.304)-.006*sin(u*pi),y+v+.016*abs(2*u-1)) for u in seq(8)],.0015,4)
+            rounded('Dash',(x,z+.183,y+.697),(w*.583,.137,.188),.013,.51)
+            rounded('Leather',(x,z+.132,y+.697),(w*.556,.111,.18),.013,.53)
+        for s in SIDES:
+            seat(s*.406,-.021,.528,.58,True)
+            seat(s*.459,.802,.443,.601,False)
+            if long:seat(s*.325,1.535,.475,.561,False)
+            pipe('Rubber',[(s*.689,.155,.586),(s*.718,.223,1.231),(s*.701,.25,.58)],.015)
+            rounded('Trim',(s*.122,-.037,.649),(.042,.057,.112),.01)
+            block('Lens',(s*.122,-.044,.706),(.031,.034,.009))
+        seat(0,.802,.428,.573,False)
+        # Sweep from the door trims to a floating instrument fascia.
+        rounded('Dash',(0,-.961,.905),(W*1.702,.533,.293),-.041,.29,36)
+        def dash(x,h,d=0):return x,-.655+.119*x*x+d,h+.029*x*x
+        for mat,y,h,z in [('Leather',.759,.176,0),('Skin',.916,.055,.005),('Dash',.969,.074,.008)]:
+            grid(mat,40,8,lambda u,v:dash((u-.5)*1.55,y+h*v,z+.016*sin(v*pi)),(0,1,0))
+        for mat,h,d,r in [('Satin',.916,.017,.005),('Ambient',.91,.013,.0025),('Seam',.892,.01,.0014),('Satin',.97,.012,.003)]:
+            pipe(mat,[dash((u-.5)*1.54,h,d) for u in seq(40)],r)
+        for j in range(3):
+            pipe('Graphite',[dash((u-.5)*1.53,.927+.014*j,.012) for u in seq(40)],.003)
+        for x in [-.623,-.254,.265,.625]:
+            rounded('Satin',dash(x,.944,.021),(.067,.012,.012),res=12)
+        # Centre bridge, double cup holders, knurled drive selector and palm rest.
+        rounded('Dash',(0,-.222,.542),(.266,.884,.365),-.027)
+        rounded('Skin',(0,-.303,.716),(.24,.641,.051))
+        rounded('Leather',(0,.022,.738),(.26,.341,.113),-.012)
+        for s in SIDES:
+            pipe('Satin',[(s*.123,-.619,.737),(s*.124,-.157,.736),(s*.12,-.077,.718)],.005)
+            for mat,r,y in [('Satin',.049,.744),('Ink',.044,.746)]:
+                pipe(mat,[(s*.054+r*cos(t*2*pi),-.235+r*sin(t*2*pi),y) for t in seq(24)],.004)
+            oval('Ink',(s*.054,-.235,.743),(.045,.045,.005))
+        for i in range(5):
+            x=(i-2)*.039
+            rounded('Satin',(x,-.498,.749),(.033,.063,.022),res=12)
+            block('Ambient' if i==0 else 'Dash',(x,-.486,.761),(.014,.004,.002))
+        oval('Graphite',(0,-.368,.758),(.044,.044,.035))
+        pipe('Satin',[(.043*cos(t*2*pi),-.368+.043*sin(t*2*pi),.769) for t in seq(28)],.004)
+        # Layered centre touchscreen with illuminated navigation and a speed dial.
+        rounded('Satin',(0,-.598,.994),(.398,.037,.241),-.022,.16,32)
+        rounded('Skin',(0,-.592,.994),(.396,.041,.238),-.022,.17,32)
+        def ui(x,y,d=.005):return x,-.572-.182*y+d,.994+y
+        def line(mat,pts,r=.0016,d=.009):
+            pipe(mat,[ui(x,y,d) for x,y in pts],r)
+        grid('Display',1,1,lambda u,v:ui((u-.5)*.367,(v-.5)*.206),(0,1,0))
+        for j in range(8):
+            x=-.018+j*.023
+            line('Graphite',[(x,-.06),(x+.022,.012),(x+.009,.089)],.001,.006)
+        for j in range(6):
+            y=-.061+j*.023
+            line('Graphite',[(-.038,y),(.064,y+.021),(.161,y+.017)],.001,.006)
+        line('Ambient',[(.045,-.038),(.061,.009),(.12,.014),(.11,.074)],.0026)
+        line('White',[(.035,-.05),(.045,-.033),(.054,-.05),(.045,-.046),(.035,-.05)],.0014,.013)
+        for mat,end in [('Graphite',1),('Ambient',.68)]:
+            line(mat,[(-.115+.046*cos(pi*(1.22-1.44*t*end)),.019+.046*sin(pi*(1.22-1.44*t*end))) for t in seq(28)],.002,.009 if end==1 else .012)
+        line('White',[(-.121,.006),(-.121,.031),(-.109,.031),(-.109,.006),(-.121,.006)],.0012)
+        for j in range(9):
+            x=-.159+j*.039
+            line('Ambient' if j!=4 else 'White',[(x,-.086),(x+.012,-.086)],.0027)
+        # Suspended mirror, split-spoke steering wheel inclined towards driver.
+        mirror_z=cabin(1,0,.87)[1]-.03
+        rounded('Dash',(0,mirror_z,H-.125),(.098,.091,.052),.023)
+        pipe('Dash',[(0,mirror_z,H-.12),(0,-.359,1.417)],.019)
+        rounded('Dash',(0,-.35,1.401),(.266,.045,.079),-.005)
+        rounded('Chrome',(0,-.328,1.401),(.249,.015,.067),-.007)
+        pipe('Dash',[(-.405,-.742,.871),(-.405,-.453,.949)],.052,14)
+        part='Handwheel'
+        def sw(x,y,d=0):return -.405+x,-.443-.342*y+d,.949+y
+        def ring(t,r=.178):return sw(r*cos(t*2*pi),max(-.144,.94*r*sin(t*2*pi)))
+        pipe('Dash',[ring(u) for u in seq(64)],.019,12)
+        pipe('Satin',[ring(u,.162) for u in seq(64)],.003)
+        for s in SIDES:
+            pipe('Dash',[sw(s*.044,0),sw(s*.151,.003),sw(s*.171,.021)],.025,10)
+            pipe('Satin',[sw(s*.143,-.014,.019),sw(s*.066,-.024,.028),sw(s*.029,-.139,.008)],.006,8)
+            pipe('Dash',[sw(s*.052,-.02),sw(s*.018,-.142)],.014,8)
+            rounded('Skin',sw(s*.106,.003,.024),(.06,.016,.042),-.006)
+            for j in [-1,0,1]:
+                pipe('Seam',[sw(s*.101+j*.013,y,.034) for y in [-.003,.006]],.0015)
+            pipe('Satin',[sw(0,-.013,.062),sw(s*.024,.009,.063)],.003,8)
+            pipe('Trim',[sw(s*.036,.008,-.116),sw(s*.202,.042,-.115)],.01,8)
+        rounded('Dash',sw(0,0,.016),(.161,.087,.113),-.019,.59,28)
+        part='Body'
     def lip(x,v,h):
         w,z,y=roof(x,1)
         return (w,z+(.166 if long else .237)*v,y+h+.009*sin(v*pi)-.016*v)
@@ -233,7 +389,7 @@ def make(n,low=False):
         def face(x,y,d=0):
             q=abs(x)
             roll=(.146 if long else .174)*q**4
-            contour=(.041*(1-ease((y-.17)/.17))+.021*exp(-((y-.44)/.1)**2))*(1-q*q)
+            contour=(.041*(1-ease((y-.17)/.17))+.021*exp(-((y-.44)/.1)**2)+.012*exp(-((y-.663)/.114)**2))*(1-q*q)
             return x*wall(e,y),e*(L-.032-roll-contour+d),y
         def patch(mat,a,b,y0,y1,d,taper=0):
             grid(mat,32,5,lambda u,t:face(at(a,b,u)*(1+taper*(t-.5)),at(y0,y1,t),d),norm)
@@ -262,7 +418,11 @@ def make(n,low=False):
                 return face(s*q,y+v,d)
             def blade(mat,a,b,y,h,d):
                 grid(mat,36,3,lambda u,v:lamp(at(a,b,u),y+h*v,d),norm)
-            blade('Lens' if aft else 'Skin',0,1,-.057,.092,.014)
+            carrier='Lens' if aft else 'Skin'
+            blade(carrier,0,1,-.057,.092,.014)
+            for v in [-.057,.035]:
+                grid(carrier,36,2,lambda u,t:lamp(u,v,.014*t),(0,0,v))
+            pipe('Graphite',[lamp(u,-.056,.016) for u in seq(36)],.0027)
             blade(light,.031,1,-.002,.018,.023)
             blade('Chrome',.015,.645,-.021,.009,.019)
             if not low:
@@ -275,6 +435,14 @@ def make(n,low=False):
             if not aft:
                 h=.615 if long else .573 if mid else .528
                 xs=.56 if long else .69
+                if not low:
+                    # Rolled lip around the projector recess.
+                    def bezel(u,v):
+                        a=2*pi*u
+                        def arc(t):return math.copysign(abs(t)**.36,t)
+                        return face(s*((xs+.946)/2+((.946-xs)*.5+.023*v)*arc(cos(a))+.006*sin(a)),h+.037+(.129+.018*v)*arc(sin(a)),.024*(1-v))
+                    grid('Skin',44,4,bezel,norm)
+                    pipe('Graphite',[bezel(u,.24) for u in seq(44)],.0028)
                 patch('Skin',s*xs,s*.946,h-.092,h+.166,.023,.056)
                 patch('Lining',s*(xs+.021),s*.916,h-.044,h+.144,.025,.033)
                 if long:
@@ -283,7 +451,12 @@ def make(n,low=False):
                     for j in range(2 if mid else 3):
                         q=.757+j*(.081 if mid else .056)
                         patch('Chrome',s*(q-.024),s*(q+.024),h,h+.112,.028)
-                        patch('White',s*(q-.013),s*(q+.013),h+.021,h+.097,.031)
+                        patch('Graphite',s*(q-.019),s*(q+.019),h+.006,h+.106,.03)
+                        for j0 in range(2):
+                            cy=h+.033+j0*.048
+                            patch('White',s*(q-.014),s*(q+.014),cy-.015,cy+.015,.032)
+                            if not low:
+                                pipe('Chrome',[face(s*(q+.019*cos(2*pi*t)),cy+.02*sin(2*pi*t),.033) for t in seq(16)],.0023)
                 patch('Graphite',s*(xs+.026),s*.921,h-.074,h-.058,.029)
                 patch('Amber',s*.924,s*.941,h+.053,h+.133,.028)
                 if short:
@@ -356,6 +529,11 @@ def make(n,low=False):
     objects=[]
     for (part,finish),(points,faces,uv,shade) in groups.items():
         if finish not in mats:mats[finish]=material('VF'+str(n)+' • '+finish,*materials[finish])
+        if finish=='Glass' and not low:
+            glass=mats[finish]
+            node=next(k for k in glass.node_tree.nodes if k.type=='BSDF_PRINCIPLED')
+            node.inputs['Alpha'].default_value=.42
+            glass.surface_render_method=enum(glass,'surface_render_method','BLENDED')
         mesh=bpy.data.meshes.new(part+' '+finish)
         mesh.from_pydata(points,[],faces)
         if mesh.validate():raise ValueError((part,finish))
@@ -393,6 +571,42 @@ def studio(sc,objects):
     n=sc['model']
     for o in objects:
         o.hide_viewport=o.hide_render=(o['finish']=='Stripe' or o['part']=='Wing')
+    # Cycles clear coat over a neutral, thin laminated pane. Keep the portable
+    # glTF alpha blend independent of these offline shading nodes.
+    for o in objects:
+        if o['finish'] not in ['Glass','Paint','Leather','Rubber','Dash']:continue
+        tree=o.data.materials[0].node_tree
+        nodes=tree.nodes
+        if nodes.get('Finish detail'):continue
+        bs=next(k for k in nodes if k.type=='BSDF_PRINCIPLED')
+        if o['finish']=='Glass':
+            bs.inputs['Alpha'].default_value=1
+            bs.inputs['Metallic'].default_value=.12
+            bs.inputs['Coat Weight'].default_value=.075
+            bs.inputs['Roughness'].default_value=.065
+            trans=nodes.new('ShaderNodeBsdfTransparent')
+            trans.inputs[0].default_value=(.62,.739,.779,1)
+            mix=nodes.new('ShaderNodeMixShader');mix.name='Finish detail'
+            layer=nodes.new('ShaderNodeLayerWeight');layer.inputs[0].default_value=.265
+            factor=nodes.new('ShaderNodeMath');factor.operation='MULTIPLY_ADD'
+            factor.inputs[1].default_value=.77;factor.inputs[2].default_value=.19
+            output=next(k for k in nodes if k.type=='OUTPUT_MATERIAL')
+            tree.links.new(layer.outputs['Facing'],factor.inputs[0])
+            tree.links.new(factor.outputs[0],mix.inputs[0])
+            tree.links.new(trans.outputs[0],mix.inputs[1])
+            tree.links.new(bs.outputs[0],mix.inputs[2])
+            tree.links.new(mix.outputs[0],output.inputs[0])
+        else:
+            texture=nodes.new('ShaderNodeTexNoise');texture.name='Finish detail'
+            coord=nodes.new('ShaderNodeTexCoord')
+            tree.links.new(coord.outputs['Object'],texture.inputs['Vector'])
+            texture.inputs['Scale'].default_value=580 if o['finish']=='Paint' else 845
+            texture.inputs['Detail'].default_value=2
+            bump=nodes.new('ShaderNodeBump')
+            bump.inputs['Strength'].default_value=.041 if o['finish']=='Paint' else .32
+            bump.inputs['Distance'].default_value=.00032
+            tree.links.new(texture.outputs[0],bump.inputs['Height'])
+            tree.links.new(bump.outputs[0],bs.inputs['Normal'])
     # A real contact floor and long photographic sources. No HDR files.
     sc.world=bpy.data.worlds.new('Daylight cyclorama')
     sc.world.use_nodes=True
@@ -413,15 +627,15 @@ def studio(sc,objects):
         lamp.shape=enum(lamp,'shape','RECTANGLE')
         lamp.size=w;lamp.size_y=h;lamp.energy=power;lamp.color=color
         aim(bpy.data.objects.new(name,lamp),pos)
-    box('Key • silk',(-4,3,5.9),5.5,2.15,720,(1,.945,.888))
-    box('Top • sweep',(.37,-1,6.15),6.9,1.56,760,(1,1,1))
-    box('Edge • ice',(4.5,-2.4,3.28),6,.64,620,(.705,.86,1))
-    box('Back • strip',(-1.35,-5,3.2),4.5,.84,460,(.79,.882,1))
-    box('Front • strip',(1,5,2.6),4.5,.74,360,(1,.925,.84))
+    box('Key • silk',(-4,3,5.9),5.5,2.15,525,(1,.945,.888))
+    box('Top • sweep',(.37,-1,6.15),6.9,1.56,470,(1,1,1))
+    box('Edge • ice',(4.5,-2.4,5),6,.87,315,(.705,.86,1))
+    box('Back • strip',(-1.35,-5,3.2),4.5,.84,135,(.79,.882,1))
+    box('Front • strip',(1,5,3.9),4.5,1.26,290,(1,.925,.84))
     box('Side • bounce',(-5,-1,1.72),6.2,.62,240,(.73,.844,1))
     try:sc.render.engine='CYCLES'
     except TypeError as exc:raise RuntimeError('Cycles required') from exc
-    sc.cycles.samples=12
+    sc.cycles.samples=18
     sc.cycles.max_bounces=4
     sc.cycles.diffuse_bounces=2
     sc.cycles.glossy_bounces=3
@@ -442,7 +656,11 @@ def studio(sc,objects):
             data.type=enum(data,'type','ORTHO')
             data.ortho_scale=6.14 if i in [2,6,8] else 3.84
         else:data.lens=69
-        if i==8:
+        if i==9:
+            data.lens=18.5
+            data.clip_start=.024
+            aim(obj,(.009,-.297,1.282),(-.046,.718,.993))
+        elif i==8:
             aim(obj,(0,0,12),(0,0,0))
             obj.rotation_euler=(0,0,-pi/2)
         else:
@@ -451,7 +669,7 @@ def studio(sc,objects):
         mark=sc.timeline_markers.new(name,frame=i+1)
         mark.camera=obj
         if i==1:sc.camera=obj
-    sc.frame_start=1;sc.frame_end=9
+    sc.frame_start=1;sc.frame_end=len(NAMES)
     sc.frame_set(2)
 
 def save(n,low=False,glb=True):
@@ -465,15 +683,16 @@ def save(n,low=False,glb=True):
         if 'FINISHED' not in result:raise RuntimeError(result)
     if not low:
         studio(sc,obs)
-        sc.render.filepath=str(folder/'view-')
+        sc.render.filepath='//view-'
         bpy.data.libraries.write(str(folder/('VF'+str(n)+'.blend')),{sc},compress=True)
     return sc
 
-def render(sc,ids,size=1440,samples=12):
+def render(sc,ids,size=1440,samples=18):
     bpy.context.window.scene=sc
     sc.render.resolution_x=size;sc.render.resolution_y=round(size*.625)
     sc.cycles.samples=samples
     for i in ids:
+        sc.cycles.samples=samples*2 if i==9 else samples
         sc.frame_set(i+1)
         camera=next(o for o in sc.objects if o.get('view_id')==i)
         sc.camera=camera
@@ -487,5 +706,5 @@ if __name__=='__main__':
     for n in [7,8,9]:
         if 'build' in args:save(n,True)
         scene=save(n,False,'build' in args)
-        if 'render' in args:render(scene,range(9))
+        if 'render' in args:render(scene,range(len(NAMES)))
         if 'proof' in args:render(scene,[1,4],768,3)
