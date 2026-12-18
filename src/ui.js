@@ -1,7 +1,7 @@
 import {events} from './lighting.js'
 import {cars} from './cars.js'
 import {createTrack} from './tracks.js'
-import {career,credits,LM,lmPrice,missions,parts,offer,purchase} from './career.js'
+import {career,credits,LM,lmPrice,carLocked,missions,parts,offer,purchase} from './career.js'
 export const $=id=>document.getElementById(id)
 const pad=n=>String(n).padStart(2,'0')
 export const format=t=>pad(Math.floor(t/60))+':'+pad(Math.floor(t)%60)+'.'+pad(Math.floor(t*100)%100)
@@ -15,7 +15,12 @@ try{
  if(raw&&courses[raw.track]&&cars[raw.car]&&raw.tune&&raw.best&&[1,2,3].includes(raw.laps))Object.assign(settings,raw)
 }catch{}
 settings.career=career(settings.career)
-if(settings.car===LM&&!settings.career.lm)settings.car=0
+const soundChannels={masterVolume:'Âm thanh tổng',musicVolume:'Nhạc nền',effectsVolume:'Hiệu ứng'}
+for(const key of Object.keys(soundChannels)){
+ const value=settings[key]
+ settings[key]=Number.isFinite(value)?Math.max(0,Math.min(100,Math.round(value))):key==='musicVolume'?60:100
+}
+export const selectedCarLocked=()=>carLocked(settings.career,settings.car)
 export function save(){
  try{localStorage.setItem('apex-v2',JSON.stringify(settings));return true}
  catch{return false}
@@ -58,7 +63,8 @@ export function menu(changeCar,resize,audio,backend){
  let page=0,upgrading=false
  const s=settings
  const bank=s.career
- const garageSize=()=>bank.lm?8:7
+ const startLabel=$('go').innerHTML
+ const lockIcon=icon('M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3')
  const title=i=>events[i][0]+' '+events[i][1]
  function refresh(){
   const i=s.track,t=courses[i]
@@ -68,6 +74,12 @@ export function menu(changeCar,resize,audio,backend){
   $('km').textContent=(t.length/1000).toFixed(2)+' km'
   $('lapinfo').textContent=s.laps+' vòng • 6 xe'
   $('model').textContent=cars[s.car].name
+  const locked=selectedCarLocked(),go=$('go')
+  go.classList.toggle('locked',locked)
+  go.innerHTML=locked?lockIcon:startLabel
+  go.title=locked?'Mở khóa '+cars[s.car].name+' · '+credits(lmPrice):'Bắt đầu đua'
+  go.setAttribute('aria-label',go.title)
+  $('carselect').querySelector('.eyebrow').textContent=locked?'Xe chưa mở khóa':'Xe đã chọn'
   $('wallet').textContent=credits(bank.balance)
   $('dots').innerHTML=events.map((_,j)=>'<i class="'+(i===j?'active':'')+'"></i>').join('')
   mapPainter($('map'),t)()
@@ -89,16 +101,20 @@ export function menu(changeCar,resize,audio,backend){
    return '<button class="buy" data-buy="'+key+'" '+(!item||bank.balance<item.cost?'disabled':'')+'><div><b>'+part.title+' · '+levels[key]+'/3</b><small>'+part.detail+'</small></div><em>'+(item?credits(item.cost):'Tối đa')+'</em></button>'
   }).join('')
   const unlock=bank.lm?'':'<button class="buy prize" data-buy="lm" '+(bank.balance<lmPrice?'disabled':'')+'><div><b>Mở khóa Vesper LM</b><small>V10 · Bản đường đua</small></div><em>'+credits(lmPrice)+'</em></button>'
+  if(selectedCarLocked()){
+   const hint=bank.balance<lmPrice?'Cần thêm '+credits(lmPrice-bank.balance)+'. Đua bằng xe khác để kiếm CR.':'Đủ CR để mở khóa xe.'
+   return unlock+'<p class="aside">'+hint+'</p>'
+  }
   return '<p class="aside">Mức tăng mỗi cấp cho xe này. Số dư <b>'+credits(bank.balance)+'</b></p>'+buttons+unlock
  }
  function garage(){
   const car=cars[s.car],o=s.tune
   const opts=(key,values,labels)=>values.map((v,i)=>'<button aria-label="'+key+' '+v+'" data-set="'+key+'" data-value="'+v+'" class="'+(labels?'':'chip ')+(o[key]===v?'on':'')+'" '+(labels?'':'style="--swatch:'+v+'"')+'>'+(labels?labels[i]:'')+'</button>').join('')
   const level=bank.upgrades[s.car]
-  const head='<div class="eyebrow">'+car.type+' &nbsp;/&nbsp; '+pad(s.car+1)+' / '+pad(garageSize())+'</div><div class="choose"><button id="carPrev">‹</button><strong>'+car.name+'</strong><button id="carNext">›</button></div><div class="meta">Tốc độ '+Math.round(car.speed*(1+.015*level.engine))+'　Tăng tốc '+Math.round(car.accel*(1+.03*level.engine))+'　Lái '+Math.round(car.handling*(1+.035*level.grip))+'</div>'+
+  const head='<div class="eyebrow">'+car.type+' &nbsp;/&nbsp; '+pad(s.car+1)+' / '+pad(cars.length)+'</div><div class="choose"><button id="carPrev">‹</button><strong>'+car.name+'</strong><button id="carNext">›</button></div><div class="meta">Tốc độ '+Math.round(car.speed*(1+.015*level.engine))+'　Tăng tốc '+Math.round(car.accel*(1+.03*level.engine))+'　Lái '+Math.round(car.handling*(1+.035*level.grip))+'</div>'+
    '<div class="garageTabs"><button data-panel="paint" aria-pressed="'+!upgrading+'">Ngoại hình</button><button data-panel="power" aria-pressed="'+upgrading+'">Nâng cấp</button></div>'
   if(upgrading){$('tuning').innerHTML=head+upgradeList();return}
-  $('tuning').innerHTML=head+
+  $('tuning').innerHTML=head+(selectedCarLocked()?'<button class="choice" data-panel="power">Mở khóa xe <small>'+credits(lmPrice)+'　❯</small></button>':'')+
   row('Màu sơn',opts('color',palette))+row('Bề mặt',opts('finish',['metallic','matte','pearl'],['Kim loại','Lì','Ngọc trai']))+
   row('Mâm xe',opts('wheels',[0,1,2],['01','02','03']))+row('Kẹp phanh',opts('caliper',palette.slice(0,6)))+
   row('Cánh gió',car.type==='Track Racing'?'Cố định':opts('spoiler',[false,true],['Tắt','Bật']))+row('Tem đua',opts('livery',[false,true],['Tắt','Bật']))+
@@ -137,23 +153,48 @@ export function menu(changeCar,resize,audio,backend){
   if(b.dataset.set){
    const {set:k,value:v}=b.dataset
    s.tune[k]=k==='wheels'?+v:['spoiler','livery'].includes(k)?v==='true':v
-  }else s.car=(s.car+(b.id==='carNext'?1:-1)+garageSize())%garageSize()
+  }else s.car=(s.car+(b.id==='carNext'?1:-1)+cars.length)%cars.length
   garage();refresh();changeCar()
  }
  $('carselect').onclick=()=>tab(page===1?0:1)
  document.querySelectorAll('nav [data-tab]').forEach((b,i)=>b.onclick=()=>tab(i))
  const next=n=>{if(page===1){$(n>0?'carNext':'carPrev').click();return}s.track=(s.track+n+8)%8;if(page===3)contracts();refresh()}
  $('prev').onclick=()=>next(-1);$('next').onclick=()=>next(1)
- function volume(){
-  $('sound').innerHTML=icon('M3 9h4l5-5v16l-5-5H3z '+(s.muted?'M16 9l6 6m-6 0 6-6':'M16 8q4 4 0 8M19 5q7 7 0 14'))
-  $('sound').setAttribute('aria-pressed',String(!s.muted));audio.mute(s.muted)
+ function toggleMute(){
+  s.muted=!s.muted
+  audio.mute(s.muted)
+  save()
  }
- $('sound').onclick=()=>{s.muted=!s.muted;volume();save()}
+ function attachMixer(){
+  const panel=document.createElement('div')
+  panel.className='mixer'
+  panel.innerHTML='<div class="mixerTitle"><b class="eyebrow">Âm thanh</b><label><input id="sound" type="checkbox"> Tắt tiếng · M</label></div>'+
+   Object.entries(soundChannels).map(([key,label])=>
+    '<div class="volumeLine"><label for="'+key+'">'+label+'</label>'+
+    '<input type="range" min="0" max="100" id="'+key+'" value="'+s[key]+'">'+
+    '<output for="'+key+'">'+s[key]+'%</output></div>').join('')
+  const dialog=$('dialog')
+  dialog.insertBefore(panel,dialog.querySelector('p,button'))
+  const mute=$('sound')
+  mute.checked=s.muted
+  mute.onchange=toggleMute
+  for(const key of Object.keys(soundChannels)){
+   const slider=$(key)
+   slider.oninput=()=>{
+    s[key]=slider.valueAsNumber
+    slider.nextElementSibling.textContent=s[key]+'%'
+    if(key==='masterVolume'&&s[key]>0&&s.muted){mute.checked=false;toggleMute()}
+    audio.setVolumes(s)
+    save()
+   }
+  }
+ }
  $('settings').onclick=()=>{
   const field=(label,key,values)=>row(label,'<select id="'+key+'">'+values.map((v,i)=>'<option value="'+i+'" '+(s[key]===i?'selected':'')+'>'+v+'</option>').join('')+'</select>')
   modal('<h3>Cài đặt</h3>'+field('Đồ họa','quality',['Hiệu năng','Cân bằng','Chi tiết cao'])+field('Đối thủ','difficulty',['Dễ','Tiêu chuẩn','Khó'])+field('Số vòng','laps',['','1 vòng','2 vòng','3 vòng'])+field('Máu khi va đập','blood',['Tắt','Bật'])+'<p>'+backend+' · W A S D hoặc phím mũi tên</p><p>Space để drift · Shift để dùng nitro<br>R để cứu xe · C đổi camera · Esc tạm dừng</p>',[['Áp dụng',()=>{for(const k of ['laps','difficulty','quality','blood'])s[k]=+$(k).value;resize();refresh()},'primary']])
   $('laps').options[0].remove()
+  attachMixer()
  }
- tab(0);volume()
- return {next,tab,shop}
+ tab(0);audio.setVolumes(s);audio.mute(s.muted)
+ return {next,tab,shop,toggleMute,attachMixer}
 }

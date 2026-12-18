@@ -83,6 +83,55 @@ export function materials(ctx) {
   return {blast, flame, stones, rubber}
 }
 
+// Sixteen bars at 128 BPM. Delayed notes wrap across the loop boundary.
+export function raceTheme(fs) {
+  const beat = 60 / 128, frames = Math.round(64 * beat * fs)
+  const left = new Float32Array(frames), right = new Float32Array(frames)
+  const rand = noise(5372)
+  function pluck(at, midi, length, level, pan) {
+    const start = Math.round(at * beat * fs)
+    const hz = 440 * 2 ** ((midi - 69) / 12)
+    const n = Math.round(length * beat * fs)
+    for (let i = 0; i < n; i++) {
+      const phase = tau * hz * i / fs
+      const shape = Math.sin(phase) + .32 * Math.sin(2 * phase) + .13 * Math.sin(3 * phase)
+      const sample = level * shape * clamp(i / (.006 * fs)) * (1 - i / n) ** 2
+      const j = (start + i) % frames, echo = (j + Math.round(.75 * beat * fs)) % frames
+      left[j] += sample * (1 - pan)
+      right[j] += sample * (1 + pan)
+      left[echo] += .17 * sample * (1 + pan)
+      right[echo] += .17 * sample * (1 - pan)
+    }
+  }
+  const changes = [38, 34, 41, 36, 38, 34, 36, 33]
+  for (let bar = 0; bar < 16; bar++) {
+    const root = changes[bar % 8], base = bar * 4
+    const chord = [0, root === 38 || root === 33 ? 3 : 4, 7, 12, 14]
+    for (let step = 0; step < 8; step++) {
+      const at = base + step / 2
+      pluck(at, root + (step === 5 ? 12 : 0), .62, step % 2 ? .088 : .055, 0)
+      const index = [0, 2, 1, 3, 2, 4, 3, 2][(step + (bar % 2) * 3) % 8]
+      if (step % 2 || bar >= 8) pluck(at, root + 12 + chord[index], .86, .034, step % 3 ? -.35 : .35)
+      const kick = step % 2 === 0, snare = step % 4 === 2
+      const start = Math.round(at * beat * fs)
+      let previous = 0
+      for (let i = 0; i < .22 * fs; i++) {
+        const t = i / fs, noise = rand()
+        const drum = kick ? .17 * Math.sin(tau * (49 * t + 2.6 * (1 - Math.exp(-52 * t)))) * Math.exp(-27 * t) : 0
+        const hat = (noise - previous) * .024 * Math.exp(-58 * t)
+        const sample = drum + (snare ? noise * .062 * Math.exp(-24 * t) : 0)
+        left[start + i] += sample + hat
+        right[start + i] += sample + .68 * hat
+        previous = noise
+      }
+    }
+    if (bar % 4 >= 2) {
+      for (const [at, degree] of [[.25, 2], [1.5, 1], [2.75, 0]]) pluck(base + at, root + 24 + chord[degree], 1.6, .035, .2)
+    }
+  }
+  return [left, right]
+}
+
 export function podium(fs, place) {
   const frames = Math.round(fs * 3.3)
   const rand = noise(0x9e877)

@@ -11,17 +11,17 @@ try{
  await p.goto((process.env.APEX_URL||'http://127.0.0.1:5189/')+'?qa')
  await wait('home')
  await p.click('[data-tab="1"]')
- for(let i=0;i<7;i++){
+ for(let i=0;i<8;i++){
   cars.push(await p.locator('#model').innerText())
   await p.click('#carNext')
  }
- assert.equal(new Set(cars).size,7)
+ assert.equal(new Set(cars).size,8)
  for(const [key,v] of [['finish','pearl'],['livery','true'],['spoiler','false'],['wheels','2'],['caliper','#0ac4bd'],['flame','#ff6309']]){
   await p.click('[data-set="'+key+'"][data-value="'+v+'"]')
  }
- await p.click('#sound')
  for(const q of [0,2]){
   await p.click('#settings')
+  await p.check('#sound')
   for(const key of ['quality','difficulty','laps'])await p.selectOption('#'+key,String(key==='laps'?2:q))
   await p.locator('#dialog button').click()
   await p.click('[data-tab="2"]')

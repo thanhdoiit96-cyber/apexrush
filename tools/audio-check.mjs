@@ -79,6 +79,21 @@ try {
     }
     const results = [], pools = []
     const report = {sampleRate:ctx.sampleRate, context:ctx.state, results}
+    const mixer = [meter(a.output), meter(a.music), meter(a.effects)]
+    a.beep(0)
+    await wait(1200)
+    report.channels = []
+    for(const [masterVolume,musicVolume,effectsVolume] of [[100,100,0],[100,0,100],[0,100,100]]){
+      a.setVolumes({masterVolume,musicVolume,effectsVolume})
+      await wait(350)
+      await Promise.all(mixer.map(m=>m.read()))
+      await wait(340)
+      const channels=await Promise.all(mixer.map(m=>m.read()))
+      report.channels.push(channels.map(c=>c.peak))
+    }
+    mixer.forEach(m=>m.close())
+    a.setVolumes({masterVolume:100,musicVolume:60,effectsVolume:100})
+    a.start(0,0)
     for(let id=0;id<8;id++) {
       const car = id % cars.length
       if (id) a.start(id,car)
@@ -241,11 +256,16 @@ try {
   report.errors = errors
   report.edge = browser.version()
   report.notes = 'Real Race inputs advance at accelerated time. Stress uses injected telemetry. Direction is measured directly at one HRTF emitter. Output is digital, with no loudspeaker or headphone assessment.'
-  await writeFile('evidence/audio-v21.json',JSON.stringify(report,null,2)+'\n')
+  if(!process.argv.includes('--no-write'))await writeFile('evidence/audio-v21.json',JSON.stringify(report,null,2)+'\n')
   console.log(JSON.stringify({sampleRate:report.sampleRate, peaks:report.results.map(r=>[r.driving.peak,r.stress.peak]),
     meters:report.direction, wrecks:report.wrecks,finish:report.finish,remaining:report.remaining,errors}))
   assert.deepEqual(errors,[])
   assert.equal(report.context,'running')
+  console.log('Peaks [master, music, effects]',report.channels)
+  const [onlyMusic,onlyEffects,masterOff]=report.channels
+  assert.ok(onlyMusic[0]>.001 && onlyMusic[1]>.001 && onlyMusic[2]<.0002)
+  assert.ok(onlyEffects[0]>.001 && onlyEffects[1]<.0002 && onlyEffects[2]>.001)
+  assert.ok(masterOff[0]<.0002 && masterOff[1]>.001 && masterOff[2]>.001)
   assert.equal(report.results.length,8)
   for(const r of report.results) {
     assert.ok(r.sites.length>0, 'Missing sound sources on course '+r.id)

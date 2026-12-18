@@ -13,7 +13,7 @@ import {createFX} from './fx.js'
 import {trackLife} from './trackLife.js'
 import {AudioEngine} from './audio.js'
 import {Race} from './race.js'
-import {$,menu,courses,mapPainter,modal,format,settings as s} from './ui.js'
+import {$,menu,courses,mapPainter,modal,format,selectedCarLocked,settings as s} from './ui.js'
 import {LM} from './career.js'
 import {resetDisplay,showProgress,crossLine,dolly,showResults} from './raceDisplay.js'
 const params=new URLSearchParams(location.search)
@@ -101,6 +101,7 @@ function initRace(){
 }
 async function start(room=null,network=null){
  if(mode!=='home')return
+ if(selectedCarLocked())return ui.shop()
  match=room;stream=network
  const index=room?.track??s.track
  mode='loading';keys.clear();$('boot').hidden=false
@@ -150,6 +151,7 @@ function pause(){
  audio.pause(true)
  frozen=mode;mode='paused';keys.clear();audio.mute(true)
  modal('<h3>Tạm dừng</h3><p>'+events[s.track][0]+' · '+format(race.time)+'</p><p>W / ↑ ga &nbsp; S / ↓ phanh &nbsp; A D / ← → lái</p><p>Space drift · Shift nitro · R cứu xe · C camera</p>',[['Tiếp tục',resume,'primary'],['Đua lại',restart],['Về garage',home]])
+ ui.attachMixer()
 }
 function finish(){
  mode='done';audio.stop();keys.clear()
@@ -269,7 +271,10 @@ function bind(){
  addEventListener('keydown',e=>{
   if($('online').open)return
   if(e.code==='Escape'){e.preventDefault();if(mode==='home')$('overlay').hidden=true;else pause();return}
-  if(!$('overlay').hidden)return
+  if(!$('overlay').hidden){
+   if(e.code==='KeyM'&&!e.repeat)$('sound')?.click()
+   return
+  }
   if(mode==='home'){
    if(e.code==='Enter'&&e.target.closest('button:not(#go)'))return
    if(e.code==='Enter'){e.preventDefault();start()}
@@ -277,12 +282,11 @@ function bind(){
    return
   }
   if(mode==='loading'){keys.add(e.code);return}
-  if(mode==='coast'&&!e.repeat&&e.code==='KeyM')$('sound').click()
+  if(['race','count','coast'].includes(mode)&&!e.repeat&&e.code==='KeyM')ui.toggleMute()
   if(mode!=='race'&&mode!=='count')return
   if(['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault()
   if(!e.repeat&&e.code==='KeyC')camIndex=(camIndex+1)%3
   if(!e.repeat&&e.code==='KeyR'&&mode==='race'&&!race.cars[0].wreck){race.respawn();snap=true}
-  if(!e.repeat&&e.code==='KeyM')$('sound').click()
   keys.add(e.code)
  })
  addEventListener('keyup',e=>keys.delete(e.code))

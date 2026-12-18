@@ -1,6 +1,6 @@
 import {events} from './lighting.js'
 import {cars} from './cars.js'
-import {$,format,settings} from './ui.js'
+import {$,format,settings,selectedCarLocked} from './ui.js'
 import {liveRace} from './liveRace.js'
 
 import {api,configured,socketFor} from './cloudflare.js'
@@ -118,7 +118,7 @@ export function setupOnline(game){
    (page?directory+'<div class="manualJoin">'+input('ID phòng','id="roomCode" required maxlength="8" pattern="[a-fA-F0-9]{8}" placeholder="Ví dụ 08AC41EF" autocomplete="off"'):'<div class="trackOptions">'+track+laps+'</div>')+
    input('Mật khẩu phòng','id="roomPass" type="password" maxlength="24" autocomplete="off" placeholder="'+(page?'Nếu phòng có mật khẩu':'Tùy chọn')+'"')+
    (page?'</div>':note('Phòng không có mật khẩu sẽ xuất hiện trong danh sách Join. Đặt mật khẩu để giữ phòng riêng tư.'))+
-   note('Xe của bạn · '+cars[settings.car].name+'　/　Đua không va chạm giữa các xe')+submit(page?'Vào bằng ID':'Tạo phòng')+'</form>'+
+   note(selectedCarLocked()?'Vesper LM đang khóa. Hãy mở khóa hoặc chọn xe khác trong Garage.':'Xe của bạn · '+cars[settings.car].name+'　/　Đua không va chạm giữa các xe')+submit(page?'Vào bằng ID':'Tạo phòng')+'</form>'+
    '<div class="identity"><span></span>'+button('signOut','Đăng xuất')+'</div>')
   tabs()
   dialog.querySelector('.identity span').textContent=user.email
@@ -132,6 +132,10 @@ export function setupOnline(game){
   dialog.querySelector('form').onsubmit=e=>{
    e.preventDefault()
    submitOnce(async()=>{
+    if(selectedCarLocked()){
+     status('Hãy mở khóa Vesper LM hoặc chọn xe khác trong Garage.')
+     return
+    }
     nick=$('nickname').value.trim()
     const result=await rpc(page?'join':'create',{
      listed:!page&&!$('roomPass').value,

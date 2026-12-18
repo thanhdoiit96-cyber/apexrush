@@ -1,4 +1,7 @@
 export const LM=7, lmPrice=3000
+export function carLocked(profile,index){
+ return index===LM&&!profile.lm
+}
 export const parts={
  engine:{title:'Động cơ',detail:'Tăng tốc +3% · Tốc độ tối đa +1,5%',prices:[500,950,1550]},
  grip:{title:'Lốp & hệ treo',detail:'Độ bám +3,5%',prices:[400,800,1200]},
@@ -16,7 +19,7 @@ export function career(raw={}){
 }
 export function offer(profile,car,key){
  if(key==='lm')return profile.lm?null:{cost:lmPrice,level:1}
- if(!profile.upgrades[car]||(car===LM&&!profile.lm)||!Object.hasOwn(parts,key))return null
+ if(!profile.upgrades[car]||carLocked(profile,car)||!Object.hasOwn(parts,key))return null
  const lvl=profile.upgrades[car][key],cost=parts[key].prices[lvl]
  return cost?{cost,level:lvl+1}:null
 }

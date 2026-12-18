@@ -1,6 +1,6 @@
 // Web Audio synthesis. All buffers are generated locally from oscillators
 // and seeded noise. No external recordings, impulses or music tracks.
-import {materials, podium} from './audio-design.js'
+import {materials, podium, raceTheme} from './audio-design.js'
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v))
 const gain = (ctx, value, output) => {
   const node = ctx.createGain()
@@ -119,6 +119,16 @@ function engineWave(ctx, index) {
 export class AudioEngine {
   muted = false
   active = false
+  volumes = {master:1, music:.6, effects:1}
+
+  setVolumes({masterVolume, musicVolume, effectsVolume}) {
+    this.volumes = {master:clamp(masterVolume / 100), music:clamp(musicVolume / 100), effects:clamp(effectsVolume / 100)}
+    if (!this.active) return
+    const now = this.ctx.currentTime
+    set(this.output.gain, .92 * this.volumes.master, now, .015)
+    set(this.music.gain, this.volumes.music, now, .015)
+    set(this.effects.gain, this.volumes.effects, now, .015)
+  }
 
   start(trackId, carIndex = 0) {
     if (!globalThis.AudioContext) return
@@ -129,6 +139,8 @@ export class AudioEngine {
     this.materials ??= materials(ctx)
     if (!this.scores) this.prepareScores()
     this.fanfare = null
+    this.themePlaying = false
+    this.launched = false
     this.paused = false
     this.track = trackId
     this.electric = carIndex === 6
@@ -150,12 +162,14 @@ export class AudioEngine {
     limiter.ratio.value = 6
     limiter.attack.value = .003
     limiter.release.value = .18
-    this.output = gain(ctx, .92, ctx.destination)
+    this.output = gain(ctx, .92 * this.volumes.master, ctx.destination)
     limiter.connect(this.output)
     this.master = gain(ctx, 0, limiter)
-    this.bus = gain(ctx, .82, this.master)
+    this.effects = gain(ctx, this.volumes.effects, this.master)
+    this.music = gain(ctx, this.volumes.music, this.master)
+    this.bus = gain(ctx, .82, this.effects)
     // Countdown, wind and distant ambience bypass the local reflection bus.
-    this.dry = gain(ctx, .82, this.master)
+    this.dry = gain(ctx, .82, this.effects)
     const delay = ctx.createDelay(.5)
     delay.delayTime.value = this.space[2]
     const wall = ctx.createBiquadFilter()
@@ -163,7 +177,7 @@ export class AudioEngine {
     wall.frequency.value = 2400
     this.bus.connect(delay).connect(wall)
     // Two finite reflections, no feedback cycle to leak into the next race.
-    this.room = gain(ctx, this.space[3], this.master)
+    this.room = gain(ctx, this.space[3], this.effects)
     wall.connect(this.room)
     const distant = ctx.createDelay(.5)
     distant.delayTime.value = this.space[2] * 1.41
@@ -171,7 +185,7 @@ export class AudioEngine {
     this.walls = [-1, 1].map(side => {
       const pos = ctx.createStereoPanner()
       pos.pan.value = side * .85
-      pos.connect(this.master)
+      pos.connect(this.effects)
       const tap = ctx.createDelay(.3), lp = ctx.createBiquadFilter()
       lp.type = 'lowpass'
       tap.delayTime.value = .05
@@ -187,7 +201,7 @@ export class AudioEngine {
     const absorption = ctx.createBiquadFilter()
     absorption.type = 'lowpass'
     absorption.frequency.value = 3800
-    this.diffuse = gain(ctx, 0, this.master)
+    this.diffuse = gain(ctx, 0, this.effects)
     this.bus.connect(absorption).connect(reverb).connect(this.diffuse)
 
     this.motor = this.voice(engineWave(ctx, carIndex % 7), 9, .13, 'lowpass', 700)
@@ -238,7 +252,7 @@ export class AudioEngine {
     source.loop = loop
     source.playbackRate.value = rate
     source.connect(output)
-    source.start(this.ctx.currentTime, loop ? (this.offset += .179) % buffer.duration : 0)
+    source.start(this.ctx.currentTime, loop && buffer !== this.theme ? (this.offset += .179) % buffer.duration : 0)
     return source
   }
 
@@ -257,9 +271,20 @@ export class AudioEngine {
 
   addScore(key, channels) {
     if (this.scores.has(key)) return
-    const clip = this.ctx.createBuffer(2, channels[0].length, this.ctx.sampleRate)
+    const clip = this.ctx.createBuffer(2, channels[0].length, key === 'race' ? 24000 : this.ctx.sampleRate)
     channels.forEach((channel, i) => clip.copyToChannel(channel, i))
-    this.scores.set(key, clip)
+    if (key === 'race') {
+      this.theme = clip
+      this.playTheme()
+    } else this.scores.set(key, clip)
+  }
+
+  playTheme() {
+    if (!this.active || !this.launched || this.fanfare || this.themePlaying || !this.theme) return
+    this.themePlaying = true
+    this.backing = gain(this.ctx, 0, this.music)
+    this.bufferSource(this.theme, this.backing, true)
+    set(this.backing.gain, .78, this.ctx.currentTime, .16)
   }
 
   prepareScores() {
@@ -267,13 +292,14 @@ export class AudioEngine {
     // Never hold up the finish-line camera while synthesizing the music.
     // A local fallback covers restricted browsers, and immediate finishes
     // before this short-lived worker has returned all three arrangements.
+    const fallback = () => this.addScore('race', raceTheme(24000))
     try {
       const worker = new Worker(new URL('./audio-score-worker.js', import.meta.url), {type:'module'})
       worker.onmessage = ({data}) => this.addScore(data.key, data.channels)
-      worker.onerror = () => worker.terminate()
+      worker.onerror = () => { worker.terminate(); fallback() }
       worker.postMessage(this.ctx.sampleRate)
     } catch {
-      // Workers may be restricted by a local content security policy.
+      fallback()
     }
   }
 
@@ -284,8 +310,8 @@ export class AudioEngine {
     const t = this.ctx.currentTime
     set(this.bus.gain, .33, t, .13)
     set(this.dry.gain, .4, t, .16)
-    this.music = gain(this.ctx, .61, this.master)
-    this.fanfare = this.bufferSource(this.scores.get(key), this.music)
+    if (this.themePlaying) set(this.backing.gain, 0, t, .055)
+    this.fanfare = this.bufferSource(this.scores.get(key), gain(this.ctx, .61, this.music))
   }
 
   // All persistent and transient sources belong to one race. Old onended
@@ -356,6 +382,7 @@ export class AudioEngine {
   }
 
   beep(n) {
+    if (n === 0) { this.launched = true; this.playTheme() }
     const hz = n ? 615 : 1230
     this.shot('sine', hz, hz, .22, n ? .21 : .62, 0, 0, .008, this.dry)
     this.shot('sine', hz * 2, hz * 2, .058, .18, 0, 0, .008, this.dry)

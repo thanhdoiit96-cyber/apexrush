@@ -43,7 +43,7 @@
 @keyframes letterbox{from{transform:scaleY(0)}}
 article:has(.boards){width:min(780px,95vw);display:grid;grid-template-columns:1.7fr 1fr 1fr 1fr;gap:0 .6em}
 article:has(.boards)>:not(button){grid-column:1/-1}
-article:has(.boards) button{min-width:0;padding:.52em;font-size:clamp(11px,1vw,15px);letter-spacing:.02em}
+article:has(.boards) button{min-width:0;white-space:normal;line-height:1.35;padding:.52em 1em;font-size:clamp(11px,1vw,15px);letter-spacing:.02em}
 .summary{display:flex;justify-content:space-between;align-items:center;padding:1.7vh 0 2.2vh;gap:.4em}
 .summary h3{margin:0;font-size:clamp(24px,3vw,46px)}
 .boards{display:grid;grid-template-columns:1fr 1.1fr;gap:2.4vw}
