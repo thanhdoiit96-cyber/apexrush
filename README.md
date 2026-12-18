@@ -1,10 +1,14 @@
-# APEX RUSH 2.0
+# APEX RUSH
 
-Game đua arcade góc nhìn thứ ba cho PC. Một người lái cùng năm đối thủ AI. Mỗi đường có hai lối tắt, một nhánh nạp nitro, hai dốc nhảy, các mốc cứu xe và bản đồ nhỏ. Chọn 1–3 vòng và ba độ khó trong phần cài đặt. Thành tích vòng nhanh nhất, xe, tùy chỉnh và thiết lập được lưu trên trình duyệt theo địa chỉ truy cập.
+Game đua arcade góc nhìn thứ ba cho PC. Đua nhanh với năm đối thủ AI hoặc chọn **Multiple** để đua trực tuyến với 2–4 người. Mỗi đường có hai lối tắt, một nhánh nạp nitro, hai dốc nhảy, các mốc cứu xe và bản đồ nhỏ. Chọn 1–3 vòng và ba độ khó trong phần cài đặt. Thành tích vòng nhanh nhất, xe, tùy chỉnh và thiết lập được lưu trên trình duyệt theo địa chỉ truy cập.
+
+## Multiple và Vercel
+
+Xem [hướng dẫn triển khai Vercel, Cloudflare D1 và đăng nhập](DEPLOY.md). Chọn **Multiple → Tạo phòng** hoặc **Multiple → Join**. Đăng nhập bằng email để chơi online. Chủ phòng chọn đường đua và số vòng, có thể đặt mật khẩu rồi gửi ID phòng cho bạn bè. Chế độ online đua không va chạm giữa các xe, tách riêng khỏi phần thưởng và nâng cấp chơi đơn.
 
 ## Chơi trên Windows
 
-Mở **Play Apex Rush.cmd** trong thư mục dự án. Bản dựng có sẵn trong `dist`, chỉ cần Node.js và trình duyệt hỗ trợ WebGPU hoặc WebGL 2. Cửa sổ dòng lệnh hiển thị địa chỉ máy chủ cục bộ và phải mở trong lúc chơi. Cổng mặc định là 5189. Nếu cổng đang bận, launcher sẽ chọn cổng trống. Dùng Ctrl+C để dừng. Bản dựng không phụ thuộc mạng hay Blender khi chạy.
+Mở **Play Apex Rush.cmd** trong thư mục dự án. Bản dựng có sẵn trong `dist`, chỉ cần Node.js và trình duyệt hỗ trợ WebGPU hoặc WebGL 2. Cửa sổ dòng lệnh hiển thị địa chỉ máy chủ cục bộ và phải mở trong lúc chơi. Cổng mặc định là 5189. Nếu cổng đang bận, launcher sẽ chọn cổng trống. Dùng Ctrl+C để dừng. Chơi đơn không cần mạng hay Blender. Multiple kết nối tới Cloudflare Worker và D1. Dùng đúng cổng 5188 hoặc 5189 theo danh sách địa chỉ được phép trong `wrangler.jsonc`.
 
 | Phím | Tác dụng |
 |---|---|
@@ -58,6 +62,4 @@ Xem [garage](evidence/garage.jpg), [khoang V10](evidence/engine.jpg), [tám ch�
 - Với máy chủ bản dựng 5189, dùng `node tools/features.mjs` để kiểm tra [các tình huống riêng](evidence/features.json). Bài này chủ động đặt xe tại các điểm kiểm tra và tạo va chạm thử. `node tools/options.mjs` kiểm tra [thiết lập](evidence/options.json). `node tools/lap.mjs` chạy [một vòng liên tục](evidence/lap.json) với phím mô phỏng.
 - Bài review tám chặng lấy mẫu ngắn ở lưới xuất phát, dịch xe tới dốc bằng API kiểm thử rồi tăng tốc mô phỏng tới bảng kết quả. Không suy ra tốc độ cả vòng từ các mẫu này. Thêm `?gl` vào địa chỉ chơi để ép WebGL 2.
 
-Đây là game một người chơi cùng năm bot, có trợ lái bám tuyến. Máy tính giải chuyển động hệ treo bốn góc và biến dạng cục bộ theo vùng va chạm, chưa mô phỏng phá hủy kết cấu. Cảnh tạo từ các mô-đun, đối thủ dùng lưới giảm chi tiết. Phản xạ dựa trên bản đồ môi trường và mặt phẳng cục bộ. Sương dùng xấp xỉ tán xạ đơn. Chưa có đánh giá độc lập về độ chân thực như ảnh, chất lượng AAA hoặc hiệu năng trên thiết bị khác.
-#   a p e x r u s h  
- 
+Chế độ Đua nhanh có năm bot và trợ lái bám tuyến. Máy tính giải chuyển động hệ treo bốn góc và biến dạng cục bộ theo vùng va chạm, chưa mô phỏng phá hủy kết cấu. Cảnh tạo từ các mô-đun, đối thủ dùng lưới giảm chi tiết. Phản xạ dựa trên bản đồ môi trường và mặt phẳng cục bộ. Sương dùng xấp xỉ tán xạ đơn. Chưa có đánh giá độc lập về độ chân thực như ảnh, chất lượng AAA hoặc hiệu năng trên thiết bị khác.

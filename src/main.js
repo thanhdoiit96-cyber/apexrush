@@ -1,5 +1,7 @@
 import * as T from 'three/webgpu'
 import './career.css'
+import './online.css'
+import {setupOnline} from './online.js'
 import {events,studio,shadow} from './lighting.js'
 import {lights} from './sky.js'
 import {cars,createCar,installEngine} from './cars.js'
@@ -27,6 +29,7 @@ window.addEventListener('unhandledrejection',e=>showError(e.reason))
 let showroom,model,world,road,fx,life,lighting,race,scene,vehicles,radar,ui,backend
 let mode='loading',time=0,angle=.79,dragX=null,camIndex=0,remaining=3,prev=0,lastBeat=4,acc=0
 let frozen='race',snap=true,anim=0
+let online,match,stream,goAt
 let display,film,inspect=false,inspectAngle=.18,light,look=0,sway=0,heave=0,bank=0,forkSlope=0
 let camDistance=6.22,camHeight=2.22,inspectMix=0,lastMenuTime=0
 const lens=collisionLens($('impact'))
@@ -80,8 +83,15 @@ function drawMenu(){
  display.draw()
 }
 function initRace(){
- race=new Race(courses[s.track],{...cars[s.car],index:s.car},s.laps,s.difficulty,s.career.upgrades[s.car])
+ race=new Race(courses[match?.track??s.track],{...cars[s.car],index:s.car},match?.laps??s.laps,s.difficulty,match?{}:s.career.upgrades[s.car])
+ if(match){
+  race.multiplayer(match.players,match.me)
+  stream.attach(race)
+ }
  resetDisplay()
+ $('pos').querySelector('i').textContent='/'+race.cars.length
+ $('pause').textContent=match?'×':'Ⅱ'
+ $('pause').setAttribute('aria-label',match?'Rời cuộc đua':'Tạm dừng')
  radar=mapPainter($('radar'),race.track)
  remaining=3;acc=0;snap=true;lastBeat=4
  lens(0,null,false)
@@ -89,13 +99,15 @@ function initRace(){
  camera.clearViewOffset();mode='count';prev=performance.now()
  audio.mute(s.muted)
 }
-async function start(){
+async function start(room=null,network=null){
  if(mode!=='home')return
+ match=room;stream=network
+ const index=room?.track??s.track
  mode='loading';keys.clear();$('boot').hidden=false
- $('boot').querySelector('span').textContent='Đang chuẩn bị đường đua • '+events[s.track][0]
- audio.start(s.track,s.car);audio.mute(true)
+ $('boot').querySelector('span').textContent='Đang chuẩn bị đường đua • '+events[index][0]
+ audio.start(index,s.car);audio.mute(true)
  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
- const t=courses[s.track],q=s.quality
+ const t=courses[index],q=s.quality
  scene=new T.Scene()
  lighting=lights(scene,t.id,q,renderer.backend.isWebGPUBackend)
  world=createWorld(scene,t,q)
@@ -103,18 +115,23 @@ async function start(){
  fx=createFX(scene,t,q,world.inTunnel)
  life=trackLife(scene,t)
  const paint=['#ff6a10','#27b7ff','#fff5e9','#df2748','#96d839','#773fc7']
- vehicles=paint.map((color,i)=>{
-  const v=i?createCar((s.car+i)%7,{color,spoiler:i%2===0,livery:i===3},true):createCar(s.car,s.tune,false,t.id)
+ initRace()
+ vehicles=race.cars.map(({id:i,player})=>{
+  const driver=room?.players.find(p=>p.id===player)
+  const v=i?createCar(driver?.car??(s.car+i)%7,{color:driver?.color??paint[i],spoiler:i%2===0,livery:i===3},true):createCar(s.car,s.tune,false,t.id)
   const group=new T.Group();group.add(v.root);scene.add(group)
   return {...v,group,shadow:shadow(scene)}
  })
  film=cinema(renderer,scene,camera,t.id,q)
- initRace();drawRace(0);$('boot').hidden=true;prev=performance.now()
+ drawRace(0);$('boot').hidden=true;prev=performance.now()
+ if(room){mode='grid';audio.mute(true)}
 }
 function home(){
+ match=stream=goAt=null
+ $('boot').hidden=true
  audio.stop();keys.clear();mode='home'
  $('hud').hidden=true;$('home').hidden=false;$('overlay').hidden=true
- if(scene){film.dispose();film=null;road?.dispose();dispose(scene);scene=world=road=fx=life=vehicles=lighting=race=radar=null}
+ if(scene){film?.dispose();film=null;road?.dispose();dispose(scene);scene=world=road=fx=life=vehicles=lighting=race=radar=null}
  ui.tab(0);drawMenu()
 }
 function restart(){
@@ -127,6 +144,7 @@ function resume(){
  mode=frozen;prev=performance.now();keys.clear();audio.pause(false);audio.mute(s.muted);$('overlay').hidden=true
 }
 function pause(){
+ if(match){keys.clear();online.confirmExit();return}
  if(mode==='paused')return resume()
  if(!['race','count','coast'].includes(mode))return
  audio.pause(true)
@@ -138,12 +156,12 @@ function finish(){
  showResults(race,[['Chặng tiếp theo',()=>{s.track=(s.track+1)%8;home();start()},'primary'],['Nâng cấp',()=>{home();ui.shop()}],['Đua lại',restart],['Về garage',home]])
 }
 function updateHUD(p){
- $('rank').textContent=p.rank;$('lap').textContent='VÒNG '+p.lap+' / '+s.laps+'　•　'+events[s.track][0]
+ $('rank').textContent=p.rank;$('lap').textContent='VÒNG '+p.lap+' / '+race.laps+'　•　'+events[race.track.id][0]
  $('speed').textContent=Math.round(p.speed*3.6)
  $('gear').textContent=p.gear||1
  $('rpm').style.clipPath='inset(0 '+Math.max(0,100-(p.rpm||900)/85)+'% 0 0)'
  $('fuel').style.transform='scaleX('+p.boost+')'
- $('timer').textContent=format(race.time)
+ $('timer').textContent=format(match&&goAt?Math.max(0,(performance.now()-goAt)/1000):race.time)
  $('guide').hidden=race.time>6
  $('count').textContent=mode==='count'?Math.ceil(remaining):race.time<.75?'GO!':''
  const d=p.distance%race.track.length
@@ -154,14 +172,17 @@ function updateHUD(p){
  const charging=charge?(p.speed<=3?'TĂNG GA ĐỂ NẠP':p.boost>=.999?'NITRO ĐẦY':'NẠP NITRO'):'ĐƯỜNG TẮT'
  $('message').textContent=p.jump?(p.rotation?'BARREL ROLL':'AIR TIME')+'  '+p.airTime.toFixed(1)+' s':p.drift?'DRIFT  '+p.driftTime.toFixed(1)+' s':p.branch?charging:f?(f.side>0?label+'  ❯❯':'❮❮  '+label):r?(r.offset>0?'DỐC NHẢY  ❯':'❮  DỐC NHẢY'):p.nitro?'NITRO':p.draft?'NÚP GIÓ':''
  radar(race.cars)
- showProgress(race,p)
+ if(match){
+  online.standings(race)
+  if(p.wreck)$('message').textContent='HỒI SINH　'+(p.wreck.duration-p.wreck.age).toFixed(1)+' s'
+ }else showProgress(race,p)
 }
 function drawRace(dt){
  const t=race.track,p=race.cars[0],here=t.sample(p.distance,p.offset)
  for(const c of race.cars){
   const v=vehicles[c.id],o=v.group,sh=v.shadow
   const a=c.id?t.sample(c.distance,c.offset):here
-  o.visible=sh.visible=a.pos.distanceToSquared(here.pos)<300**2
+  o.visible=sh.visible=!c.retired&&a.pos.distanceToSquared(here.pos)<300**2
   if(!o.visible)continue
   const heading=Math.atan2(-a.forward.x,-a.forward.z),grade=Math.asin(a.forward.y)
   o.position.copy(a.pos);o.position.y+=c.height+.022
@@ -207,22 +228,27 @@ function drawRace(dt){
 }
 function frame(now){
  const dt=Math.max(0,Math.min(.1,(now-prev)/1000));prev=now
- if(mode==='loading'||mode==='paused'||mode==='done')return
+ if(mode==='loading'||mode==='grid'||mode==='paused'||mode==='done')return
  time+=dt
  if(mode==='home'){if(dragX!==null||now-anim>32){drawMenu();anim=now}return}
  if(mode==='count'){
   race.rev(dt,keys.has('KeyW')||keys.has('ArrowUp'))
-  remaining-=dt
+  remaining=match?(goAt-performance.now())/1000:remaining-dt
   const beat=Math.max(0,Math.ceil(remaining))
   if(beat<lastBeat){audio.beep(beat);lastBeat=beat}
   if(remaining<=0)mode='race'
  }
  if(mode==='race'){
+  stream?.tick(dt)
   const held=(...k)=>k.some(x=>keys.has(x))
   const cmd={gas:held('KeyW','ArrowUp'),brake:held('KeyS','ArrowDown'),steer:+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),drift:held('Space'),nitro:held('ShiftLeft','ShiftRight','KeyN')}
   acc+=dt
   while(acc>=1/120){race.step(1/120,cmd);acc-=1/120}
   if(race.finished){
+   if(match){
+    mode='done';keys.clear();audio.finish(race.cars[0].rank);audio.stop()
+    online.finish();return
+   }
    mode='coast';keys.clear()
    crossLine(race);audio.finish(race.cars[0].rank)
   }
@@ -236,9 +262,13 @@ function bind(){
  $('view').onpointermove=e=>{if(dragX!==null){const delta=(e.clientX-dragX)*.008;if(inspect)inspectAngle-=delta;else angle-=delta;dragX=e.clientX}}
  $('inspect').onclick=()=>{inspect=!inspect;drawMenu()}
  $('view').onlostpointercapture=()=>dragX=null
- $('go').onclick=start;$('pause').onclick=pause
+ online=setupOnline({load:start,home,begin(at){
+  goAt=at;mode='count';prev=performance.now();audio.mute(s.muted)
+ }})
+ $('go').onclick=()=>start();$('pause').onclick=pause
  addEventListener('keydown',e=>{
-  if(e.code==='Escape'){if(mode==='home')$('overlay').hidden=true;else pause();return}
+  if($('online').open)return
+  if(e.code==='Escape'){e.preventDefault();if(mode==='home')$('overlay').hidden=true;else pause();return}
   if(!$('overlay').hidden)return
   if(mode==='home'){
    if(e.code==='Enter'&&e.target.closest('button:not(#go)'))return
@@ -256,7 +286,7 @@ function bind(){
   keys.add(e.code)
  })
  addEventListener('keyup',e=>keys.delete(e.code))
- addEventListener('blur',()=>{keys.clear();if(['race','count','coast'].includes(mode))pause()})
+ addEventListener('blur',()=>{keys.clear();if(!match&&['race','count','coast'].includes(mode))pause()})
  document.querySelectorAll('[data-key]').forEach(b=>{
   b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)}
   b.onlostpointercapture=()=>keys.delete(b.dataset.key)
@@ -273,7 +303,7 @@ async function init(){
  display=cinema(renderer,showroom,camera,-1,s.quality)
  ui=menu(changeCar,()=>{resize();display.dispose();display=cinema(renderer,showroom,camera,-1,s.quality)},audio,backend);bind()
  mode='home';drawMenu();$('boot').hidden=true
- if(params.has('qa'))window.qa={get mode(){return mode},get race(){return race},get stats(){return {...renderer.info.render,backend}},get canopy(){return model.root.getObjectByName('Inspection canopy')?.visible},get tunnel(){return world?.inTunnel},start,home,drawRace,settings:s,frame}
+ if(params.has('qa')&&(import.meta.env.DEV||!import.meta.env.VITE_APEX_API_URL))window.qa={get mode(){return mode},get race(){return race},get stats(){return {...renderer.info.render,backend}},get canopy(){return model.root.getObjectByName('Inspection canopy')?.visible},get tunnel(){return world?.inTunnel},start,home,drawRace,settings:s,frame}
  renderer.setAnimationLoop(frame)
 }
 init().catch(showError)

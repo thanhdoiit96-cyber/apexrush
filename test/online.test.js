@@ -1,0 +1,50 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Race} from '../src/race.js'
+import {createTrack} from '../src/tracks.js'
+import {snapshot,receive,followRemote} from '../src/liveRace.js'
+
+const drivers=[1,2,3,4].map(id=>({id,name:'Driver '+id}))
+function raceFor(id){
+ const race=new Race(createTrack(0))
+ race.multiplayer(drivers,id)
+ return race
+}
+
+test('online grid agrees between clients, no bots, contact or drafting',()=>{
+ const race=raceFor(2),other=raceFor(4)
+ assert.equal(race.cars[0].player,2)
+ assert.equal(new Set(race.cars.map(c=>c.offset)).size,4)
+ for(const car of race.cars)assert.equal(car.offset,other.cars.find(c=>c.player===car.player).offset)
+ const [me,rival]=race.cars
+ Object.assign(rival,{distance:10,offset:me.offset,speed:45})
+ me.speed=40
+ race.step(1/120,{gas:true})
+ assert.equal(me.draft,false)
+ race.step(.5,{gas:true})
+ assert.ok(me.distance>rival.distance)
+ assert.equal(rival.distance,10)
+ assert.equal(rival.speed,45)
+ assert.equal(me.rank,1)
+ race.respawn()
+ assert.equal(me.player,2)
+ assert.equal(me.name,'Driver 2')
+})
+
+test('network updates are bounded, ordered and extrapolate only briefly',()=>{
+ const [me,car]=raceFor(1).cars
+ const packet=snapshot({...me,distance:50,speed:40,nitro:true},2)
+ receive(car,{...packet,player:1,id:99,finished:true},0)
+ receive(car,{...packet,distance:100,seq:1},10)
+ receive(car,{...packet,offset:NaN,seq:3},11)
+ receive(car,{...packet,distance:1e6,seq:4},12)
+ followRemote(car,.1,100)
+ assert.equal(car.distance,54)
+ assert.equal(car.id,1)
+ assert.equal(car.player,2)
+ assert.equal(car.finished,false)
+ assert.equal(car.nitro,true)
+ followRemote(car,2,5000)
+ assert.ok(car.distance<=61)
+ assert.equal(car.nitro,false)
+})

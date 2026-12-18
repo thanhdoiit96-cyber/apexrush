@@ -1,5 +1,9 @@
 node_modules/
 *.log
 *.blend1
-test/
+.env*
+!.env.example
+.vercel/
+.wrangler/
+.dev.vars*
 evidence/

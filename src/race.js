@@ -45,16 +45,24 @@ export class Race {
     this.coastTime = 0
   }
 
+  // Keep the local car at index zero on every client. Grid slots follow join order.
+  multiplayer(players,me){
+    this.online=true
+    this.cars=players.map((p,slot)=>({...p,slot})).sort((a,b)=>+(b.id===me)-+(a.id===me))
+      .map((p,i)=>({...newCar(i,this.track),player:p.id,slot:p.slot,name:p.name,rank:p.slot+1,
+        distance:0,offset:(p.slot-(players.length-1)/2)*2.6}))
+  }
+
   rev(dt,heldGas){
     if(this.time!==0||this.finished||!(dt>0)||!Number.isFinite(dt))return
-    for(const c of this.cars)rev(c,this.specs[c.id],dt,c.id!==0||heldGas)
+    for(const c of this.cars)if(!this.online||!c.id)rev(c,this.specs[c.id],dt,c.id!==0||heldGas)
   }
 
   recover(car){
     const {gate,lap,lapStart,checkpoint,bestLap,score,branchesTaken,chargeTime,
       totalDrift,totalAir,kills,wreckCount,rank} = car
     Object.assign(car,newCar(car.id,this.track),{
-      distance:gate,offset:0,gate,lap,lapStart,checkpoint,bestLap,score,branchesTaken,chargeTime,
+      name:car.name,distance:gate,offset:0,gate,lap,lapStart,checkpoint,bestLap,score,branchesTaken,chargeTime,
       totalDrift,totalAir,kills,wreckCount,rank,
       recovery:1.75,boost:Math.min(.4,car.boost),damage:car.wreck?0:car.damage
     })
@@ -192,7 +200,7 @@ export class Race {
     c.recovery=Math.max(0,c.recovery-dt)
     if(!c.hit)c.impactSpeed=0
     if(c.shove&&this.time>c.shove.until)c.shove=null
-    c.draft=!c.jump&&c.speed>12&&this.cars.some(o=>!o.wreck&&!o.finished&&!o.jump&&o.speed>12&&o.branch===c.branch&&o!==c&&o.distance-c.distance>4&&o.distance-c.distance<24&&Math.abs(o.offset-c.offset)<1.65)
+    c.draft=!this.online&&!c.jump&&c.speed>12&&this.cars.some(o=>!o.wreck&&!o.finished&&!o.jump&&o.speed>12&&o.branch===c.branch&&o!==c&&o.distance-c.distance>4&&o.distance-c.distance<24&&Math.abs(o.offset-c.offset)<1.65)
     const center=c.fork?.offset(d)??0
     const spec=this.specs[c.id]
     const velocity=integrate(c,spec,t,cmd,d,bend,dt)
@@ -317,7 +325,9 @@ export class Race {
   }
 
   rank() {
-    const order=[...this.cars].sort((a,b)=>a.finished&&b.finished ? a.finishTime-b.finishTime : b.distance-a.distance)
+    const order=[...this.cars].sort((a,b)=>Number(!!a.retired)-Number(!!b.retired) ||
+      (a.finished&&b.finished ? a.finishTime-b.finishTime : b.distance-a.distance) ||
+      (this.online?a.slot-b.slot:0))
     order.forEach((c,i)=>c.rank=i+1)
   }
 
@@ -356,6 +366,12 @@ export class Race {
       return
     }
     this.time+=dt
+    if(this.online){
+      // Non-contact race. Remote cars are driven exclusively by network snapshots.
+      this.stepCar(this.cars[0],dt,input)
+      this.rank()
+      return
+    }
     const t=this.track
     for(const c of this.cars) {
       if(c.finished) {

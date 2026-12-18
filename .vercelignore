@@ -1,0 +1,12 @@
+.env*
+.git/
+dist/
+evidence/
+tools/
+test/
+cloudflare/
+.wrangler/
+wrangler.jsonc
+.dev.vars*
+*.cmd
+*.md

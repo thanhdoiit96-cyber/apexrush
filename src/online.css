@@ -1,0 +1,44 @@
+#home header {gap:1vw}
+#home nav {position:static;transform:none;margin:auto;gap:clamp(4px,1.45vw,36px)}
+#home #wallet {position:static;white-space:nowrap}
+#multiple {color:var(--acid)}
+#multiple::before {content:"";display:inline-block;width:.56em;height:.56em;border-radius:50%;margin-right:.55em;background:currentColor;box-shadow:0 0 10px #ddff3188}
+#online {width:min(454px,94vw);max-height:92dvh;color:white;padding:clamp(18px,3vw,32px);border:1px solid var(--line);border-top:4px solid var(--acid);background:linear-gradient(145deg,#172638,#0a131e 85%);box-shadow:0 24px 100px #0009;touch-action:pan-y;scrollbar-width:thin}
+#online::backdrop {background:#030a139e;backdrop-filter:blur(10px)}
+#online h3 {margin:14px 0 22px;font-size:clamp(26px,4vw,36px)}
+#online .eyebrow {color:var(--acid);font-size:11px}
+#online button {min-height:40px}
+#online .closeOnline {position:absolute;right:12px;top:8px;font:26px Arial;width:40px;color:#c6d0dd}
+#online label {display:block;font:bold 13px "Segoe UI",Arial;color:#d3dfec;margin:14px 0 0;min-width:0}
+#online input,#online select {width:100%;padding:11px 12px;margin-top:6px;background:#080f19;border:1px solid #374859;font:15px "Segoe UI",Arial;color:white;border-radius:3px;user-select:text}
+#online :focus-visible {outline:2px solid var(--acid);outline-offset:2px}
+#online .primary,#online>button.secondary {width:100%;min-width:0;margin-top:14px;min-height:45px;justify-content:center}
+#online button:disabled {opacity:.45;cursor:wait}
+#online .trackOptions {display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:12px}
+#online .aside,#onlineStatus,.identity {font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+#onlineStatus:not(:empty) {color:#ffcd81;margin-top:14px}
+#online .share,#online .identity {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;color:#bfccdd}
+#online .share strong {display:block;user-select:all;font:900 italic clamp(22px,5vw,30px) Arial;letter-spacing:.08em;color:var(--acid)}
+#online .identity button {border:0;background:none;min-height:28px;padding:0}
+#online .placing span {overflow-wrap:anywhere}
+#online .placing em {font-size:12px}
+#goals:has(small) {max-width:32vw}
+#goals:has(small) span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#goals:has(small) b {white-space:nowrap}
+#roomCode {text-transform:uppercase;letter-spacing:.09em}
+@media(max-width:1100px){
+ #home nav {gap:.5vw}
+ #home nav button {letter-spacing:0}
+}
+@media(max-width:780px),(max-aspect-ratio:1/1){
+ #home header {height:max(12vh,78px);padding:0 0 36px;align-items:center}
+ #home nav {position:absolute;bottom:0;height:34px;width:100%;left:0;justify-content:space-between}
+ #home nav button {font-size:clamp(9px,2.45vw,12px);padding:0}
+ #home #wallet {margin-left:auto;margin-right:6px}
+ #home #quick,#home #tuning,#home #tracks,#home #contracts {max-height:calc(100dvh - 158px);overflow:auto;top:max(16vh,84px);transform:none}
+}
+@media(max-width:440px){
+ #multiple::before {display:none}
+ #home header .logo {font-size:15px}
+ #online input,#online select {font-size:16px}
+}

@@ -39,7 +39,7 @@ export function mapPainter(canvas,t){
  return racers=>{
   ctx.clearRect(0,0,w,h);ctx.drawImage(base,0,0)
   if(!racers){dot(path[0],'#e2ff2d',11);return}
-  for(const c of [...racers].reverse())dot(t.sample(c.distance,c.offset).pos,c.id?'#ff8057':'#e2ff2d',c.id?6:11)
+  for(const c of [...racers].reverse())if(!c.retired)dot(t.sample(c.distance,c.offset).pos,c.id?'#ff8057':'#e2ff2d',c.id?6:11)
  }
 }
 export function modal(html,buttons,close){
@@ -141,7 +141,7 @@ export function menu(changeCar,resize,audio,backend){
   garage();refresh();changeCar()
  }
  $('carselect').onclick=()=>tab(page===1?0:1)
- document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>tab(i))
+ document.querySelectorAll('nav [data-tab]').forEach((b,i)=>b.onclick=()=>tab(i))
  const next=n=>{if(page===1){$(n>0?'carNext':'carPrev').click();return}s.track=(s.track+n+8)%8;if(page===3)contracts();refresh()}
  $('prev').onclick=()=>next(-1);$('next').onclick=()=>next(1)
  function volume(){
