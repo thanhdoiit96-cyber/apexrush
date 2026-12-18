@@ -1,8 +1,10 @@
 @echo off
 setlocal
-set "BLENDER=%~dp0..\.tools\blender-5.2.5-windows-x64\blender.exe"
+if not defined BLENDER set "BLENDER=%ProgramFiles%\Blender Foundation\Blender 5.3\blender.exe"
+if not exist "%BLENDER%" set "BLENDER=%~d0\Blender Foundation\Blender 5.3\blender.exe"
+if not exist "%BLENDER%" set "BLENDER=%~dp0..\.tools\blender-5.2.5-windows-x64\blender.exe"
 if not exist "%BLENDER%" (
-  echo Blender 5.2.5 was not found in the workspace tools folder.
+  echo Blender not found. Set BLENDER to the full path to blender.exe.
   echo Open your Blender installation and enable MCP for Blender.
   pause
   exit /b 1

@@ -1,3 +1,4 @@
+import fleet from './fleet.json' with {type:'json'}
 export const LM=7, lmPrice=3000
 export function carLocked(profile,index){
  return index===LM&&!profile.lm
@@ -13,7 +14,7 @@ export function career(raw={}){
  return {
   balance:int(raw?.balance),races:int(raw?.races),lm:raw?.lm===true,
   stamps:Array.from({length:8},(_,i)=>int(raw?.stamps?.[i],15)),
-  upgrades:Array.from({length:8},(_,i)=>Object.fromEntries(
+  upgrades:Array.from({length:8+fleet.length},(_,i)=>Object.fromEntries(
    Object.keys(parts).map(k=>[k,int(raw?.upgrades?.[i]?.[k],3)])))
  }
 }

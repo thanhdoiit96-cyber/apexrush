@@ -5,6 +5,7 @@ import {setupOnline} from './online.js'
 import {events,studio,shadow} from './lighting.js'
 import {lights} from './sky.js'
 import {cars,createCar,installEngine} from './cars.js'
+import {prepareCar} from './fleet.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {cinema,collisionLens} from './cinema.js'
 import {createWorld} from './world.js'
@@ -29,7 +30,7 @@ window.addEventListener('unhandledrejection',e=>showError(e.reason))
 let showroom,model,world,road,fx,life,lighting,race,scene,vehicles,radar,ui,backend
 let mode='loading',time=0,angle=.79,dragX=null,camIndex=0,remaining=3,prev=0,lastBeat=4,acc=0
 let frozen='race',snap=true,anim=0
-let online,match,stream,goAt
+let online,match,stream,goAt,rivals
 let display,film,inspect=false,inspectAngle=.18,light,look=0,sway=0,heave=0,bank=0,forkSlope=0
 let camDistance=6.22,camHeight=2.22,inspectMix=0,lastMenuTime=0
 const lens=collisionLens($('impact'))
@@ -52,10 +53,15 @@ function dispose(group){
  group.environment?.dispose()
  resources.forEach(o=>o.dispose?.())
 }
-function changeCar(){
- inspect=false;inspectMix=0;$('inspect').hidden=s.car!==0&&s.car!==LM
+let revision=0
+async function changeCar(){
+ const ticket=++revision
+ await prepareCar(cars[s.car])
+ if(ticket!==revision)return
+ inspect=false;inspectMix=0
  if(model){showroom.remove(model.root);dispose(model.root)}
  model=createCar(s.car,s.tune);showroom.add(model.root)
+ $('inspect').hidden=s.car!==0&&s.car!==LM&&!model.openDoors
 }
 function drawMenu(){
  camera.up.copy(up)
@@ -70,9 +76,10 @@ function drawMenu(){
  inspectMix=T.MathUtils.damp(inspectMix,inspect?1:0,9.6,dt)
  const lid=model.root.getObjectByName('Inspection canopy')
  if(lid)lid.visible=!inspect
+ model.openDoors?.(inspectMix)
  light.intensity=1.37*inspectMix
- $('inspect').textContent=inspect?'Đóng khoang V10':'Mở khoang V10'
- if(inspectMix>.0001){
+ $('inspect').textContent=model.openDoors?(inspect?'Đóng cửa':'Mở cửa cánh bướm'):(inspect?'Đóng khoang V10':'Mở khoang V10')
+ if(!model.openDoors&&inspectMix>.0001){
   const r=Math.max(1,1.5/camera.aspect)
   const t=inspectMix*inspectMix*(3-2*inspectMix)
   const turn=Math.atan2(Math.sin(inspectAngle-theta),Math.cos(inspectAngle-theta))
@@ -83,7 +90,7 @@ function drawMenu(){
  display.draw()
 }
 function initRace(){
- race=new Race(courses[match?.track??s.track],{...cars[s.car],index:s.car},match?.laps??s.laps,s.difficulty,match?{}:s.career.upgrades[s.car])
+ race=new Race(courses[match?.track??s.track],{...cars[s.car],index:s.car},match?.laps??s.laps,s.difficulty,match?{}:s.career.upgrades[s.car],rivals.map(i=>cars[i]))
  if(match){
   race.multiplayer(match.players,match.me)
   stream.attach(race)
@@ -106,8 +113,12 @@ async function start(room=null,network=null){
  const index=room?.track??s.track
  mode='loading';keys.clear();$('boot').hidden=false
  $('boot').querySelector('span').textContent='Đang chuẩn bị đường đua • '+events[index][0]
- audio.start(index,s.car);audio.mute(true)
+ // Multiplayer uses the same grid order as Race.multiplayer, with the local car first.
+ const field=cars.map((_,i)=>(s.car+i+1)%cars.length).filter(i=>i!==s.car&&i!==LM)
+ rivals=room?room.players.filter(p=>p.id!==room.me).map(p=>p.car):[0,2,4,7,9].map(i=>field[i])
+ audio.start(index,s.car,rivals);audio.mute(true)
  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+ await Promise.all([prepareCar(cars[s.car]),...rivals.map(i=>prepareCar(cars[i],true))])
  const t=courses[index],q=s.quality
  scene=new T.Scene()
  lighting=lights(scene,t.id,q,renderer.backend.isWebGPUBackend)
@@ -119,7 +130,13 @@ async function start(room=null,network=null){
  initRace()
  vehicles=race.cars.map(({id:i,player})=>{
   const driver=room?.players.find(p=>p.id===player)
-  const v=i?createCar(driver?.car??(s.car+i)%7,{color:driver?.color??paint[i],spoiler:i%2===0,livery:i===3},true):createCar(s.car,s.tune,false,t.id)
+  const index=i?rivals[i-1]:s.car,spec=cars[index]
+  const tune=i?{
+   color:driver?.color??spec.color??paint[i],
+   spoiler:spec.key?spec.key==='kairo':i%2===0,
+   livery:spec.key?spec.key==='kairo':i===3
+  }:s.tune
+  const v=createCar(index,tune,!!i,t.id)
   const group=new T.Group();group.add(v.root);scene.add(group)
   return {...v,group,shadow:shadow(scene)}
  })
@@ -137,7 +154,7 @@ function home(){
 }
 function restart(){
  keys.clear()
- audio.stop();audio.start(s.track,s.car)
+ audio.stop();audio.start(s.track,s.car,rivals)
  // The effect pool clears when its race clock rolls back.
  initRace()
 }
@@ -261,7 +278,7 @@ function frame(now){
 function bind(){
  addEventListener('resize',resize)
  $('view').onpointerdown=e=>{if(mode==='home'){dragX=e.clientX;e.target.setPointerCapture(e.pointerId)}}
- $('view').onpointermove=e=>{if(dragX!==null){const delta=(e.clientX-dragX)*.008;if(inspect)inspectAngle-=delta;else angle-=delta;dragX=e.clientX}}
+ $('view').onpointermove=e=>{if(dragX!==null){const delta=(e.clientX-dragX)*.008;if(inspect&&!model.openDoors)inspectAngle-=delta;else angle-=delta;dragX=e.clientX}}
  $('inspect').onclick=()=>{inspect=!inspect;drawMenu()}
  $('view').onlostpointercapture=()=>dragX=null
  online=setupOnline({load:start,home,begin(at){
@@ -302,12 +319,12 @@ async function init(){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15
  installEngine((await new GLTFLoader().loadAsync('/vesper.glb')).scene)
- resize();showroom=studio();changeCar()
+ resize();showroom=studio();await changeCar()
  light=new T.PointLight(0xffefdd,0,3);light.position.set(.32,1.84,1.5);showroom.add(light)
  display=cinema(renderer,showroom,camera,-1,s.quality)
  ui=menu(changeCar,()=>{resize();display.dispose();display=cinema(renderer,showroom,camera,-1,s.quality)},audio,backend);bind()
  mode='home';drawMenu();$('boot').hidden=true
- if(params.has('qa')&&(import.meta.env.DEV||!import.meta.env.VITE_APEX_API_URL))window.qa={get mode(){return mode},get race(){return race},get stats(){return {...renderer.info.render,backend}},get canopy(){return model.root.getObjectByName('Inspection canopy')?.visible},get tunnel(){return world?.inTunnel},start,home,drawRace,settings:s,frame}
+ if(params.has('qa')&&(import.meta.env.DEV||!import.meta.env.VITE_APEX_API_URL))window.qa={get mode(){return mode},get race(){return race},get model(){return model},get stats(){return {...renderer.info.render,backend}},get canopy(){return model.root.getObjectByName('Inspection canopy')?.visible},get tunnel(){return world?.inTunnel},start,home,drawRace,settings:s,frame}
  renderer.setAnimationLoop(frame)
 }
 init().catch(showError)

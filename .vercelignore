@@ -9,4 +9,5 @@ cloudflare/
 wrangler.jsonc
 .dev.vars*
 *.cmd
+ApexRush-*.zip
 *.md

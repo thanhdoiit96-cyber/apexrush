@@ -27,7 +27,7 @@ const app=createServer(async (req,res)=>{
     return
   }
   const key=file==='/'?'/index.html':file
-  if(!/^\/(index\.html|light\.glb|gate\.glb|vesper\.glb|assets\/[\w.-]+\.(css|js))$/.test(key)){
+  if(!/^\/(index\.html|light\.glb|gate\.glb|vesper\.glb|fleet\/[a-z0-9-]+\.glb|assets\/[\w.-]+\.(css|js))$/.test(key)){
     res.writeHead(404);res.end();return
   }
   try{

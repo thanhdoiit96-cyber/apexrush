@@ -1,6 +1,7 @@
 import {chromium} from 'playwright-core'
 import {createServer} from 'vite'
 import assert from 'node:assert/strict'
+import {writeFile} from 'node:fs/promises'
 
 const server=await createServer({server:{host:'127.0.0.1',port:5292,strictPort:true}})
 await server.listen()
@@ -39,7 +40,7 @@ try{
  })
  assert.deepEqual(await volumes(),[72,35,86,true])
  await page.click('[data-tab="1"]')
- await page.click('#carPrev')
+ for(let i=0;i<6;i++)await page.click('#carPrev')
  assert.equal(await page.locator('#model').textContent(),'Vesper LM')
  assert.equal(await page.locator('#go svg').count(),1)
  assert.equal(await page.locator('#go').textContent(),'')
@@ -96,6 +97,7 @@ try{
  await wait('count')
  assert.equal(await page.evaluate(()=>qa.race.track.id),1)
  assert.deepEqual(errors,[])
+ await writeFile('evidence/career.json',JSON.stringify({errors,tests:['locked preview','purchase','pause','focus','next stage']},null,2))
  console.log('Settings, locked preview, purchase, pause, keyboard focus and next stage OK')
 }finally{
  await browser?.close()

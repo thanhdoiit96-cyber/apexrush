@@ -2,7 +2,27 @@
 
 Game đua arcade góc nhìn thứ ba cho PC. Đua nhanh với năm đối thủ AI hoặc chọn **Multiple** để đua trực tuyến với 2–4 người. Mỗi đường có hai lối tắt, một nhánh nạp nitro, hai dốc nhảy, các mốc cứu xe và bản đồ nhỏ. Chọn 1–3 vòng và ba độ khó trong phần cài đặt. Thành tích vòng nhanh nhất, xe, tùy chỉnh và thiết lập được lưu trên trình duyệt theo địa chỉ truy cập.
 
+## Bộ xe mới trong Garage
+
+Garage có 13 xe. Chọn xe số 09–13 để lái ngay. Mỗi xe mới ghi nhớ ngoại hình riêng trên trình duyệt. [Thư viện ảnh ngoại tuyến](evidence/fleet/Apex-Rush.html) có bảng thiết kế, 9 góc chụp từ mô hình 3D, garage và đường đua cho từng xe.
+
+| Xe | Đặc điểm | Tệp Blender |
+|---|---|---|
+| 09 · AUREX V12 R | Cam đồng, khoang V12 dưới kính, mâm trước 20 và sau 21 inch | [aurex.blend](tools/fleet/aurex.blend) |
+| 10 · VORTEX X9 | Mở cửa cánh bướm trong garage, cánh gió tự động, ba ống xả giữa | [vortex.blend](tools/fleet/vortex.blend) |
+| 11 · FERRON GT8 | Đỏ ngọc trai, mâm vàng năm chấu, hai ống xả đặt cao | [ferron.blend](tools/fleet/ferron.blend) |
+| 12 · KAIRO R34X | Nắp carbon, khung chống lật, ốp vòm bánh tháo được | [kairo.blend](tools/fleet/kairo.blend) |
+| 13 · ZENITH E-X | Xe điện một cấp, mui kính, đèn hậu liền dải, không có ống xả | [zenith.blend](tools/fleet/zenith.blend) |
+
+[Thông số xe](src/fleet.json) dùng đơn vị mét. Các chỉ số tốc độ, tăng tốc và độ bám là giá trị cân bằng trong game. Năm xe dùng hệ treo, vật liệu sơn, hiệu ứng va chạm và âm thanh tổng hợp của Apex Rush. Mâm của từng xe mới có ba lựa chọn hoàn thiện bề mặt. Bảng thiết kế và mô hình 3D có thể khác nhau ở các chi tiết như khe gió, cản và nội thất.
+
+Từ thư mục gốc, chạy `blender -b --factory-startup --python-exit-code 1 -P tools/fleet/build.py` với Blender 5.3 để tạo lại năm tệp trong `tools/fleet` và hai mức chi tiết GLB mỗi xe trong `public/fleet`. Lệnh này ghi lại các tệp cùng tên. Sau đó chạy `node tools/vehicle-v2-check.mjs` và `npm run build`. Dùng `node tools/fleet/windows.mjs` sau khi có thư viện ảnh để kiểm tra bản Windows với Edge.
+
+Khi máy chủ phát triển chạy ở cổng 5188, dùng `node tools/fleet/review.mjs all`, `node tools/fleet/review.mjs race` và `node tools/fleet/review.mjs race gl`. Chạy `node tools/fleet/gallery.mjs` để ghép ảnh chụp và năm bảng thiết kế `evidence/fleet/*-design.png` vào một tệp HTML. Ảnh chụp đường đua chỉ kiểm tra giai đoạn xuất phát.
+
 ## Multiple và Vercel
+
+Khi phát hành bộ xe mới, áp dụng [migration D1 0003](cloudflare/migrations/0003_fleet.sql) trước khi đưa Worker và bản giao diện mới lên máy chủ. Bảng kết quả cũ chỉ chấp nhận mã xe 0–7. Migration giữ lại kết quả cũ và cho phép mã xe đến 12.
 
 Xem [hướng dẫn triển khai Vercel, Cloudflare D1 và đăng nhập](DEPLOY.md). Chọn **Multiple → Tạo phòng** hoặc **Multiple → Join**. Đăng nhập bằng email để chơi online. Game ghi nhớ đăng nhập trên cùng trình duyệt tối đa 30 ngày. Chủ phòng chọn đường đua và số vòng. **Join** hiển thị tối đa ba phòng công khai còn chỗ, cập nhật mỗi 10 giây. Bấm **Vào** để tham gia ngay. Nếu muốn đua riêng, đặt mật khẩu rồi gửi ID phòng và mật khẩu cho bạn bè. Chế độ online đua không va chạm giữa các xe, tách riêng khỏi phần thưởng và nâng cấp chơi đơn.
 
@@ -57,7 +77,7 @@ Sau khi dựng game và chạy các bài kiểm tra, dùng `node tools/package-w
 
 Xem [garage](evidence/garage.jpg), [khoang V10](evidence/engine.jpg), [tám chặng](evidence/tracks.jpg), [dốc nhảy](evidence/ramps.jpg), [nhánh nitro](evidence/charge.jpg), [đường hầm](evidence/tunnel.jpg), [nhào lộn](evidence/stunt.jpg) và [vòng đua Tokyo](evidence/live.jpg).
 
-- `npm test` kiểm tra mô phỏng, `node tools/vehicle-v2-check.mjs` kiểm tra chuyển động bánh, biến dạng và phục hồi lưới của bảy mẫu xe ở hai mức chi tiết.
+- `npm test` kiểm tra mô phỏng, `node tools/vehicle-v2-check.mjs` kiểm tra chuyển động bánh, biến dạng và phục hồi lưới của 13 mẫu xe ở hai mức chi tiết.
 - Chạy dev server trước `node tools/audio-check.mjs`. Bài đo [tín hiệu](evidence/audio-v2.json) cần các mô-đun nguồn ở cổng 5188.
 - Với máy chủ bản dựng 5189, dùng `node tools/features.mjs` để kiểm tra [các tình huống riêng](evidence/features.json). Bài này chủ động đặt xe tại các điểm kiểm tra và tạo va chạm thử. `node tools/options.mjs` kiểm tra [thiết lập](evidence/options.json). `node tools/lap.mjs` chạy [một vòng liên tục](evidence/lap.json) với phím mô phỏng.
 - Bài review tám chặng lấy mẫu ngắn ở lưới xuất phát, dịch xe tới dốc bằng API kiểm thử rồi tăng tốc mô phỏng tới bảng kết quả. Không suy ra tốc độ cả vòng từ các mẫu này. Thêm `?gl` vào địa chỉ chơi để ép WebGL 2.

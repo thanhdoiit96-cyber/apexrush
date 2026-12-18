@@ -23,7 +23,7 @@ export function drivetrain(stats={},id=0,difficulty=1,upgrades={}){
   const accel=id?10.9+difficulty*1.69+id*.46:(4.6+.112*(stats.accel??90))*(1+.03*engine)
   const grip=id?.968+.013*id:(.637+.0044*(stats.handling??90))*(1+.035*tires)
   const base=(stats.axles?stats.axles[1]-stats.axles[0]:1.2)*(stats.length??4.6)*.5
-  return {mass,front,cg,base,track:(stats.width??1.98)*.84,cd,cl,top,accel,grip,
+  return {mass,front,cg,base,track:stats.tracks?(stats.tracks[0]+stats.tracks[1])/2:(stats.width??1.98)*.84,cd,cl,top,accel,grip,
     boostForce:17.2*(1+.05*boost),boostDrain:.27*(1-.04*boost),
     electric:type==='Electric', spring:(type==='Track Racing'?21.8:18.4)*Math.sqrt(1430/mass)}
 }

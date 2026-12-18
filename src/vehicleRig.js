@@ -51,6 +51,7 @@ export function suspension(root,body,wheels,R,low,finish,spokes){
       const blur=new T.Mesh(disk,blurMat)
       blur.name='Spoke speed envelope'
       blur.position.x=w.side*.166
+      blur.scale.setScalar((w.radius??R)/R)
       blur.rotation.y=Math.PI/2
       w.spin.add(blur)
       w.blur=blur
@@ -80,18 +81,18 @@ export function suspension(root,body,wheels,R,low,finish,spokes){
     if(blurMat)blurMat.opacity=wheelBlur*.9
     wheels.forEach((w,i)=>{
       const {hub,spin,frontWheel:front,side:s}=w
-      const z=w.z,track=tracks[i]
+      const z=w.z,track=tracks[i],radius=w.radius??R
       const current=travel[(front?0:2)+(s===1?1:0)]
       const angle=state.tireAngle??steer*(drift?-.27:.31)
       const rotating=front?-angle/(1-.24*s*angle):0
       const axleRate=(1+s*rotating*.092)*(front?1:1+slip*.22)
-      spin.rotation.x=(spin.rotation.x-speed*dt*axleRate/R)%(2*PI)
+      spin.rotation.x=(spin.rotation.x-speed*dt*axleRate/radius)%(2*PI)
       if(w.blur)w.blur.visible=wheelBlur>.005
-      lower.set(s*.335,R-.11,z).applyMatrix4(body.matrix)
-      upper.set(s*.421,R+.12,z).applyMatrix4(body.matrix)
+      lower.set(s*.335,radius-.11,z).applyMatrix4(body.matrix)
+      upper.set(s*.421,radius+.12,z).applyMatrix4(body.matrix)
       // Keep the contact patch on the road. In flight, free rebound is
       // measured relative to the lifted sprung mass instead.
-      const y=R-.11+(jump?current-compression:0)
+      const y=radius-.11+(jump?current-compression:0)
       const arm=track-.19-.335
       const x=lower.x+s*sqrt(max(0,arm*arm-(y-lower.y)**2))
       ball.set(x,y,z)

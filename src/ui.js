@@ -107,6 +107,18 @@ export function menu(changeCar,resize,audio,backend){
   }
   return '<p class="aside">Mức tăng mỗi cấp cho xe này. Số dư <b>'+credits(bank.balance)+'</b></p>'+buttons+unlock
  }
+ function chooseCar(index){
+  s.finishes??={}
+  const slot=i=>cars[i].key??'classic'
+  s.finishes[slot(s.car)]={...s.tune}
+  s.car=index
+  const car=cars[index]
+  s.tune={...(s.finishes[slot(index)]??{
+   color:car.color??palette[0],caliper:car.caliper??'#e82238',flame:'#00ddff',wheels:0,
+   finish:['ferron','zenith'].includes(car.key)?'pearl':'metallic',
+   spoiler:['vortex','kairo','zenith'].includes(car.key),livery:car.key==='kairo',kit:true
+  })}
+ }
  function garage(){
   const car=cars[s.car],o=s.tune
   const opts=(key,values,labels)=>values.map((v,i)=>'<button aria-label="'+key+' '+v+'" data-set="'+key+'" data-value="'+v+'" class="'+(labels?'':'chip ')+(o[key]===v?'on':'')+'" '+(labels?'':'style="--swatch:'+v+'"')+'>'+(labels?labels[i]:'')+'</button>').join('')
@@ -115,10 +127,11 @@ export function menu(changeCar,resize,audio,backend){
    '<div class="garageTabs"><button data-panel="paint" aria-pressed="'+!upgrading+'">Ngoại hình</button><button data-panel="power" aria-pressed="'+upgrading+'">Nâng cấp</button></div>'
   if(upgrading){$('tuning').innerHTML=head+upgradeList();return}
   $('tuning').innerHTML=head+(selectedCarLocked()?'<button class="choice" data-panel="power">Mở khóa xe <small>'+credits(lmPrice)+'　❯</small></button>':'')+
-  row('Màu sơn',opts('color',palette))+row('Bề mặt',opts('finish',['metallic','matte','pearl'],['Kim loại','Lì','Ngọc trai']))+
-  row('Mâm xe',opts('wheels',[0,1,2],['01','02','03']))+row('Kẹp phanh',opts('caliper',palette.slice(0,6)))+
-  row('Cánh gió',car.type==='Track Racing'?'Cố định':opts('spoiler',[false,true],['Tắt','Bật']))+row('Tem đua',opts('livery',[false,true],['Tắt','Bật']))+
-  row('Nitro',opts('flame',['#00ddff','#ff6309','#ab68ff']))
+  row('Màu sơn',opts('color',car.key?[car.color,...palette.slice(1)]:palette))+row('Bề mặt',opts('finish',['metallic','matte','pearl'],['Kim loại','Lì','Ngọc trai']))+
+  row('Mâm xe',opts('wheels',[0,1,2],['01','02','03']))+row('Kẹp phanh',opts('caliper',car.key?[car.caliper,...palette.slice(1,6)]:palette.slice(0,6)))+
+  row('Cánh gió',['zenith','vortex'].includes(car.key)?'Tự động':car.type==='Track Racing'?'Cố định':opts('spoiler',[false,true],['Tắt','Bật']))+row('Tem đua',opts('livery',[false,true],['Tắt','Bật']))+
+  (car.key==='zenith'?'':row('Nitro',opts('flame',['#00ddff','#ff6309','#ab68ff'])))+
+  (car.key==='kairo'?row('Ốp vòm bánh',opts('kit',[false,true],['Tháo','Lắp'])):'')
  }
  function tab(n){
   page=n;['quick','tuning','tracks','contracts'].forEach((id,i)=>$(id).hidden=n!==i)
@@ -145,15 +158,15 @@ export function menu(changeCar,resize,audio,backend){
    modal('<div class="eyebrow">'+(key==='lm'?'Xe mới':cars[s.car].name)+'</div><br><h3>'+name+'</h3><p>Chi '+credits(item.cost)+' · Còn '+credits(bank.balance-item.cost)+'</p>',[
     ['Xác nhận',()=>{
      if(!purchase(bank,s.car,key))return
-     if(key==='lm'){s.car=LM;changeCar()}
+     if(key==='lm'){chooseCar(LM);changeCar()}
      garage();refresh()
     },'primary'],['Hủy',()=>{}]])
    return
   }
   if(b.dataset.set){
    const {set:k,value:v}=b.dataset
-   s.tune[k]=k==='wheels'?+v:['spoiler','livery'].includes(k)?v==='true':v
-  }else s.car=(s.car+(b.id==='carNext'?1:-1)+cars.length)%cars.length
+   s.tune[k]=k==='wheels'?+v:['spoiler','livery','kit'].includes(k)?v==='true':v
+  }else chooseCar((s.car+(b.id==='carNext'?1:-1)+cars.length)%cars.length)
   garage();refresh();changeCar()
  }
  $('carselect').onclick=()=>tab(page===1?0:1)

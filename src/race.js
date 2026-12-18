@@ -28,7 +28,7 @@ function newCar(i,track) {
 }
 
 export class Race {
-  constructor(track,carStats = {},laps = 1,difficulty = 1,upgrades = {}) {
+  constructor(track,carStats = {},laps = 1,difficulty = 1,upgrades = {},rivals = []) {
     this.track = track
     this.laps = Math.max(1,Math.floor(laps))
     this.time = 0
@@ -36,7 +36,10 @@ export class Race {
     this.cars = Array.from({length:6},(_,i)=>newCar(i,track))
     const types=['Hypercar','Street Sports','Muscle','Supercar','Track Racing','Concept','Electric']
     const index=carStats.index??Math.max(0,types.indexOf(carStats.type))
-    this.specs=this.cars.map(c=>drivetrain(c.id?{type:types[(index+c.id)%7]}:carStats,c.id,this.difficulty,upgrades))
+    this.specs=this.cars.map(c=>{
+      const stats=c.id?rivals[c.id-1]??{type:types[(index+c.id)%types.length]}:carStats
+      return drivetrain(stats,c.id,this.difficulty,upgrades)
+    })
     this.top=this.specs[0].top
     this.accel=this.specs[0].accel
     this.control=this.specs[0].grip

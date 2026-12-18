@@ -1,6 +1,8 @@
 // Web Audio synthesis. All buffers are generated locally from oscillators
 // and seeded noise. No external recordings, impulses or music tracks.
+import fleet from './fleet.json' with {type:'json'}
 import {materials, podium, raceTheme} from './audio-design.js'
+const voiceIndex=index=>fleet[index-8]?.sound??index%7
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v))
 const gain = (ctx, value, output) => {
   const node = ctx.createGain()
@@ -130,7 +132,7 @@ export class AudioEngine {
     set(this.effects.gain, this.volumes.effects, now, .015)
   }
 
-  start(trackId, carIndex = 0) {
+  start(trackId, carIndex = 0, rivals = []) {
     if (!globalThis.AudioContext) return
     this.stop()
     const ctx = this.ctx ??= new AudioContext({latencyHint: 'interactive'})
@@ -143,7 +145,8 @@ export class AudioEngine {
     this.launched = false
     this.paused = false
     this.track = trackId
-    this.electric = carIndex === 6
+    const sound=voiceIndex(carIndex)
+    this.electric = sound === 6
     this.sources = new Set()
     this.active = true
     this.offset = 0
@@ -204,7 +207,7 @@ export class AudioEngine {
     this.diffuse = gain(ctx, 0, this.effects)
     this.bus.connect(absorption).connect(reverb).connect(this.diffuse)
 
-    this.motor = this.voice(engineWave(ctx, carIndex % 7), 9, .13, 'lowpass', 700)
+    this.motor = this.voice(engineWave(ctx, sound??0), 9, .13, 'lowpass', 700)
     this.bass = this.voice('sine', 38, .05)
     this.whine = this.voice('sine', 180, 0)
     this.intake = this.voice(null, 0, 0, 'bandpass', 400, 2)
@@ -224,7 +227,7 @@ export class AudioEngine {
       this.voice(null, 0, .043, 'bandpass', this.space[1], .75, side * .83, this.dry)
     ])
     this.rivals = Array.from({length: 5}, (_, i) => {
-      const model = (carIndex + i + 1) % 7
+      const model = voiceIndex(rivals[i]??((carIndex+i+1)%7))
       const panner = spatial(ctx, this.bus, 4)
       const engine = this.voice(engineWave(ctx, model), 9, 0, 'lowpass', 800, .6, undefined, panner)
       const tires = this.voice(null, 0, 0, 'bandpass', 1560, 1, undefined, panner)

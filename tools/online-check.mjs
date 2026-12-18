@@ -67,7 +67,7 @@ try{
  await a.setViewportSize({width:980,height:600})
  await a.click('#exitOnline')
  await a.click('[data-tab="1"]')
- await a.click('#carPrev')
+ for(let i=0;i<6;i++)await a.click('#carPrev')
  await a.click('#multiple')
  await a.click('#online form button[type=submit]')
  await a.waitForFunction(()=>document.getElementById('onlineStatus')?.textContent.includes('mở khóa'))

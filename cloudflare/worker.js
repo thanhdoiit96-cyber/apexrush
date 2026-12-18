@@ -91,7 +91,7 @@ async function handle(request,env,headers,origin){
   if(!(await env.LIMITER.limit({key:'room:'+user.id})).success)return fail('limit')
   const {alias_name:name,passphrase:pass,model,paint}=body
   if(typeof name!=='string'||!name.trim()||!/^[-\p{L}\p{N}\p{M} ._]{1,18}$/u.test(name)||
-    typeof pass!=='string'||pass.length>24||!Number.isInteger(model)||model<0||model>7||
+    typeof pass!=='string'||pass.length>24||!Number.isInteger(model)||model<0||model>12||
     typeof paint!=='string'||!/^#[a-f\d]{6}$/i.test(paint))return fail('fields')
  }
  // Only an authenticated identity can be passed to the room. Never forward the session or email.

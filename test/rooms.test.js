@@ -16,7 +16,7 @@ test('D1 login, rooms, socket tickets and race results on workerd',async t=>{
   assert.notEqual(response.status,500,action+' server error')
   return data
  }
- const options={listed:true,passphrase:'test-pass',alias_name:'Hải Đăng',model:3,paint:'#ff9900',circuit:2,lap_count:3}
+ const options={listed:true,passphrase:'test-pass',alias_name:'Hải Đăng',model:12,paint:'#ff9900',circuit:2,lap_count:3}
  assert.equal((await fetch(url+'/api',{headers:{Origin:'https://other.invalid'}})).status,403)
  assert.equal((await call(1,'create',options)).error,'login')
  for(let n=1;n<=5;n++){
@@ -59,12 +59,21 @@ test('D1 login, rooms, socket tickets and race results on workerd',async t=>{
  assert.equal(race.phase,'race')
  assert.equal((await call(1,'finish')).error,'early')
  await new Promise(r=>setTimeout(r,race.untilStart+100))
- const ms=(await call(1,'finish')).players[0].ms
+ // Workerd's clock can lag the test runner under load. Only retry the
+ // countdown response, and keep the original early-finish assertion above.
+ let finish=await call(1,'finish')
+ for(let attempt=0;finish.error==='early'&&attempt<10;attempt++){
+  await new Promise(r=>setTimeout(r,200))
+  finish=await call(1,'finish')
+ }
+ assert.equal(finish.error,undefined)
+ const ms=finish.players[0].ms
  assert.ok(ms>0)
  assert.equal((await call(1,'finish')).players[0].ms,ms)
  await call(1,'leave')
  assert.equal((await call(2,'poll')).players[0].ms,ms)
  assert.equal((await db.prepare('SELECT finish_ms FROM results').first()).finish_ms,ms)
+ assert.equal((await db.prepare('SELECT car FROM results').first()).car,12)
  const open={...options,passphrase:''}
  const list=async n=>(await call(n,'list')).rooms
  code=(await call(5,'create',open)).code

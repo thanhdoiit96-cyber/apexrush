@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {fleet,assemble,templateFor} from './fleet.js'
 import {MeshPhysicalNodeMaterial} from 'three/webgpu'
 import {uniform,texture,vec2,mix as blend,positionLocal} from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -18,7 +19,8 @@ export const cars = [
   {name:'Kestrel GT',type:'Track Racing',speed:87,accel:86,handling:98,length:4.49,width:2.04,axles:[-.61,.61],roof:1.21,cabin:[-.48,.63],rise:.04,bulge:.06,tail:.8},
   {name:'Lyra X',type:'Concept',speed:95,accel:96,handling:79,length:4.79,width:2.05,axles:[-.635,.635],roof:1.105,cabin:[-.67,.77],rise:-.045,bulge:.055,tail:.72},
   {name:'Flux E6',type:'Electric',speed:85,accel:99,handling:86,length:4.75,width:1.96,axles:[-.63,.62],roof:1.36,cabin:[-.56,.79],rise:.04,bulge:0,tail:.91},
-  {name:'Vesper LM',type:'Track Racing',speed:99,accel:96,handling:97,length:4.62,width:2.09,axles:[-.63,.61],roof:1.112,cabin:[-.635,.53],rise:-.019,bulge:.074,tail:.814}
+  {name:'Vesper LM',type:'Track Racing',speed:99,accel:96,handling:97,length:4.62,width:2.09,axles:[-.63,.61],roof:1.112,cabin:[-.635,.53],rise:-.019,bulge:.074,tail:.814},
+  ...fleet
 ]
 const {sin,cos,PI,sqrt,abs,max,min,pow}=Math
 const vec=(...args)=>new T.Vector3(...args)
@@ -124,12 +126,13 @@ const seq=(n,fn)=>Array.from({length:n+1},(_,i)=>fn(i/n))
 
 export function createCar(index=0,options={},low=false,course=-1){
   const spec=cars[index]??cars[0],{length,width,axles,roof,cabin,rise,bulge,tail}=spec
+  if(spec.key)options={color:spec.color,caliper:spec.caliper,finish:['ferron','zenith'].includes(spec.key)?'pearl':'metallic',...options}
   const {color='#ff5708',finish='metallic',livery=false,wheels=0,spoiler=false,caliper='#ef3026',flame='#3cd9ff'}=options
   const root=new T.Group(),body=new T.Group(),wheelsData=[],jets=[]
   root.name=spec.name;body.name='Sprung chassis';root.add(body)
   const {add,grid,tube,bar,box,batch}=build(body)
   const L=length/2,W=width/2,R=index===2?.352:index===1?.323:.339
-  const lm=index===7,muscle=index===2,track=index===4||lm,concept=index===5,electric=index===6
+  const lm=index===7,muscle=index===2,track=index===4||lm,concept=index===5,electric=spec.type==='Electric'
   const vesper=index===0||lm,hasEngine=vesper&&!low&&!!engineAssembly
   const N=low?40:140,K=low?9:30
   const matte=finish==='matte'
@@ -164,6 +167,24 @@ export function createCar(index=0,options={},low=false,course=-1){
   const white=standard('Headlamps',0xb9ddff,.15,.19,{emissive:0xbaddff,emissiveIntensity:3})
   const red=standard('Tail LEDs',0x52020a,.18,.35,{emissive:0xff0010,emissiveIntensity:.99})
   red.toneMapped=false
+  if(spec.key){
+    const wheelMat=standard('Forged rims',[spec.rim,0x282e3a,0xd3aa62][wheels]??spec.rim,.81,.26)
+    const rotor=standard('Ventilated rotor',0x504e49,.69,.42)
+    const glazing=new T.MeshPhysicalMaterial({color:0x344658,roughness:.105,metalness:.24,clearcoat:1,envMapIntensity:1.27,
+      transparent:true,opacity:low?.93:.74,side:T.DoubleSide,depthWrite:false})
+    glazing.name='Tinted canopy'
+    const template=templateFor(spec,low)
+    if(!template)throw Error('Missing geometry for '+spec.name)
+    const vent=standard('Perforated intake',0x595d65,.47,.53,low?{}:{map:maps.grille})
+    const rig=assemble(template,spec,root,body,low,options,{
+      Paint:paint,Void:vent,Glass:glazing,Rim:wheelMat,Rotor:rotor,Rubber:rubber,Carbon:carbon,
+      White:white,Red:red,Caliper:standard('Caliper',caliper,.34,.26)
+    })
+    for(const [x,y] of spec.ports)jets.push([x,y,L])
+    const car=animateCar({root,body,wheelsData:rig.wheels,R:spec.tires[0][1],low,wheelMat,wheels,rotor,paint,
+      flame,jets,length,width,red,white,raceFinish,residue,dusty,salt,matte,electric,actuate:rig.actuate})
+    return {...car,openDoors:rig.openDoors}
+  }
   const stripe=standard('Race stripe',0xf1f2ec,.35,.24)
   const gold=lm?standard('Satin champagne',0xfbc967,.74,.26):null
   const half=curve([[-1,muscle?.88:concept?.62:.74],[-.955,.862],[-.87,.965],[axles[0],1],[-.045,.956-bulge],[axles[1],1.015],[.855,.996],[.961,.963],[1,muscle?.934:.876]])
@@ -616,6 +637,12 @@ export function createCar(index=0,options={},low=false,course=-1){
     w.batch()
     wheelsData.push({hub,spin,frontWheel,side:s,z:t*L})
   }
+  return animateCar({root,body,wheelsData,R,low,wheelMat,wheels,rotor,paint,flame,jets,length,width,
+    red,white,raceFinish,residue,dusty,salt,matte,electric})
+}
+
+function animateCar({root,body,wheelsData,R,low,wheelMat,wheels,rotor,paint,flame,jets,length,width,
+  red,white,raceFinish,residue,dusty,salt,matte,electric,actuate}){
   const glow=new T.Group()
   const wisps=pixels(64,(x,y)=>{
     const t=y/63,angular=sin(x*PI/8+t*5)+sin(x*PI/4-t*7)*.5
@@ -649,6 +676,7 @@ export function createCar(index=0,options={},low=false,course=-1){
   function update(dt,state={}){
     const {speed=0,steer=0,brake=false,drift=false,nitro=false,damage=0,landing=0,time=0}=state
     animate(dt,state)
+    actuate?.(dt,state)
     if(scar)scar(state)
     const pressure=state.brakePressure??(brake?1:0)
     heat=clamp(heat+dt*(pressure*speed*.016-(.105+.0019*speed)*heat))
