@@ -12,7 +12,7 @@ export function cinema(renderer,scene,camera,id,quality){
  const layer=pass(scene,camera,{samples:4})
  const color=layer.getTextureNode('output')
  const depth=layer.getTextureNode('depth')
- const bloomPass=bloom(color.min(4),studio?.16:night?.27:.14,.39,.83)
+ const bloomPass=bloom(color.min(4),studio?.108:night?.235:.117,.36,.91)
  const ambient=ao(depth,null,camera)
  ambient.resolutionScale=studio&&quality===2?1:studio||quality===2?.75:.5
  ambient.samples.value=quality===2?(studio?24:16):9
@@ -88,8 +88,11 @@ export function cinema(renderer,scene,camera,id,quality){
  }
  const hdr=image.add(bloomPass.rgb)
  const lum=hdr.dot(vec3(.2126,.7152,.0722))
- const grade=mix(vec3(.88,.98,1.065),vec3(1.06,1.022,.986),lum.smoothstep(.019,.55))
- const film=mix(vec3(lum),hdr,studio?.96:.92).mul(grade).mul(r2.mul(-.52).add(1))
+ // Apply contrast to luminance in linear light. Preserve hue on bright paint
+ // and keep dark trim legible before the display's ACES shoulder.
+ const grade=mix(vec3(.94,.992,1.045),vec3(1.046,1.014,.976),lum.smoothstep(.028,.68))
+ const contrast=lum.add(.018).div(.198).pow(studio?.074:.052).clamp(.86,1.085)
+ const film=mix(vec3(lum),hdr,studio?.998:.97).mul(grade).mul(contrast).mul(r2.mul(-.48).add(1))
  pipe.outputNode=vec4(film,1)
  const key=scene.children.find(n=>n.isDirectionalLight)
  return {

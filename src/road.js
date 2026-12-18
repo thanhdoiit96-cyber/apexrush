@@ -55,7 +55,7 @@ function paving(id,q) {
   const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const n=q===0?512:1024, h=n*2
   const wet=id===0,ice=id===2,stones=id===3
-  const palette=[[34,40,52],[75,70,64],[103,128,146],[96,90,85],[61,65,69],[56,58,63],[73,74,78],[62,67,73]][id]
+  const palette=[[39,43,50],[82,75,68],[106,127,139],[107,96,83],[74,76,76],[71,71,70],[78,78,76],[67,70,72]][id]
   const maps=Array.from({length:wet?4:3},()=>new Uint8Array(n*h*4))
   const base=maps[0],rma=maps[1],norm=maps[2],glow=maps[3]
   const strips=Array.from({length:38},(_,i)=>({
@@ -97,13 +97,16 @@ function paving(id,q) {
       const verge=clamp((Math.abs(u-.5)-.371+mottled*.057)*10)
       const climate=verge*(ice?97:id===7?24:id===1?31:id===5?37:0)
       const frozen=ice?(1-pool)*19:0
-      const p=aggregate+42*a+19*b+9*fragments+(wet||ice?14:10)*mottled-wear[x]+frozen
+      const edge=clamp((Math.abs(u-.5)-.45)*22)
+      const grooved=id===4&&y%(h/8)<3
+      const p=aggregate+32*a+12*b+10*fragments+(wet||ice?14:8)*mottled-wear[x]*.73+frozen
+        -edge*(wet?8:16)-(grooved?27:0)
       const smooth=wet?1-pool*.86:ice?.55:1
       for(let c=0;c<3;c++)base[t+c]=clamp(palette[c]+p+(ice?climate:climate*(1-c*.32))-(wet?pool*9:0),3,255)
       norm[t]=127+(a*55+fragments*12)*smooth
       norm[t+1]=127+(b*57+fragments*20)*smooth
       norm[t+2]=252
-      const finish=wet?136-pool*104:ice?151-pool*77:206+spots*21
+      const finish=wet?136-pool*104:ice?151-pool*77:stones?173+spots*32:190+spots*23
       rma[t]=rma[t+1]=rma[t+2]=clamp(finish+a*47*smooth-wear[x]*1.35+verge*24,26,255)
       if(stones){
         // Uneven Istrian stone pavers. The staggered mortar and rounded
@@ -176,9 +179,9 @@ function paving(id,q) {
   const chip=texture(asphalt.grainMap,world.mul(.358)).r
   const large=texture(asphalt.grainMap,world.mul(.0215)).g
   const close=positionWorld.distance(cameraPosition).smoothstep(6,38).oneMinus()
-  const response=chip.sub(.48).mul(.94).mul(close).add(large.sub(.45).mul(.46)).add(1)
+  const response=chip.sub(.48).mul(.6).mul(close).add(large.sub(.45).mul(.24)).add(1)
   asphalt.colorNode=texture(tex[0]).rgb.mul(response)
-  asphalt.roughnessNode=texture(tex[1]).g.add(chip.sub(.48).mul(.135)).clamp(.085,1)
+  asphalt.roughnessNode=texture(tex[1]).g.add(chip.sub(.48).mul(.19)).add(large.sub(.45).mul(.095)).clamp(.085,1)
   return asphalt
 }
 
@@ -273,8 +276,13 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
     grime.addColorStop(0,'#100e0911');grime.addColorStop(.47,'#100e0900');grime.addColorStop(1,'#100e09a0')
     g.fillStyle=grime;g.fillRect(0,0,w,h)
   },true)
-  const concrete=new T.MeshStandardMaterial({vertexColors:true,map:cement,bumpMap:cement,bumpScale:.014,roughness:.76,metalness:.11,side:T.DoubleSide})
-  const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.32,metalness:.67,side:T.DoubleSide})
+  const concrete=new T.MeshStandardMaterial({vertexColors:true,map:cement,bumpMap:cement,bumpScale:.024,roughness:.89,metalness:.025,side:T.DoubleSide})
+  const metal=new MeshStandardNodeMaterial({vertexColors:true,roughness:.32,metalness:.77,side:T.DoubleSide})
+  // Zinc mottling and oxidation in world space, continuous across rail sections.
+  const zinc=texture(asphalt.grainMap,vec2(positionWorld.x.add(positionWorld.z.mul(.67)),positionWorld.y.mul(3).add(positionWorld.z.mul(.11))))
+  const dirt=texture(asphalt.grainMap,positionWorld.xz.mul(.19)).g
+  metal.colorNode=vec3(zinc.r.mul(.32).add(.71)).mul(dirt.mul(.29).add(.76))
+  metal.roughnessNode=zinc.g.mul(.27).add(dirt.mul(.13)).add(id===0?.15:.23)
   const paintMat=new MeshStandardNodeMaterial({vertexColors:true,roughness:.56,metalness:.02,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,alphaTest:.27})
   const grain=texture(asphalt.grainMap,positionWorld.xz.mul(.79))
   const speck=texture(asphalt.grainMap,positionWorld.xz.mul(.123)).g
@@ -502,6 +510,15 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
     const a=anchor(d)
     for(const s of [-1,1]){
       const x=s*boundary(a,s)
+      if(quality&&d%9===0){
+        // Expansion covers, recessed rail fasteners and amber road studs.
+        if(!urban){
+          model(cube,steel,a,x+s*.014,.67,0,.021,.38,.24,0x9b9fa1)
+          for(const y of [.535,.796])model(cube,matte,a,x-s*.004,y,0,.027,.044,.046,0x4a4c4b)
+        }
+        model(cube,matte,a,x-s*.66,.019,0,.126,.033,.224,0x393735)
+        model(cube,lit,a,x-s*.66,.034,.064,.091,.024,.062,id===2?0xffb948:0xffe8a4)
+      }
       if(!urban)model(cube,steel,a,x+s*.22,.46,0,.16,.92,.17,0x676f78)
       if(quality>0){
         if(!urban){
@@ -539,6 +556,8 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
     }
   }
   const renderGroups=[]
+  // Plain road surface for the car probe, without the wet-road mirror pass.
+  const reflectedRoad=new T.MeshBasicMaterial({color:id===0?0x161b2a:0x45484b})
   for(const {mat,chunk,verts,idx,rgb,uv} of batches.values()){
     const g=new T.BufferGeometry()
     g.setIndex(idx)
@@ -547,6 +566,11 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
     if(rgb.length)g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
     g.computeVertexNormals()
     const mesh=new T.Mesh(g,mat);mesh.receiveShadow=true;group.add(mesh)
+    if(quality&&mat===asphalt){
+      const surface=new T.Mesh(g,reflectedRoad)
+      surface.layers.set(2)
+      mesh.add(surface)
+    }
     renderGroups.push({mesh,d:(chunk+.5)*length/chunks})
   }
   for(const p of parts.values()){

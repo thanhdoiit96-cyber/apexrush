@@ -69,7 +69,36 @@ export function facade(kind,rng) {
       if(row%8===0){g.fillStyle=night?'#060d19':'#7396ad';g.fillRect(0,y,w,5)}
     }
   })
-  return new T.MeshStandardMaterial({map:tex,emissiveMap:night?tex:null,emissive:night?0xffffff:0,emissiveIntensity:.9,roughness:historic?.9:.39,metalness:historic?0:.3})
+  // Recess the glass independently of its colour, so a lit room doesn't
+  // turn into a protruding patch on a tower. R = height, G = roughness.
+  const g=tex.image.getContext('2d'),w=tex.image.width,h=tex.image.height
+  const pixels=g.getImageData(0,0,w,h),data=pixels.data,relief=new Uint8Array(data.length)
+  let seed=9157+kind
+  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const streaks=Float32Array.from({length:w},()=>rnd()**6)
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const k=(y*w+x)*4,dx=x%128-64,dy=y%256-108
+    const edge=historic?Math.max(Math.hypot(dx,Math.min(0,dy))-30,dy-84):
+      Math.max(Math.abs(x%32-16)-14,Math.abs(y%32-14)-12)
+    const pane=edge<0
+    const grain=rnd()-.5
+    const reveal=Math.min(1,Math.max(0,(edge+3)/4))
+    const stain=historic?streaks[x]*.24*Math.max(0,1-Math.abs(dy-90)/62):.04*streaks[x]
+    const weather=historic?1-stain+.068*grain-.11*(y/h)**4:1-stain+.026*grain
+    const light=pane?(historic?.75+.31*(dy+30)/114:.79+.205*(y%32)/31):weather
+    for(let c=0;c<3;c++)data[k+c]*=light
+    const j=((h-1-y)*w+x)*4
+    relief[j]=52+116*reveal+(pane?0:grain*25)+(historic&&edge>1&&edge<9?42:0)
+    relief[j+1]=pane?44+grain*13:historic?218+grain*25:137+grain*22
+    relief[j+3]=255
+  }
+  g.putImageData(pixels,0,0)
+  const surface=new T.DataTexture(relief,w,h)
+  surface.generateMipmaps=true
+  surface.magFilter=T.LinearFilter;surface.minFilter=T.LinearMipmapLinearFilter
+  surface.wrapS=surface.wrapT=T.RepeatWrapping;surface.anisotropy=4;surface.needsUpdate=true
+  return new T.MeshStandardMaterial({map:tex,emissiveMap:night?tex:null,emissive:night?0xffffff:0,emissiveIntensity:1.09,
+    roughness:1,roughnessMap:surface,bumpMap:surface,bumpScale:historic?.16:.093,metalness:historic?.035:.31})
 }
 
 const labels=[
@@ -163,5 +192,5 @@ export function waterMaterial(id,rng){
   })
   ripple.colorSpace=T.NoColorSpace
   ripple.repeat.set(135,170)
-  return new T.MeshStandardMaterial({color:id===2?0x8ebfcf:id===3?0x407f89:0x00969f,metalness:.28,roughness:id===2?.37:.18,normalMap:ripple,normalScale:new T.Vector2(.5,.7)})
+  return new T.MeshStandardMaterial({color:id===2?0x8ebfcf:id===3?0x407f89:0x00969f,metalness:.08,roughness:id===2?.37:.18,normalMap:ripple,normalScale:new T.Vector2(.5,.7)})
 }

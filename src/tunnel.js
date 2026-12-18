@@ -78,6 +78,7 @@ export function lineTunnels(group,track,tunnels){
   geo.setAttribute('uv',new T.Float32BufferAttribute(r.uv,2))
   geo.setIndex(r.i);geo.computeVertexNormals()
   const mesh=new T.Mesh(geo,material)
+  mesh.layers.enable(2)
   mesh.receiveShadow=true;group.add(mesh)
  }
 }

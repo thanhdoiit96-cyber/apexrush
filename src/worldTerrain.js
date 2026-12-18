@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {texture, positionWorld, triplanarTexture, bumpMap, float, vec2, vec3, mix as blend, uniform, reflector} from 'three/tsl'
+import {texture, positionWorld, normalWorldGeometry, cameraPosition, triplanarTexture, bumpMap, float, vec2, vec3, mix as blend, uniform, reflector} from 'three/tsl'
 import {waterMaterial} from './worldArt.js'
 
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v))
@@ -75,10 +75,21 @@ function landMaterial(q,id,atlas,distant){
   const t=texture(atlas)
   const broad=triplanarTexture(t,null,null,float(distant?1/98:1/31))
   const fine=triplanarTexture(t,null,null,float(distant?1/29:1/6.4))
-  mat.colorNode=broad.rgb.mul(1.24).add(.13)
+  const slope=normalWorldGeometry.y.abs().oneMinus()
+  const cliff=slope.add(broad.r.sub(.55).mul(.34)).smoothstep(.07,.47)
+  mat.colorNode=broad.rgb.mul(1.19).add(.13)
   if(q>0){
-    mat.colorNode=mat.colorNode.mul(fine.rgb.mul(.82).add(.53))
-    if(!distant)mat.normalNode=bumpMap(fine.r,float(1.2))
+    const stone=vec3(.83,.805,.765)
+    const tint=[0x9dacbf,0xffc398,0xb6d7ee,0xf2d9b2,0x9fa993,0xefd1ac,0xa1a783,0x9ba884][id]
+    const flats=blend(vec3(1),uniform(new T.Color(tint)),broad.r.mul(.49))
+    mat.colorNode=mat.colorNode.mul(fine.rgb.mul(.96).add(.43)).mul(blend(flats,stone,cliff))
+    mat.roughnessNode=fine.r.mul(.21).add(id===2?.49:.71).sub(cliff.mul(.08))
+    if(!distant){
+      const grain=texture(atlas,positionWorld.xz.mul(.68)).r
+      const close=positionWorld.distance(cameraPosition).smoothstep(14,82).oneMinus()
+      mat.colorNode=mat.colorNode.mul(grain.sub(.58).mul(close).mul(.74).add(1))
+      mat.normalNode=bumpMap(fine.r.add(grain.mul(close).mul(.17)),float(.49))
+    }
   }
   return mat
 }
@@ -117,7 +128,7 @@ function shoreline(water,heights,nx,nz,cell,waterLine,x0,z0,id,clock,atlas){
   const map=new T.DataTexture(depth,nx,nz,T.RedFormat)
   map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true
   const base=water.material
-  const mat=new T.MeshStandardNodeMaterial({map,normalMap:base.normalMap,normalScale:base.normalScale,roughness:base.roughness,metalness:.12})
+  const mat=new T.MeshStandardNodeMaterial({map,normalMap:base.normalMap,normalScale:base.normalScale,roughness:base.roughness,metalness:.045})
   const xy=positionWorld.xz
   const uv=xy.sub(vec2(x0,z0)).div(cell).add(.5).div(vec2(nx,nz))
   const depthNode=texture(map,uv).r.sub(64/255).mul(17)
@@ -126,12 +137,15 @@ function shoreline(water,heights,nx,nz,cell,waterLine,x0,z0,id,clock,atlas){
   const shoal=uniform(new T.Color([0,0,0xa4d3d9,0x4e9a99,0,0,0x2bcdba][id]))
   const deep=uniform(new T.Color([0,0,0x698fa9,0x224957,0,0,0x007e98][id]))
   const surface=blend(shoal,deep,depthNode.mul(.14).clamp(0,1))
+  const swell=texture(atlas,xy.mul(vec2(.017,.044)).add(clock.mul(vec2(.008,-.011)))).r
   const crest=foam.smoothstep(.19,.62).mul(float(1).sub(foam.smoothstep(.63,1.22)))
   mat.colorNode=blend(surface,vec3(.78,.92,.93),crest.mul(id===3?.12:.64))
+  mat.colorNode=mat.colorNode.mul(swell.mul(.5).add(.61))
+  mat.roughnessNode=swell.mul(.19).add(id===2?.23:.065).add(crest.mul(.26))
   if(id===6){
     // Sunlight scattered back through clear turquoise water remains visible
     // even where the viewing angle is close to parallel to the surface.
-    mat.emissiveNode=surface.mul(turbulence.mul(.14).add(.29))
+    mat.emissiveNode=surface.mul(turbulence.mul(.14).add(.1))
     mat.normalScale.set(.76,.92)
   }
   water.material=mat;base.dispose()
@@ -222,7 +236,8 @@ export function terrain(scene,track,q,rng){
     const mat=water.material
     const ripple=texture(atlas,positionWorld.xz.mul(.12).add(clock.mul(.04))).r.sub(.65)
     reflection.uvNode=reflection.uvNode.add(vec2(ripple.mul(.006),ripple.mul(.043)))
-    const shine=reflection.level(1.7).rgb.mul(id===3?.47:.25)
+    const grazing=cameraPosition.sub(positionWorld).normalize().y.abs().oneMinus().pow(5)
+    const shine=reflection.level(1.4).rgb.mul(grazing.mul(.63).add(.075))
     mat.emissiveNode=mat.emissiveNode?mat.emissiveNode.add(shine):shine
     mat.addEventListener('dispose',()=>reflection.dispose())
   }
@@ -262,9 +277,10 @@ export function terrain(scene,track,q,rng){
       }
     }
     mountains=make(scene,verts,rgb,indices,landMaterial(q,id,atlas,true))
+    mountains.layers.enable(2)
     mountains.receiveShadow=false
   }
-  return {ground,waterLine,update(t,camera){
+  return {ground,waterLine,atlas,update(t,camera){
     if(mountains){
       mountains.position.x=mix(center.x,camera.position.x,.94)
       mountains.position.z=mix(center.z,camera.position.z,.94)

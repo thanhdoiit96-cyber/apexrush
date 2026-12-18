@@ -26,34 +26,62 @@ function grain(n=512){
  })
  c.colorSpace=T.NoColorSpace;c.wrapS=c.wrapT=T.RepeatWrapping;return c
 }
-export function probe(id){
- const W=768,H=384,buf=new Uint16Array(W*H*4)
+export function probe(id,bearing){
+ const W=id<0?2048:1024,H=W/2,buf=new Uint16Array(W*H*4)
  const night=id===0||id===2,studio=id===-1
  const hi=new T.Color(studio?0x465975:events[id][3]),lo=new T.Color(studio?0x8794a6:events[id][4]),c=new T.Color()
- for(let i=0;i<W;i++)for(let j=0;j<H;j++){
-  const x=i/W,y=j/H,k=4*(i+j*W)
-  c.copy(lo).lerp(hi,Math.min(1,Math.abs(y-.5)*2))
-  if(y<.5)c.multiplyScalar(studio?.09:.27)
-  const cell=Math.floor(i/17)
-  if(y>.45&&y<.55+.095*Math.sin(cell*55))c.multiplyScalar(.17)
-  if(studio){
-   // Reflected softboxes: broad neutral ceiling panels, cool rim and warm strips.
-   const bay=Math.abs(((x*4+.5)%1)-.5)
-   const strip=(p,half)=>Math.min(1,Math.max(0,(half-Math.abs(p))*340+.5))
-   const fill=strip(y-.737,.031)*strip(bay-.18,.158)
-   const rim=strip(y-.595,.074)*strip(bay-.398,.009)
-   const top=strip(y-.853,.006)*strip(bay,.28)
-   const bounce=strip(y-.468,.005)*strip(bay,.38)
-   c.multiplyScalar(y>.57?.48:1)
-   c.r+=fill*5.9+rim*4+top*8+bounce*1.1
-   c.g+=fill*6.2+rim*6+top*7+bounce*1.3
-   c.b+=fill*6.55+rim*8+top*5.5+bounce*.5
-  }else if(night){
-   const band=x*5%1
-   if(y>.71&&y<.749&&band<.87||y>.54&&y<.59&&band<.11||y>.78&&band<.052)c.setRGB(5.8,6.4,7)
-   if(y>.48&&y<.65&&i%39<3)c.setRGB(...(i%78<4?[4,.045,.7]:[.04,2,4]))
-  }else if((x-.3)**2+(y-.68)**2<.001)c.setRGB(12,10,8)
-  buf[k]=T.DataUtils.toHalfFloat(c.r);buf[k+1]=T.DataUtils.toHalfFloat(c.g);buf[k+2]=T.DataUtils.toHalfFloat(c.b);buf[k+3]=15360
+ const warm=new T.Color(studio?0xfff2dd:events[id][5])
+ const clamp=T.MathUtils.clamp
+ const city=[0,3,4,5,6].includes(id)
+ const azimuth=Array.from({length:W},(_,i)=>{
+  const az=((i+.5)/W-.5)*2*Math.PI
+  const skyline=city?.11+.22*Math.sin(Math.floor((i+.5)*68/W)*77):.075+.085*Math.sin(az*7)+.04*Math.cos(az*19)
+  return [Math.cos(az),Math.sin(az),skyline,.41+.08*Math.sin(az*6)]
+ })
+ for(let j=0;j<H;j++){
+  const y=(j+.5)/H,lat=(y-.5)*Math.PI,up=Math.sin(lat),radius=Math.cos(lat)
+  for(let i=0;i<W;i++){
+   const [east,north,skyline,aurora]=azimuth[i],k=4*(i+j*W)
+   const dx=east*radius,dz=north*radius
+   if(studio){
+    // Intersect the viewing ray with the workshop walls and ceiling.
+    // Straight bars curve naturally around a fender or a windscreen.
+    const scale=9.1/Math.max(Math.abs(dx),Math.abs(dz))
+    const height=1+up*scale,along=Math.min(Math.abs(dx),Math.abs(dz))*scale
+    if(height<0){
+     c.setRGB(.11,.126,.146).multiplyScalar(1-.83*up*up)
+     if(Math.abs(up+.23)<.004)c.setRGB(.68,.81,.09)
+    }else if(height<5.75){
+     const bay=Math.abs((along+3)%6-3)
+     c.setRGB(.045,.061,.082).multiplyScalar(.52+.48*height/5.75)
+     if(height<1.32&&height%.22<.03)c.setRGB(.26,.29,.32)
+     if(height>3.24&&height<4.24&&height%.21<.095)c.multiplyScalar(3)
+     if(bay<.075&&height<3.1||Math.abs(height-3)<.057&&bay>.58)c.setRGB(7.8,9.1,10.4)
+     if(bay>2.46&&bay<2.56&&height>2.2&&height<2.72)c.setRGB(5.8,1.45,.27)
+    }else{
+     const a=Math.abs(4.75*dx/up),b=Math.abs(4.75*dz/up)
+     c.setRGB(.104,.126,.149)
+     if(a<5&&b<7)c.multiplyScalar(.45)
+     if(a>1.65&&a<2.46&&b<5.6&&b%2.8<2.69)c.setRGB(6.6,6.9,7.3)
+     if(a<4.9&&Math.abs(b-4.65)<.105)c.setRGB(8.2,7.7,6.9)
+     if(a<.59&&b<3.8)c.setRGB(.87,.94,1.06)
+     if(Math.abs(a-3.19)<.084&&b<6.2)c.setRGB(4.4,6.5,8.7)
+     if(Math.abs(Math.max(a,b)-6.35)<.15&&Math.min(a,b)%3<2.8)c.setRGB(5.6,6.2,7.1)
+    }
+   }else{
+    c.copy(lo).lerp(hi,clamp(Math.max(0,up)**.52*1.26,0,1))
+    if(up<0)c.setRGB(.069,.078,.092).multiplyScalar(night?.39:1)
+    if(up>-.055&&up<skyline)c.multiplyScalar(night?.23:.19)
+    if(id===0&&y>.48&&up<skyline&&i%33<3)c.setRGB(...(i%66<4?[4,.045,.7]:[.04,2,4]))
+    if(id===2&&up>.2&&up<aurora)c.g+=.17
+    if(bearing&&up>0){
+     const dot=clamp(dx*bearing.x+dz*bearing.z+up*bearing.y,0,1)
+     const glow=(night?.13:1)*(.54*dot**64+9*dot**1500)
+     c.r+=warm.r*glow;c.g+=warm.g*glow;c.b+=warm.b*glow
+    }
+   }
+   buf[k]=T.DataUtils.toHalfFloat(c.r);buf[k+1]=T.DataUtils.toHalfFloat(c.g);buf[k+2]=T.DataUtils.toHalfFloat(c.b);buf[k+3]=15360
+  }
  }
  const t=new T.DataTexture(buf,W,H,T.RGBAFormat,T.HalfFloatType)
  t.mapping=T.EquirectangularReflectionMapping;t.needsUpdate=true;return t
@@ -79,10 +107,10 @@ export function shadow(scene,root){
 }
 export function studio(quality){
  const scene=new T.Scene()
- scene.environment=probe(-1);scene.environmentIntensity=.85
- scene.background=new T.Color(0x121e2c);scene.fog=new T.FogExp2(0x263749,.058)
- scene.add(new T.HemisphereLight(0xe3f0ff,0x87939c,.65))
- const key=new T.DirectionalLight(0xffedd7,1.32);key.position.set(5,8,5);scene.add(key)
+ scene.environment=probe(-1);scene.environmentIntensity=1.04
+ scene.background=new T.Color(0x10151c);scene.fog=new T.FogExp2(0x1c2631,.036)
+ scene.add(new T.HemisphereLight(0xe3f0ff,0x87939c,.47))
+ const key=new T.DirectionalLight(0xfff2e1,1.68);key.position.set(5,8,5);scene.add(key)
  key.castShadow=quality>0
  key.shadow.mapSize.setScalar(quality===2?2048:1024)
  Object.assign(key.shadow.camera,{left:-3.5,right:3.5,top:3.5,bottom:-3.5,near:4,far:18})

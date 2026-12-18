@@ -1,6 +1,9 @@
 import * as T from 'three'
 import {vinfast} from './vinfast.js'
 import {bodyDetail} from './bodyDetail.js'
+import {cabinDetail} from './cabinDetail.js'
+import {finishPanels} from './bodyFinish.js'
+import {wheelSurfaces} from './wheelSurfaces.js'
 import {fleet,assemble,templateFor} from './fleet.js'
 import {MeshPhysicalNodeMaterial} from 'three/webgpu'
 import {uniform,texture,vec2,mix as blend,positionLocal} from 'three/tsl'
@@ -85,8 +88,15 @@ function surfaceMaps(){
     const v=(dx*dx+dy*dy)<10?5:54+dy*5
     return [v,v+1,v+2]
   },true)
-  for(const tex of [micro,finish,weave,grille,twill])tex.anisotropy=8
-  return {micro,finish,weave,grille,twill}
+  const optics=pixels(128,(x,y)=>{
+    const dx=x%16-7.5,dy=y%16-7.5
+    const cell=dx*dx+dy*dy
+    const v=cell<22?255:cell<52?191:cell<65?141:71
+    return [v,v,v]
+  })
+  for(const tex of [weave,twill])tex.repeat.set(4,4)
+  for(const tex of [micro,finish,weave,grille,twill,optics])tex.anisotropy=8
+  return {micro,finish,weave,grille,twill,optics}
 }
 let maps
 
@@ -157,16 +167,17 @@ export function createCar(index=0,options={},low=false,course=-1){
   const lm=index===7,muscle=index===2,track=index===4||lm,concept=index===5,electric=spec.type==='Electric'
   const vesper=index===0||lm,hasEngine=vesper&&!low&&!!engineAssembly
   const N=low?40:140,K=low?9:30
-  const matte=finish==='matte'
+  const matte=finish==='matte',pearl=finish==='pearl'
   if(!low) maps??=surfaceMaps()
   const raceFinish=course>=0&&!low
   const Finish=raceFinish?MeshPhysicalNodeMaterial:T.MeshPhysicalMaterial
   const paint=new Finish({
-    color,metalness:matte?.36:.53,roughness:matte?.61:.265,
-    clearcoat:matte?.09:1,clearcoatRoughness:matte?.37:.105,
-    iridescence:finish==='pearl'?.37:0,iridescenceIOR:1.38,
+    color,metalness:matte?.24:pearl?.34:.59,roughness:matte?.59:pearl?.315:.37,
+    clearcoat:matte?.16:1,clearcoatRoughness:matte?.42:pearl?.105:.078,
+    iridescence:pearl?.22:0,iridescenceIOR:1.38,
+    iridescenceThicknessMinimum:270,iridescenceThicknessMaximum:410,
     side:T.DoubleSide,
-    ...(!low?{normalMap:maps.micro,normalScale:new T.Vector2(.085,.085),clearcoatNormalMap:maps.micro,clearcoatNormalScale:new T.Vector2(.027,.027),roughnessMap:maps.finish,metalnessMap:maps.finish}:{}),
+    ...(!low?{normalMap:maps.micro,normalScale:new T.Vector2(.16,.16),clearcoatNormalMap:maps.micro,clearcoatNormalScale:new T.Vector2(.018,.018),roughnessMap:maps.finish,metalnessMap:maps.finish}:{}),
   })
   paint.name='Coachwork'
   const residue=uniform(0)
@@ -180,43 +191,37 @@ export function createCar(index=0,options={},low=false,course=-1){
     const mask=p.y.smoothstep(.14,.75).oneMinus().mul(mottling.add(grit)).mul(residue).clamp(0,.68)
     paint.colorNode=blend(uniform(paint.color),tint,mask)
   }
-  const glass=standard('Smoked glass',0x132130,.52,.12,{envMapIntensity:1.45})
-  const black=standard('Obsidian trim',0x10131a,.38,.32)
+  const glass=new Finish({name:spec.key?'Tinted canopy':'Smoked glass',
+    color:low?0x101b23:0x10212b,metalness:.09,roughness:.083,ior:1.62,
+    clearcoat:.85,clearcoatRoughness:.065,side:T.DoubleSide,forceSinglePass:true,
+    transparent:!low,depthWrite:low,opacity:low?1:spec.suv?.38:spec.key?.6:.54})
+  const black=standard('Obsidian trim',0x101318,.21,.39)
   const carbon=low?black:new T.MeshPhysicalMaterial({color:0xb4b7ba,metalness:.29,roughness:.38,side:T.DoubleSide,
     map:maps.weave,normalMap:maps.twill,normalScale:new T.Vector2(.16,.16),clearcoat:.53,clearcoatRoughness:.21})
   if(!low)carbon.name='Carbon twill'
   const lining=low?black:standard('Duct lining',0x06070a,.05,.84,{envMapIntensity:.18})
   const alloy=low?black:standard('Anodised graphite',0x475058,.74,.35,{roughnessMap:maps.finish})
   const mesh=low?black:standard('Perforated grille',0xd3d3d3,.33,.46,{map:maps.grille})
-  const chrome=standard('Alloy',0xb5c2d1,.89,.22)
+  const chrome=standard('Alloy',0xc8ced4,.94,.16)
   const rubber=low?black:standard('Tread',0x121419,.04,.72,{normalMap:maps.micro,normalScale:new T.Vector2(.25,.25)})
-  const white=standard('Headlamps',0xb9ddff,.15,.19,{emissive:0xbaddff,emissiveIntensity:3})
-  const red=standard('Tail LEDs',0x52020a,.18,.35,{emissive:0xff0010,emissiveIntensity:.99})
-  red.toneMapped=false
+  const emissiveMap=low?null:maps.optics
+  const white=standard('Headlamps',0xc2d5eb,.32,.14,{emissive:0xc5e2ff,emissiveIntensity:3.3,emissiveMap})
+  const red=standard('Tail LEDs',0x45010a,.32,.16,{emissive:0xff0006,emissiveIntensity:.96,emissiveMap})
   if(spec.key){
     const wheelMat=standard('Forged rims',[spec.rim,0x282e3a,0xd3aa62][wheels]??spec.rim,.81,.26)
     const rotor=standard('Ventilated rotor',0x504e49,.69,.42)
-    const glazing=new T.MeshPhysicalMaterial({color:0x344658,roughness:.105,metalness:.24,clearcoat:1,envMapIntensity:1.27,
-      transparent:true,opacity:low?.93:.74,side:T.DoubleSide,depthWrite:false})
-    glazing.name='Tinted canopy'
-    if(spec.suv){
-      glazing.color.setHex(0x172432)
-      glazing.metalness=.43
-      glazing.transparent=!low
-      glazing.opacity=low?1:.38
-      glazing.depthWrite=low
-      glazing.forceSinglePass=true
-    }
     const template=templateFor(spec,low)
     if(!template)throw Error('Missing geometry for '+spec.name)
     const vent=standard('Perforated intake',0x595d65,.47,.53,low?{}:{map:maps.grille})
     const rig=assemble(template,spec,root,body,low,options,{
-      Paint:paint,Void:vent,Graphite:alloy,Lining:lining,Glass:glazing,Rim:wheelMat,Rotor:rotor,Rubber:rubber,Carbon:carbon,
+      Paint:paint,Void:vent,Graphite:alloy,Lining:lining,Glass:glass,Rim:wheelMat,Rotor:rotor,Rubber:rubber,Carbon:carbon,
       White:white,Red:red,Caliper:standard('Caliper',caliper,.34,.26)
     })
+    finishPanels(body,spec,paint,red,white,low)
+    if(!low)wheelSurfaces(rig.wheels,spec.tires)
     for(const [x,y] of spec.ports)jets.push([x,y,L])
     const car=animateCar({root,body,wheelsData:rig.wheels,R:spec.tires[0][1],low,wheelMat,wheels,spokeCount:spec.spokes,rotor,paint,
-      flame,jets,length,width,red,white,raceFinish,residue,dusty,salt,matte,electric,actuate:rig.actuate})
+      flame,jets,length,width,red,white,raceFinish,residue,dusty,salt,electric,actuate:rig.actuate})
     return {...car,openDoors:rig.openDoors}
   }
   const detail=bodyDetail(builder,{paint,carbon,black,white,chrome,mesh,alloy,lining},index,low)
@@ -267,13 +272,24 @@ export function createCar(index=0,options={},low=false,course=-1){
     const y=top(z/L,abs(x)/(half(z/L)*W),s)[1]
     return [x,max(y+.005,mix(a[1],b[1],u)+.028*sin(PI*u))+h,z]
   }
+  if(!low)cabinDetail(builder,{lining,black,alloy,chrome,carbon,paint},spec,index,pane,top)
   for(const s of [-1,1]){
     const hatch=t=>.537/half(t)/W
+    if(!low){
+      // Split the top skin at the window seals. Preserve UV scale across patches.
+      const skin=(a,b,start)=>{
+        if(b<=a)return
+        grid(paint,Math.ceil((b-a)*N/2),Math.ceil((1-start)*K),
+          (u,v)=>top(mix(a,b,u),mix(start,1,v),s),[2.5*(b-a),2*(1-start)],s<0)
+      }
+      skin(-1,front,0)
+      skin(front,back,.795)
+      skin(back,hasEngine?.528:1,0)
+    }
     if(hasEngine){
-      grid(paint,84,K,(u,v)=>top(mix(-1,.528,u),v,s),[4,2],s<0)
       grid(paint,30,K,(u,v)=>{const t=mix(.528,.91,u);return top(t,mix(hatch(t),1,v),s)},[1,1],s<0)
       grid(paint,12,K,(u,v)=>top(mix(.91,1,u),v,s),[.5,2],s<0)
-    }else grid(paint,N,K,(u,v)=>top(2*u-1,v,s),[5,2],s<0)
+    }else if(low)grid(paint,N,K,(u,v)=>top(2*u-1,v,s),[5,2],s<0)
     grid(paint,N,low?5:18,(u,v)=>side(2*u-1,v,s),[6,1],s<0)
     grid(glass,N/2,low?5:12,(u,v)=>pane(mix(front,back,u),v,s),[2,1],s<0)
     grid(glass,N/2,5,(u,v)=>sideWindow(mix(front,back,u),v,s),[2,1],s<0)
@@ -291,7 +307,8 @@ export function createCar(index=0,options={},low=false,course=-1){
       if(muscle||electric||index===1)grid(black,3,5,(u,v)=>sideWindow(mix(front,back,.48+.026*u+.061*v),v,s,.011),[1,1],s<0)
     }
     if(livery) {
-      grid(stripe,N,3,(u,v)=>top(mix(-1,hasEngine?.525:1,u),.036+v*.119,s,.005),[1,1],s<0)
+      for(const [a,b] of [[-1,front],[back,hasEngine?.525:1]])if(a<b)
+        grid(stripe,Math.ceil((b-a)*N/2),3,(u,v)=>top(mix(a,b,u),.036+v*.119,s,.005),[1,1],s<0)
       if(!concept)grid(stripe,10,2,(u,v)=>pane(mix(front,back,.365+u*(muscle?.34:.252)),.06+.2*v,s,.013),[1,1],s<0)
     }
     // Beltline sculpting and stepped side sill.
@@ -347,7 +364,7 @@ export function createCar(index=0,options={},low=false,course=-1){
       const mx=half(-.29)*W
       bar(black,[s*(mx-.17),.797+rise,-.71],[s*(mx+.042),.877+rise,-.639],.028)
       add(paint,new T.SphereGeometry(1,20,10).scale(.143,.058,.097),[s*(mx+.057),.895+rise,-.651],[0,-s*.16,0])
-      add(glass,new T.SphereGeometry(1,14,7).scale(.112,.041,.019),[s*(mx+.057),.9+rise,-.574])
+      add(chrome,new T.SphereGeometry(1,14,7).scale(.112,.041,.019),[s*(mx+.057),.9+rise,-.574])
       if(track||index===0||concept) for(let i=0;i<4;i++){
         grid(carbon,3,5,(u,v)=>top(-.727+.045*i+.024*u,.656+.198*v,s,.006),[1,1],s<0)
       }
@@ -359,8 +376,9 @@ export function createCar(index=0,options={},low=false,course=-1){
   for(const end of [-1,1]){
     const rear=end===1
     const face=(f,v,h=0)=>{
-      const [x,y]=top(end,f)
-      return [x*(1-.052*v),mix(y,.156,v),end*(L+h+.05*(1-f*f)*sin(Math.PI*v)-.019*v)]
+      const [,y]=top(end,f)
+      const edge=side(end,v,1)[0]
+      return [f*edge,mix(y,.157,v),end*(L+h+(1-f*f)*(.05*sin(PI*v)-.019*v))]
     }
     if(!rear||!vesper)grid(paint,low?22:68,low?10:28,(u,v)=>{
       const f=u*2-1
@@ -604,6 +622,8 @@ export function createCar(index=0,options={},low=false,course=-1){
     if(lm)tube(gold,seq(25,u=>[(u*2-1)*W*.957,y+.079+.05*pow(u*2-1,2),.95*L+.237]),.0085,32)
   }
   batch()
+  finishPanels(body,spec,paint,red,white,low)
+  for(const part of body.children)if(part.material===glass)part.castShadow=false
   const wheelMat=low?chrome:standard('Forged rims',[0x8e9aad,0x343740,0xd3aa62][wheels]??0x9ca9b7,.87,.245)
   const rotor=low?black:standard('Ventilated rotor',0x424650,.68,.44)
   const caliperMat=low?black:standard('Caliper',caliper,.42,.28)
@@ -659,12 +679,13 @@ export function createCar(index=0,options={},low=false,course=-1){
     w.batch()
     wheelsData.push({hub,spin,frontWheel,side:s,z:t*L})
   }
+  if(!low)wheelSurfaces(wheelsData,axles.map(()=>[.30,R,R*.768]))
   return animateCar({root,body,wheelsData,R,low,wheelMat,wheels,spokeCount,rotor,paint,flame,jets,length,width,
-    red,white,raceFinish,residue,dusty,salt,matte,electric})
+    red,white,raceFinish,residue,dusty,salt,electric})
 }
 
 function animateCar({root,body,wheelsData,R,low,wheelMat,wheels,spokeCount,rotor,paint,flame,jets,length,width,
-  red,white,raceFinish,residue,dusty,salt,matte,electric,actuate}){
+  red,white,raceFinish,residue,dusty,salt,electric,actuate}){
   const glow=new T.Group()
   const wisps=pixels(64,(x,y)=>{
     const t=y/63,angular=sin(x*PI/8+t*5)+sin(x*PI/4-t*7)*.5
@@ -691,6 +712,7 @@ function animateCar({root,body,wheelsData,R,low,wheelMat,wheels,spokeCount,rotor
   }
   body.add(glow);glow.visible=false
   const original=paint.color.clone()
+  const {roughness,clearcoat,clearcoatRoughness}=paint
   const animate=suspension(root,body,wheelsData,R,low,wheelMat,spokeCount??[5,7,10][wheels]??5)
   const scar=low?null:createDamage(body,length,width)
   const engine=body.getObjectByName('Vesper R9 powertrain')
@@ -706,18 +728,19 @@ function animateCar({root,body,wheelsData,R,low,wheelMat,wheels,spokeCount,rotor
     if(!low)rotor.emissive.setRGB(2.1*heat**2,.145*heat**3,.027*heat**5)
     if(engine)engine.position.y=.8+.0014*sin(time*(state.rpm??900)*PI/30)
     const burnt=state.wreck?clamp(state.wreck.age*3.7):0
-    red.emissiveIntensity=(brake?3.1:.86)*(1-burnt)
-    white.emissiveIntensity=3*(1-burnt)
-    red.emissive.setHex(brake?0xff1520:0xff0010)
+    red.emissiveIntensity=(brake?4.1:.96)*(low?.7:1)*(1-burnt)
+    white.emissiveIntensity=(low?2.45:3.3)*(1-burnt)
+    red.emissive.setHex(brake?0xff0b0f:0xff0006)
     paint.color.copy(original).multiplyScalar((1-.33*damage)*(1-.95*burnt))
     if(raceFinish){
       if(state.distance===0&&!speed)residue.value=0
       if(!state.jump)residue.value=Math.min(.58,residue.value+dt*speed*(dusty?.00015:salt?.000098:.000046)*(1+(state.slip||0)*1.5))
     }
-    paint.roughness=min(1,(matte?.61:.265)+.195*damage+.092*residue.value+.64*burnt)
-    paint.clearcoat=(matte?.09:1)*(1-burnt)
+    paint.roughness=min(1,roughness+.195*damage+.092*residue.value+.64*burnt)
+    paint.clearcoat=clearcoat*(1-burnt)*(1-.55*residue.value)
+    paint.clearcoatRoughness=min(1,clearcoatRoughness+.18*damage+.32*residue.value)
     glow.visible=!!nitro
     if(nitro)for(let i=0;i<glow.children.length;i++)glow.children[i].scale.z=.79+.22*sin(53*time+i)+.18*sin(89*time+i*.5)
   }
-  return {root,update,outlets:electric?[]:glow.children}
+  return {root,update,length,outlets:electric?[]:glow.children}
 }

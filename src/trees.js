@@ -113,15 +113,15 @@ export function makePine(){
     const rotation=level*2.39996+rng()*.8
     for(let j=0;j<branches;j++){
       const angle=rotation+(j+rng()*.36)*2*PI/branches
-      const radius=baseRadius*(.83+rng()*.28)
+      const radius=baseRadius*(.74+rng()*.43)
       const rise=(.086*rng()-.11)*(1-t)+.023*t
       const rootY=height+(rng()-.5)*.044
       const tint=(1.16+.54*rng())*(1+t*.35)
       const tile=Math.floor(rng()*4)
       const ax=cos(angle),az=sin(angle)
-      const spread=radius*(.69+.23*rng())
+      const spread=radius*(.46+.27*rng())
       const twist=(rng()-.5)*.48
-      const droop=.052+.103*pow(1-t,.7)
+      const droop=.03+.071*pow(1-t,.7)
       let last
       for(const u of [0,.54,1]){
         const row=[]
@@ -133,7 +133,7 @@ export function makePine(){
           const y=h-low+twist*off
           row.push(vertex(d*ax-off*az,y,d*az+off*ax,
             ((tile%2)+u)*.5,(Math.floor(tile/2)+(side+1)*.5)*.5,
-            tint*mix(.79,1.4,u)*(side===0?1.06:.91)))
+            tint*mix(.51,1.27,u)*(side===0?1.06:.91)))
         }
         if(last)for(let k=0;k<2;k++)face(last[k],last[k+1],row[k+1],row[k])
         last=row

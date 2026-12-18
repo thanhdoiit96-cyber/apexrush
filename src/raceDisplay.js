@@ -29,7 +29,6 @@ export function showProgress(race,p){
  }else if(p.recovery>1.1)$('message').textContent='ĐÃ HỒI SINH'
  else if(race.time<alertUntil)$('message').textContent='PHÁ XE　× '+lastKills
  else if(!race.time)$('message').textContent='GIỮ W / ↑ ĐỂ LẤY GA'
- $('gear').classList.toggle('shift',p.shift>.25)
 }
 export function crossLine(race){
  const p=race.cars[0],track=race.track.id

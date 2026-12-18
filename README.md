@@ -49,7 +49,7 @@ Khi máy chủ phát triển chạy ở cổng 5188, dùng `node tools/fleet/rev
 
 Cập nhật D1 qua [0003](cloudflare/migrations/0003_fleet.sql) và [0004](cloudflare/migrations/0004_profiles.sql) trước khi triển khai Worker rồi giao diện. D1 giữ kết quả cũ, chấp nhận mã xe 0–15 và lưu hồ sơ từng tài khoản.
 
-Xem [hướng dẫn triển khai Vercel, Cloudflare D1 và đăng nhập](DEPLOY.md). Chọn **Multiple → Tạo phòng** hoặc **Multiple → Join**. Đăng nhập bằng email để chơi online. Game ghi nhớ đăng nhập trên cùng trình duyệt tối đa 30 ngày. Chủ phòng chọn đường đua và số vòng. **Join** hiển thị tối đa ba phòng công khai còn chỗ, cập nhật mỗi 10 giây. Bấm **Vào** để tham gia ngay. Nếu muốn đua riêng, đặt mật khẩu rồi gửi ID phòng và mật khẩu cho bạn bè. Chế độ online đua không va chạm giữa các xe, tách riêng khỏi phần thưởng và nâng cấp chơi đơn.
+Xem [hướng dẫn triển khai Vercel, Cloudflare D1 và đăng nhập](DEPLOY.md). Chọn **Multiple → Tạo phòng** hoặc **Multiple → Join**. Đăng nhập bằng email để chơi online. Game ghi nhớ đăng nhập trên cùng trình duyệt tối đa 30 ngày. Chủ phòng chọn đường đua và số vòng. **Join** hiển thị tối đa ba phòng công khai còn chỗ, cập nhật mỗi 10 giây. Bấm **Vào** để tham gia ngay. Nếu muốn đua riêng, đặt mật khẩu rồi gửi ID phòng và mật khẩu cho bạn bè. Chế độ online đua không va chạm giữa các tay đua, tách riêng khỏi phần thưởng và nâng cấp chơi đơn.
 
 ## Chơi trên Windows
 
@@ -69,7 +69,11 @@ Mở **Play Apex Rush.cmd** trong thư mục dự án. Bản dựng có sẵn tr
 
 Trong garage, kéo để xem quanh xe. Chọn thân xe, màu, lớp sơn, kiểu mâm và kẹp phanh, tem, cánh gió và màu nitro. Kestrel GT có cánh gió cố định. Trên đường chính, khi thả phím lái, xe tự về giữa chậm hơn và văng ra ngoài cua sớm hơn ở tốc độ cao. Các nhánh hẹp vẫn hỗ trợ giữ hướng. Giữ ga vẫn cần chọn làn, phanh và xử lý lực trượt ở cua để giữ tốc độ. Bám đuôi, drift và đáp đất giúp nạp nitro. Lái về mép có biển **CUT** trước điểm chia làn. Dốc xanh ngọc có ký hiệu 360° cho phép lộn vòng ở tốc độ trên 112 km/h. Cọc tiêu chỉ là vật trang trí có thể bị hất văng.
 
-Chọn **Vesper R9** và nhấn **Mở khoang V10** để xem cụm động cơ. Kéo để xoay góc nhìn. Khi đua, đường xanh vàng có biển **CUT** ngắn hơn đường chính. Nhánh xanh ngọc có biển **NITRO** dài hơn, có nhiều khúc chuyển hướng và nạp thêm 21,5% dung lượng bình mỗi giây. Đồng hồ trên tốc độ hiển thị số và vòng tua. Flux E6 dùng một tỉ số truyền.
+Chọn **Vesper R9** và nhấn **Mở khoang V10** để xem cụm động cơ. Kéo để xoay góc nhìn. Khi đua, đường xanh vàng có biển **CUT** ngắn hơn đường chính. Nhánh xanh ngọc có biển **NITRO** dài hơn, có nhiều khúc chuyển hướng và nạp thêm 21,5% dung lượng bình mỗi giây.
+
+Đồng hồ lớn hiển thị tốc độ theo km/h và lượng nitro còn lại. Đồng hồ nhỏ hiển thị vòng tua, số đang gài và mức ga. Các xe điện dùng một tỉ số truyền.
+
+Trên cả tám đường đua, xe ngược chiều chạy trên tuyến chính và chuyển làn để tránh dốc nhảy. Khi thấy **⚠ XE NGƯỢC CHIỀU**, hãy nhìn về phía trước và chuyển sang làn trống. Va chạm làm giảm tốc độ và gây hư hại. Xe giao thông không tính vào thứ hạng hay nhiệm vụ phá xe. Mỗi lượt Đua nhanh có dòng xe ngẫu nhiên. Trong **Multiple**, các tay đua dùng chung dòng xe và có thể va chạm với xe giao thông.
 
 Mức **Cân bằng** và **Chi tiết cao** bật hậu kỳ HDR, bóng tiếp xúc, nhiễu nhiệt, ánh đèn pha và tán xạ khí quyển theo độ sâu. Chọn **Hiệu năng** nếu GPU bị quá tải. Mục **Máu khi va đập** điều khiển hiệu ứng ở mép màn hình khi va mạnh, mặc định bật. Trò chơi nhập thiết lập và xe bản 1 khi dùng cùng địa chỉ. Kỷ lục cũ được lưu riêng do đường đua đã thay đổi.
 

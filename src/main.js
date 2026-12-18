@@ -1,10 +1,12 @@
 import * as T from 'three/webgpu'
 import {cockpit} from './cockpit.js'
+import {instrumentsHUD} from './instruments.js'
 import './career.css'
 import './online.css'
 import {setupOnline} from './online.js'
 import {events,studio,shadow} from './lighting.js'
 import {lights} from './sky.js'
+import {carReflections} from './carReflections.js'
 import {cars,createCar,installEngine} from './cars.js'
 import {prepareCar} from './fleet.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -15,6 +17,8 @@ import {createFX} from './fx.js'
 import {trackLife} from './trackLife.js'
 import {AudioEngine} from './audio.js'
 import {Race} from './race.js'
+import {approaching,createTraffic} from './traffic.js'
+import {prepareTraffic,trafficView} from './trafficView.js'
 import {$,menu,courses,mapPainter,modal,format,selectedCarLocked,settings as s} from './ui.js'
 import {restorePlayer} from './player.js'
 import {LM} from './career.js'
@@ -40,13 +44,15 @@ const showError=e=>{
  $('loadRetry').hidden=false
 }
 window.addEventListener('unhandledrejection',e=>showError(e.reason))
-let showroom,model,world,road,fx,life,lighting,race,scene,vehicles,radar,ui,backend
+let showroom,model,world,road,fx,life,lighting,race,scene,vehicles,radar,ui,backend,reflections
 let mode='loading',time=0,angle=.79,dragX=null,camIndex=0,remaining=3,prev=0,lastBeat=4,acc=0
 let frozen='race',snap=true,anim=0
 let online,match,stream,goAt,rivals
+let drawTraffic
 let display,film,inspect=false,inspectAngle=.18,light,look=0,sway=0,heave=0,bank=0,forkSlope=0
 let camDistance=6.22,camHeight=2.22,inspectMix=0,lastMenuTime=0
 const lens=collisionLens($('impact'))
+const displayInstruments=instrumentsHUD($('meter'))
 const dir=new T.Vector3(),target=new T.Vector3(),aim=new T.Vector3(),up=new T.Vector3(0,1,0)
 // Adjust only the race canvas on Balanced. Keep text, the garage and
 // High at their requested resolution. Use sustained frame times to avoid
@@ -139,6 +145,7 @@ function drawMenu(){
 }
 function initRace(){
  race=new Race(courses[match?.track??s.track],{...cars[s.car],index:s.car},match?.laps??s.laps,s.difficulty,match?{}:s.career.upgrades[s.car],rivals.map(i=>cars[i]))
+ race.traffic=createTraffic(race.track,match?.match??match?.code??Math.random())
  if(match){
   race.multiplayer(match.players,match.me)
   stream.attach(race)
@@ -172,7 +179,7 @@ async function start(room=null,network=null){
  rivals=room?room.players.filter(p=>p.id!==room.me).map(p=>p.car):[0,2,4,7,9].map(i=>field[i])
  audio.start(index,s.car,rivals);audio.mute(true)
  await loading(8,'Chuẩn bị xe • '+cars[s.car].name)
- await Promise.all([prepareCar(cars[s.car]),...rivals.map(i=>prepareCar(cars[i],true))])
+ await Promise.all([prepareTraffic(),prepareCar(cars[s.car]),...rivals.map(i=>prepareCar(cars[i],true))])
  await loading(26,'Dựng địa hình và ánh sáng')
  scene=new T.Scene()
  lighting=lights(scene,t.id,q,renderer.backend.isWebGPUBackend)
@@ -184,6 +191,7 @@ async function start(room=null,network=null){
  life=trackLife(scene,t)
  const paint=['#ff6a10','#27b7ff','#fff5e9','#df2748','#96d839','#773fc7']
  initRace()
+ drawTraffic=trafficView(scene,t,q)
  vehicles=race.cars.map(({id:i,player})=>{
   const driver=room?.players.find(p=>p.id===player)
   const index=i?rivals[i-1]:s.car,spec=cars[index]
@@ -199,6 +207,7 @@ async function start(room=null,network=null){
   const group=new T.Group();group.add(v.root);scene.add(group)
   return {...v,group,shadow:shadow(scene,v.root),drive:!i&&spec.suv?cockpit(v.root,$('radar')):null}
  })
+ reflections=carReflections(renderer,scene,vehicles[0].root,q,t.id)
  film=cinema(renderer,scene,camera,t.id,q)
  mode='loading'
  await loading(91,'Khởi tạo hiệu ứng hình ảnh')
@@ -211,11 +220,12 @@ async function start(room=null,network=null){
  if(room){mode='grid';audio.mute(true)}
 }
 function home(){
+ drawTraffic=null
  match=stream=goAt=null
  $('boot').hidden=true
  audio.stop();keys.clear();mode='home'
  $('hud').hidden=true;$('home').hidden=false;$('overlay').hidden=true
- if(scene){film?.dispose();film=null;road?.dispose();dispose(scene);scene=world=road=fx=life=vehicles=lighting=race=radar=null}
+ if(scene){reflections?.dispose();reflections=null;film?.dispose();film=null;road?.dispose();dispose(scene);scene=world=road=fx=life=vehicles=lighting=race=radar=null}
  seconds=frames=0
  if(renderScale!==1){renderScale=1;resize()}
  ui.tab(0);drawMenu()
@@ -244,10 +254,7 @@ function finish(){
 }
 function updateHUD(p){
  $('rank').textContent=p.rank;$('lap').textContent='VÒNG '+p.lap+' / '+race.laps+'　•　'+events[race.track.id][0]
- $('speed').textContent=Math.round(p.speed*3.6)
- $('gear').textContent=p.gear||1
- $('rpm').style.clipPath='inset(0 '+Math.max(0,100-(p.rpm||900)/85)+'% 0 0)'
- $('fuel').style.transform='scaleX('+p.boost+')'
+ displayInstruments(p)
  $('timer').textContent=format(match&&goAt?Math.max(0,(performance.now()-goAt)/1000):race.time)
  $('guide').hidden=race.time>6
  $('count').textContent=mode==='count'?Math.ceil(remaining):race.time<.75?'GO!':''
@@ -258,6 +265,12 @@ function updateHUD(p){
  const r=race.track.ramps.find(r=>r.start-d<70&&d<r.start)
  const charging=charge?(p.speed<=3?'TĂNG GA ĐỂ NẠP':p.boost>=.999?'NITRO ĐẦY':'NẠP NITRO'):'ĐƯỜNG TẮT'
  $('message').textContent=p.jump?(p.rotation?'BARREL ROLL':'AIR TIME')+'  '+p.airTime.toFixed(1)+' s':p.drift?'DRIFT  '+p.driftTime.toFixed(1)+' s':p.branch?charging:f?(f.side>0?label+'  ❯❯':'❮❮  '+label):r?(r.offset>0?'DỐC NHẢY  ❯':'❮  DỐC NHẢY'):p.nitro?'NITRO':p.draft?'NÚP GIÓ':''
+ const hazard=!p.branch&&!p.jump&&!p.wreck&&!p.recovery&&race.time>0&&race.traffic.some(other=>{
+  const lane=approaching(race.track,p,other,1.65)
+  return lane!==null&&p.contact!==other&&Math.abs(lane-p.offset)<2.5
+ })
+ $('message').classList.toggle('hazard',hazard)
+ if(hazard)$('message').textContent='⚠  XE NGƯỢC CHIỀU'
  if(match){
   online.standings(race)
   if(p.wreck)$('message').textContent='HỒI SINH　'+(p.wreck.duration-p.wreck.age).toFixed(1)+' s'
@@ -309,12 +322,14 @@ function drawRace(dt){
  $('hud').classList.toggle('in-cabin',driving)
  radar(race.cars)
  vehicles[0].drive?.(camera,p,driving,time,shake)
+ drawTraffic(race.traffic,p)
  const fov=mode==='coast'?dolly(race,camera,aim,here,p):driving?69+Math.min(6,p.speed*.07):[55,56,60][chase]+p.speed*.105+(p.nitro?6:0)
  camera.fov=snap?fov:T.MathUtils.damp(camera.fov,fov,6,dt);snap=false;camera.updateProjectionMatrix()
  const tunnel=world.inTunnel(p.distance)
  lighting(time,camera,here,p,tunnel,vehicles,race.cars)
  world.update(dt,time,p.distance,camera,race.time);road.update(dt,time,p.distance);fx.update(dt,time,race,camera)
  life(dt,race)
+ reflections?.update(vehicles[0].group.position)
  audio.update(dt,race,tunnel)
  updateHUD(p);lens(dt,p,s.blood);film.draw(p,tunnel,here.pos.y,vehicles[0].outlets,time)
 }
@@ -336,6 +351,8 @@ function frame(now){
   const held=(...k)=>k.some(x=>keys.has(x))
   const cmd={gas:held('KeyW','ArrowUp'),brake:held('KeyS','ArrowDown'),steer:+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),drift:held('Space'),nitro:held('ShiftLeft','ShiftRight','KeyN')}
   acc+=dt
+  // Anchor traffic to the shared start even when a slow frame caps dt.
+  if(match)race.trafficOffset=Math.max(0,(performance.now()-goAt)/1000-acc-race.time)
   while(acc>=1/120){race.step(1/120,cmd);acc-=1/120}
   if(race.finished){
    if(match){

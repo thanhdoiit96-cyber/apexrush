@@ -1,4 +1,5 @@
-import * as T from 'three'
+import * as T from 'three/webgpu'
+import {texture,positionWorld,bumpMap,float,vec2,uniform,uv} from 'three/tsl'
 import {facade,signage,shopWindow} from './worldArt.js'
 import {terrain} from './worldTerrain.js'
 import {geology} from './geology.js'
@@ -8,6 +9,42 @@ import {lineTunnels} from './tunnel.js'
 const V=T.Vector3, PI=Math.PI, up=new V(0,1,0)
 const solid=(color,roughness=.74,metalness=.08)=>new T.MeshStandardMaterial({color,roughness,metalness})
 const flat=color=>new T.MeshBasicMaterial({color,toneMapped:false})
+
+// Keep the grain at metre scale even across stretched or rotated instances.
+// The two oblique projections avoid long streaks on horizontal surfaces.
+function weathered(atlas,metal,quality){
+  if(!quality)return solid(0xffffff,metal?.38:.78,metal?.68:.04)
+  const mat=new T.MeshStandardNodeMaterial({metalness:metal?.64:.04})
+  const {x,y,z}=positionWorld
+  const grime=texture(atlas,vec2(x.add(z.mul(.87)),y.add(z.mul(.21))).mul(vec2(.17,.064))).r
+  const grain=texture(atlas,vec2(z.sub(x.mul(.7)),y.add(x.mul(.64))).mul(metal?1.47:.52)).r
+  const patina=grime.smoothstep(.24,.73)
+  mat.colorNode=patina.mul(metal?.19:.32).add(metal?.76:.64).add(grain.sub(.5).mul(.29)).xxx
+  mat.roughnessNode=patina.mul(-.19).add(metal?.42:.77).add(grain.mul(.17))
+  if(quality===2)mat.normalNode=bumpMap(grain,float(metal?.013:.075))
+  return mat
+}
+
+// Map v to travel time along a ballistic sheet so foam accelerates as it falls.
+function waterfall(atlas,side){
+  const geometry=new T.PlaneGeometry(1,1,32,24)
+  const {position,uv:coords}=geometry.attributes
+  for(let i=0;i<position.count;i++){
+    const u=coords.getX(i),t=1-coords.getY(i)
+    const lip=Math.sin(u*21)*.29+Math.sin(u*54)*.16
+    position.setXYZ(i,-side*(5.4+9*t+lip),24-27*t*t+lip*.55,(u-.5)*(7.6+2*t))
+  }
+  geometry.computeVertexNormals()
+  const clock=uniform(0),u=uv().x,v=uv().y
+  const stream=texture(atlas,vec2(u.mul(1.6),v.mul(.39).add(clock.mul(.21)))).r
+  const mist=texture(atlas,vec2(u.mul(3.8),v.mul(.93).add(clock.mul(.48)))).r
+  const fade=u.mul(u.oneMinus()).smoothstep(0,.093).mul(v.smoothstep(.02,.18))
+  const mat=new T.MeshStandardNodeMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,roughness:.36})
+  mat.colorNode=stream.mul(.64).add(.41).mul(uniform(new T.Color(0xcde9ef)))
+  mat.opacityNode=stream.mul(.68).add(mist.mul(.32)).smoothstep(.32,.84).mul(fade)
+  const mesh=new T.Mesh(geometry,mat)
+  return {mesh,update(t){clock.value=t}}
+}
 
 /**
  * Group all static props by shared mesh and material. Far silhouettes stay
@@ -27,10 +64,10 @@ export function createWorld(scene,track,quality=1) {
   const cone=new T.CylinderGeometry(.04,.5,1,10)
   const drum=new T.CylinderGeometry(.455,.5,1,9)
   const globe=new T.SphereGeometry(.5,12,8)
-  const cliffs=[1,2,7].includes(id)?geology(id,quality):null
+  const cliffs=[1,2,7].includes(id)?geology(id,quality,groundMap.atlas):null
   const ring=new T.TorusGeometry(.5,.032,6,36)
   const fern=new T.IcosahedronGeometry(.5,0)
-  const basic=solid(0xffffff),steel=solid(0xffffff,.37,.68), light=flat(0xffffff)
+  const basic=weathered(groundMap.atlas,false,quality),steel=weathered(groundMap.atlas,true,quality),light=flat(0xffffff)
   const glass=solid(0x9eb5cf,.19,.57)
   const wall=[0,3,4,5,6].includes(id)?facade(id,rnd):null
   const adverts=id===0?[signage(),signage(true)]:[]
@@ -240,9 +277,9 @@ export function createWorld(scene,track,quality=1) {
     const h=(pine?6:5)+rnd()*(pine?13:6)
     const lean=(rnd()-.5)*h*.28
     if(pine){
-      emit(pole,basic,0x554330,0,y+h*.26-1,0,h*.033,h*.67+2,h*.033,0,0,0,1)
+      emit(drum,basic,0x554330,0,y+h*.26-1,0,h*.025,h*.67+2,h*.025,0,0,0,1)
       const spread=h*(.77+rnd()*.23)
-      emit(fir.geometry,fir.material,pick([0x537b63,0x60845b,0x416652,0x799360]),0,y+h*.12,0,spread,h*.88,spread,0,rnd()*PI,0,1)
+      emit(fir.geometry,fir.material,pick([0x465f47,0x626f47,0x374e3f,0x738258]),0,y+h*.09,0,spread,h*.91,spread,0,rnd()*PI,lean*.27/h,1)
     }else{
       beam([0,y-1,0],[lean,y+h,0],.32,0x9c7451,basic)
       for(let j=0;j<12;j++){
@@ -258,7 +295,13 @@ export function createWorld(scene,track,quality=1) {
     const h=k*(.7+rnd()*1.25)
     const c=pick(id===1?[0xd4784d,0xb55e42,0xe58d5b,0xc7744d]:id===2?[0x9bcbde,0xb5deef,0xd8eff8,0x414858]:[0x968b7e,0x695e52,0x807e78,0x9c9484])
     const yaw=rnd()*PI,roll=(rnd()-.5)*.21
-    emit(pick(cliffs.shapes),cliffs.surfaces,c,0,bottom,0,k,h*1.22,k*.94,0,yaw,roll,k>20?2:1)
+    const shape=pick(cliffs.shapes)
+    const height=h*(id===1?.62+.48*Math.sin(d*.009)**2:1.22)
+    emit(shape,cliffs.surfaces,c,0,bottom,0,k,height,k*.94,0,yaw,roll,k>20?2:1)
+    if(id===1&&k>13){
+      // Broken shoulders at the foot of the larger mesas.
+      emit(shape,cliffs.surfaces,c,-s*k*.18,bottom,k*.37,k*.72,height*.45,k*.89,0,-yaw,roll)
+    }
   }
   function yacht(d,s,dist) {
     frame(d,s*dist)
@@ -404,17 +447,9 @@ export function createWorld(scene,track,quality=1) {
     }
     if(id===7){
       emit(cliffs.shapes[0],cliffs.surfaces,0x8e8882,0,0,0,26,43,26,0,0,0,2)
-      const falls=new T.InstancedMesh(cube,new T.MeshStandardMaterial({color:0xd1ecf2,transparent:true,opacity:.77}),38)
+      const {mesh:falls,update}=waterfall(groundMap.atlas,s)
       falls.position.copy(base);falls.quaternion.copy(baseQ);group.add(falls);falls.frustumCulled=false
-      animated.push(t=>{
-        for(let j=0;j<38;j++){
-          const p=(t*.72+j*.499+Math.sin(j)*.1+1)%1
-          obj.position.set(-s*(6+8*Math.sqrt(p)),24-p*p*27,Math.sin(j*47)*3.7)
-          obj.rotation.set(0,0,-s*(1-p)*.57);obj.scale.set(.55,4+p*7,1.35);obj.updateMatrix()
-          falls.setMatrixAt(j,obj.matrix)
-        }
-        falls.instanceMatrix.needsUpdate=true
-      })
+      animated.push(update)
     }
     return true
   }
@@ -661,6 +696,8 @@ export function createWorld(scene,track,quality=1) {
   for(const b of batches.values()){
     const mesh=new T.InstancedMesh(b.shape,b.material,b.items.length)
     mesh.name='Scenery instances'
+    if(b.shape===cube||b.shape===pole||b.shape===cone||b.material===cliffs?.surfaces||
+       quality===2&&(b.shape===fir?.geometry||b.shape===palm?.geometry))mesh.layers.enable(2)
     mesh.frustumCulled=false
     mesh.receiveShadow=b.material!==light
     mesh.castShadow=quality>0&&b.material!==light&&(b.shape===cube||b.shape===cone||b.material===cliffs?.surfaces||b.material===fir?.material)

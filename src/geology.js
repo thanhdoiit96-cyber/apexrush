@@ -1,4 +1,5 @@
-import * as T from 'three'
+import * as T from 'three/webgpu'
+import {bumpMap,float,positionWorld,normalWorldGeometry,texture,triplanarTexture} from 'three/tsl'
 const {sin,cos,PI,abs,pow,floor}=Math
 const hash=(x,y)=>{
  let h=Math.imul(x,374761393)+Math.imul(y,668265263)|0
@@ -12,7 +13,7 @@ function noise(x,y){
  return lerp(lerp(hash(i,j),hash(i+1,j),u),lerp(hash(i,j+1),hash(i+1,j+1),u),v)
 }
 // Sandstone bedding, grain, fissures, erosion channels and glacial streaks.
-function mineralSurface(id){
+function mineralSurface(id,q,atlas){
  const n=512,texels=new Uint8Array(n*n*4),desert=id===1
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   const p=(j*n+i)*4,x=i/n,y=j/n
@@ -21,18 +22,28 @@ function mineralSurface(id){
   const cracks=abs(noise(27*x+warp*2,z*3)-.51)
   const veins=Math.min(1,cracks*16)
   const mass=noise(x*13,z*12)*.47+noise(x*44,z*39)*.31+noise(x*105,z*90)*.22
-  const v=Math.min(255,78+grain*36+mass*86+layers*(desert?87:38)+veins*30+warp*18)
+  const v=Math.min(255,52+grain*23+mass*100+layers*(desert?83:41)+veins*41+warp*26)
   texels[p]=v;texels[p+1]=v*(desert?.89+.11*warp:1);texels[p+2]=v*(desert?.78+.2*mass:1);texels[p+3]=255
  }
  const map=new T.DataTexture(texels,n,n);map.colorSpace=T.SRGBColorSpace;map.generateMipmaps=true
  map.wrapS=map.wrapT=T.RepeatWrapping;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.needsUpdate=true
- return new T.MeshStandardMaterial({map,vertexColors:true,bumpMap:map,bumpScale:1.2,roughness:id===2?.57:.93,side:T.DoubleSide})
+ const mat=new T.MeshStandardNodeMaterial({map,vertexColors:true,roughness:id===2?.57:.93,side:T.DoubleSide})
+ if(q){
+  const bedding=texture(map)
+  const detail=triplanarTexture(texture(atlas),null,null,float(.145),positionWorld,normalWorldGeometry).r
+  const exposed=normalWorldGeometry.y.smoothstep(.16,.85)
+  const wear=detail.sub(.58).mul(.92).add(1).add(exposed.mul(.26))
+  mat.colorNode=bedding.rgb.mul(wear)
+  mat.roughnessNode=detail.mul(.22).add(id===2?.37:.73)
+  mat.normalNode=bumpMap(detail.mul(.52).add(bedding.r),float(.33))
+ }
+ return mat
 }
 function escarpment(id,seed,q){
  const desert=id===1,ice=id===2
  const n=[17,31,43][q],levels=[13,23,33][q],V=[],uv=[],color=[],idx=[]
  const s=seed*67+12,shade=new T.Color()
- const slant=hash(s,34)-.5,cap=desert?.28+.09*hash(s,42):ice?.09+.17*hash(s,62):.055
+ const slant=hash(s,34)-.5,cap=desert?.078+.25*hash(s,42):ice?.09+.17*hash(s,62):.055
  for(let j=0;j<=levels;j++){
   const v=j/levels
   const layer=noise(s,v*14),strata=(desert?.065:.03)*(layer-.5)
@@ -43,9 +54,10 @@ function escarpment(id,seed,q){
    const ledge=desert?.053*Math.tanh((noise(s,v*7)-.5)*22):.05*(noise(s+dx*11,v*16+dz*8)-.5)
    const erosion=.075*Math.max(0,1-Math.abs(noise(dx*6+v*.53,dz*6+s)-.42)*17)
    const radial=.57-(desert?.24:.33)*v+(cap-.25)*v*v+strata+.21*(ridge-.55)+.146*(notch-.57)+.104*(mottled-.4)+ledge-erosion
-   const r=Math.max(.055,radial)*(j===levels?0:1)
+   const apron=desert?.12*Math.max(0,1-v*1.9):0
+   const r=Math.max(.055,radial+apron)*(j===levels?0:1)
    const x=r*dx+.21*v*slant,z=r*dz*.89
-   let y=v-.28+(desert?.095:.32)*v*v*(ridge-.45)+.055*(mottled-.52)
+   let y=v-.28+(desert?.19:.32)*v*v*(ridge-.45)+.055*(mottled-.52)
    if(j===levels)y=.735
    V.push(x,y,z);uv.push(u*2,v)
    const tone=(.68+.24*ridge+.17*layer+.11*mottled)*(1-erosion*5+ledge*1.85)
@@ -62,8 +74,8 @@ function escarpment(id,seed,q){
  g.setIndex(idx);g.computeVertexNormals()
  return g
 }
-export function geology(id,q){
- const surfaces=mineralSurface(id)
+export function geology(id,q,atlas){
+ const surfaces=mineralSurface(id,q,atlas)
  const shapes=Array.from({length:5},(_,i)=>escarpment(id,i,q))
  return {surfaces,shapes}
 }

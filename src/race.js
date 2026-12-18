@@ -1,4 +1,5 @@
 import { wrap } from './tracks.js'
+import {approaching,gapTo,moveTraffic,meetTraffic} from './traffic.js'
 import {drivetrain,instruments,integrate,suspension,rev} from './vehicleDynamics.js'
 
 const clamp = (x,lo,hi) => Math.max(lo,Math.min(hi,x))
@@ -22,7 +23,7 @@ function newCar(i,track) {
     lap:1, checkpoint:0, hit:0, jump:false, branch:false, airTime:0, driftTime:0,
     lateral:0, vertical:0, rotation:0, flight:0, recovery:0, gate:0, ramp:null,
     fork:null, combo:0, draft:false, bestLap:null, lapStart:0, score:0,
-    wreck:null, wreckCount:0, kills:0, spin:0, wreckRoll:0, shove:null,
+    wreck:null, wreckCount:0, kills:0, spin:0, wreckRoll:0, shove:null,contact:null,
     totalDrift:0, totalAir:0, finishDistance:null
   }
 }
@@ -32,6 +33,8 @@ export class Race {
     this.track = track
     this.laps = Math.max(1,Math.floor(laps))
     this.time = 0
+    this.traffic=[]
+    this.trafficOffset=0
     this.difficulty = Math.round(clamp(difficulty,0,2))
     this.cars = Array.from({length:6},(_,i)=>newCar(i,track))
     const types=['Hypercar','Street Sports','Muscle','Supercar','Track Racing','Concept','Electric']
@@ -174,6 +177,17 @@ export class Race {
       const ramp=t.ramps.find(r=>r.start-d<73&&r.end>=d)
       if(ramp&&(id+c.lap)%2===0)x=ramp.offset
     }
+    let urgent=Infinity
+    if(!c.branch)for(const other of this.traffic){
+      const lane=approaching(t,c,other,1.25)
+      if(lane===null)continue
+      const gap=gapTo(c,other,t.length)
+      if(gap<urgent&&(Math.abs(x-lane)<2.6||Math.abs(c.offset-lane)<2.3)){
+        urgent=gap
+        x=lane-(Math.sign(lane)||1)*3.6
+        if(gap<21&&Math.abs(c.offset-lane)<2.15)goal=Math.min(goal,38)
+      }
+    }
     const error=clamp(x,-max,max)+lane-c.offset
     const steer=clamp(error*.25-c.lateral*.032+bend*c.speed*(c.branch?.09:.31),-1,1)
     const attack=leader&&nearest<32&&nearest>9&&c.speed>leader.speed-4
@@ -253,6 +267,7 @@ export class Race {
     const heading=Math.atan2(c.lateral,Math.max(9,c.speed))+forkAngle
     c.yaw=damp(c.yaw,heading+c.slipAngle*.88,10,dt)
     this.jump(c,dt,d,next)
+    if(this.traffic.length&&c.distance<this.goal)meetTraffic(this,c)
     suspension(c,spec,t,next,dt)
     if (c.drift){c.score+=c.speed*dt*2;c.totalDrift+=dt}
     if (c.distance>=this.goal) {
@@ -359,6 +374,7 @@ export class Race {
       }
     }
     if(this.coastTime>3.5-1e-8)this.coastTime=3.5
+    moveTraffic(this.track,this.traffic,this.time+this.coastTime)
   }
 
   step(dt,input={}) {
@@ -369,6 +385,7 @@ export class Race {
       return
     }
     this.time+=dt
+    moveTraffic(this.track,this.traffic,this.time+this.trafficOffset)
     if(this.online){
       // Non-contact race. Remote cars are driven exclusively by network snapshots.
       this.stepCar(this.cars[0],dt,input)

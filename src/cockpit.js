@@ -33,15 +33,28 @@ export function cockpit(root,radar){
   ctx.fillStyle='#091927';ctx.fillRect(0,0,512,288)
   ctx.fillStyle='#102937';ctx.fillRect(215,12,285,264)
   ctx.drawImage(radar,215,42,285,204)
-  ctx.lineWidth=9;ctx.lineCap='round'
-  for(const [color,value] of [['#224051',1],['#62dcff',Math.min(1,driver.speed*.012)]]){
-   ctx.strokeStyle=color;ctx.beginPath();ctx.arc(111,148,84,2.25,2.25+4.92*value);ctx.stroke()
-  }
   ctx.textAlign='center'
-  ctx.fillStyle='#fff';ctx.font='bold 66px Arial';ctx.fillText(Math.round(driver.speed*3.6),111,162)
-  ctx.font='bold 19px Arial';ctx.fillStyle='#8cdff7';ctx.fillText('KM/H',111,192)
-  ctx.fillStyle='#deff38';ctx.fillRect(46,246,130*driver.boost,6)
-  ctx.font='bold 15px Arial';ctx.fillText('NITRO',111,272)
+  const gauge=(y,r,value,color,readout,label,aux,auxColor,name)=>{
+   ctx.save();ctx.translate(108,y)
+   const arc=(radius,start,span,amount,tint)=>{
+    ctx.lineWidth=6;ctx.strokeStyle=tint
+    ctx.beginPath();ctx.arc(0,0,radius,start,start+span*amount);ctx.stroke()
+   }
+   const t=Math.min(1,value)
+   arc(r,2.37,4.68,1,'#344c5f');arc(r,2.37,4.68,t,color)
+   for(let i=0;i<=20;i++){
+    ctx.save();ctx.rotate(2.37+4.68*i/20);ctx.fillStyle='#fff'
+    ctx.fillRect(r-11,-1,i%5===0?8:4,2);ctx.restore()
+   }
+   ctx.save();ctx.rotate(2.37+4.68*t);ctx.fillStyle=color;ctx.fillRect(r-16,-2,20,4);ctx.restore()
+   arc(r,1,1.14,1,'#344c5f');arc(r,1,1.14,aux,auxColor)
+   ctx.fillStyle='#fff';ctx.font='italic bold '+Math.round(r*.71)+'px Arial';ctx.fillText(readout,0,5)
+   ctx.font='bold 13px Arial';ctx.fillStyle='#c8d3df';ctx.fillText(label,0,21)
+   ctx.fillStyle=auxColor;ctx.fillText(name,0,r-11)
+   ctx.restore()
+  }
+  gauge(86,75,driver.speed*3.6/400,'#deff38',Math.round(driver.speed*3.6),'KM/H',driver.boost,'#62dcff','NITRO')
+  gauge(221,55,driver.rpm/9000,'#ff5438',driver.gear,'RPM × 1000',driver.throttle,'#deff38','GA')
   map.needsUpdate=true
  }
 }
