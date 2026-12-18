@@ -66,13 +66,25 @@ export function menu(changeCar,resize,audio,backend){
  const startLabel=$('go').innerHTML
  const lockIcon=icon('M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3')
  const title=i=>events[i][0]+' '+events[i][1]
+ const poster=i=>'/circuits/'+i+'.jpg'
+ function focusCar(active){
+  $('home').classList.toggle('show-car',active)
+  const b=$('focusCar')
+  b.setAttribute('aria-pressed',active)
+  b.title=active?'Hiện menu':'Xem toàn cảnh'
+  b.setAttribute('aria-label',b.title)
+ }
+ $('focusCar').onclick=()=>focusCar(!$('home').classList.contains('show-car'))
+ $('openTracks').onclick=()=>tab(2)
  function refresh(){
   const i=s.track,t=courses[i]
   $('round').textContent=pad(i+1)+' / 08'
   $('city').textContent=events[i][0];$('sub').textContent=events[i][1]
-  $('weather').innerHTML=icon(['M5 15a5 5 0 0 1 0-10 7 7 0 0 1 13 3 4 4 0 0 1 0 8M6 18l-1 3m7-3-1 3m7-3-1 3','M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0','M12 2v20M3 7l18 10M3 17 21 7M8 4l4 3 4-3M8 20l4-3 4 3'][i===0?0:i===2?2:1])+events[i][2]+' &nbsp; / &nbsp; '+['Dễ','Tiêu chuẩn','Khó'][s.difficulty]
-  $('km').textContent=(t.length/1000).toFixed(2)+' km'
-  $('lapinfo').textContent=s.laps+' vòng • 6 xe'
+  $('poster').src=poster(i)
+  $('weather').innerHTML=icon(['M5 15a5 5 0 0 1 0-10 7 7 0 0 1 13 3 4 4 0 0 1 0 8M6 18l-1 3m7-3-1 3m7-3-1 3','M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0','M12 2v20M3 7l18 10M3 17 21 7M8 4l4 3 4-3M8 20l4-3 4 3'][i===0?0:i===2?2:1])+events[i][2]
+  $('km').textContent=(t.length/1000).toFixed(2).replace('.',',')+' km'
+  $('lapinfo').textContent=pad(s.laps)
+  $('level').textContent=['Dễ','Tiêu chuẩn','Khó'][s.difficulty]
   $('model').textContent=cars[s.car].name
   const locked=selectedCarLocked(),go=$('go')
   go.classList.toggle('locked',locked)
@@ -81,14 +93,16 @@ export function menu(changeCar,resize,audio,backend){
   go.setAttribute('aria-label',go.title)
   $('carselect').querySelector('.eyebrow').textContent=locked?'Xe chưa mở khóa':'Xe đã chọn'
   $('wallet').textContent=credits(bank.balance)
-  $('dots').innerHTML=events.map((_,j)=>'<i class="'+(i===j?'active':'')+'"></i>').join('')
+  $('dots').innerHTML=events.map((e,j)=>'<button aria-label="'+title(j)+'" data-index="'+j+'" aria-pressed="'+(i===j)+'"></button>').join('')
   mapPainter($('map'),t)()
-  $('tracks').innerHTML='<div class="eyebrow">WORLD SERIES &nbsp; / &nbsp; 08</div><br>'+events.map((e,j)=>'<button class="choice '+(j===i?'on':'')+'" data-map="'+j+'"><em>'+pad(j+1)+'</em> '+title(j)+' <small>'+(s.best[j]?format(s.best[j]):(courses[j].length/1000).toFixed(2)+' km')+'</small></button>').join('')
+  $('tracks').innerHTML='<div class="eyebrow series"><b></b> World Series <em>08 đường đua</em></div>'+events.map((e,j)=>
+   '<button class="circuit" data-map="'+j+'" aria-pressed="'+(j===i)+'" aria-label="'+title(j)+'"><img src="'+poster(j)+'" alt=""><em>'+pad(j+1)+'</em><strong>'+e[0]+'</strong><small>'+
+   (s.best[j]?'Kỷ lục '+format(s.best[j]):(courses[j].length/1000).toFixed(2).replace('.',',')+' km')+'</small></button>').join('')
   if(!save())$('wallet').textContent+=' · Chưa lưu'
  }
  function contracts(){
   const list=missions(s.track),stamps=bank.stamps[s.track]
-  $('contracts').innerHTML='<div class="eyebrow"><b></b> Nhiệm vụ · '+pad(s.track+1)+' / 08</div>'+
+  $('contracts').innerHTML='<div class="eyebrow series"><b></b> Nhiệm vụ <em>'+list.filter((_,i)=>stamps&(1<<i)).length+' / '+list.length+' đã đạt</em></div>'+
    '<div class="choose"><button data-step="-1">‹</button><strong>'+events[s.track][0]+'</strong><button data-step="1">›</button></div>'+
    list.map((g,i)=>'<div class="contract"><i class="'+(stamps&(1<<i)?'met':'')+'">'+(stamps&(1<<i)?'✓':pad(i+1))+'</i><div>'+g.title+'<small>'+g.target+'</small></div><b>+'+credits(g.pay)+'</b></div>').join('')+
    '<p class="aside">Dấu ✓ ghi mục tiêu từng đạt. Mỗi lần về đích, bạn nhận 150–600 CR mỗi vòng theo thứ hạng và thưởng cho các mục tiêu đạt trong lượt đó.</p>'+
@@ -124,7 +138,9 @@ export function menu(changeCar,resize,audio,backend){
   const car=cars[s.car],o=s.tune
   const opts=(key,values,labels)=>values.map((v,i)=>'<button aria-label="'+key+' '+v+'" data-set="'+key+'" data-value="'+v+'" class="'+(labels?'':'chip ')+(o[key]===v?'on':'')+'" '+(labels?'':'style="--swatch:'+v+'"')+'>'+(labels?labels[i]:'')+'</button>').join('')
   const level=bank.upgrades[s.car]
-  const head='<div class="eyebrow">'+(car.label??car.type)+' &nbsp;/&nbsp; '+pad(s.car+1)+' / '+pad(cars.length)+'</div><div class="choose"><button id="carPrev">‹</button><strong>'+car.name+'</strong><button id="carNext">›</button></div><div class="meta">Tốc độ '+Math.round(car.speed*(1+.015*level.engine))+'　Tăng tốc '+Math.round(car.accel*(1+.03*level.engine))+'　Lái '+Math.round(car.handling*(1+.035*level.grip))+'</div>'+
+  const stats=[['Tốc độ',car.speed*(1+.015*level.engine)],['Tăng tốc',car.accel*(1+.03*level.engine)],['Lái',car.handling*(1+.035*level.grip)]]
+  const head='<div class="eyebrow series"><b></b>'+(car.label??car.type)+'<em>'+pad(s.car+1)+' / '+pad(cars.length)+'</em></div><div class="choose"><button id="carPrev" aria-label="Xe trước">‹</button><strong>'+car.name+'</strong><button id="carNext" aria-label="Xe tiếp theo">›</button></div><div class="ratings">'+stats.map(([label,value])=>
+   '<div>'+label+' <b>'+Math.round(value)+'</b><i style="--score:'+Math.min(100,value)+'%"></i></div>').join('')+'</div>'+
    '<div class="garageTabs"><button data-panel="paint" aria-pressed="'+!upgrading+'">Ngoại hình</button><button data-panel="power" aria-pressed="'+upgrading+'">Nâng cấp</button></div>'
   if(upgrading){$('tuning').innerHTML=head+upgradeList();return}
   $('tuning').innerHTML=head+(selectedCarLocked()?'<button class="choice" data-panel="power">Mở khóa xe <small>'+credits(prices[s.car])+'　❯</small></button>':'')+
@@ -135,8 +151,9 @@ export function menu(changeCar,resize,audio,backend){
   (car.key==='kairo'?row('Ốp vòm bánh',opts('kit',[false,true],['Tháo','Lắp'])):'')
  }
  function tab(n){
+  focusCar(false)
   page=n;['quick','tuning','tracks','contracts'].forEach((id,i)=>$(id).hidden=n!==i)
-  document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('active',i===n))
+  document.querySelectorAll('nav [data-tab]').forEach((b,i)=>b.setAttribute('aria-pressed',i===n))
   if(n===1)garage()
   if(n===3)contracts()
   refresh()
@@ -173,6 +190,10 @@ export function menu(changeCar,resize,audio,backend){
  document.querySelectorAll('nav [data-tab]').forEach((b,i)=>b.onclick=()=>tab(i))
  const next=n=>{if(page===1){$(n>0?'carNext':'carPrev').click();return}s.track=(s.track+n+8)%8;if(page===3)contracts();refresh()}
  $('prev').onclick=()=>next(-1);$('next').onclick=()=>next(1)
+ $('dots').onclick=e=>{
+  const b=e.target.closest('[data-index]')
+  if(b){s.track=+b.dataset.index;refresh();$('dots').children[s.track].focus({preventScroll:true})}
+ }
  function toggleMute(){
   s.muted=!s.muted
   audio.mute(s.muted)
@@ -212,5 +233,5 @@ export function menu(changeCar,resize,audio,backend){
   $('dialog').querySelector('h3').after(info)
  }
  tab(0);audio.setVolumes(s);audio.mute(s.muted)
- return {next,tab,shop,toggleMute,attachMixer,refreshPlayer(){tab(page);return changeCar()}}
+ return {next,tab,shop,focusCar,toggleMute,attachMixer,refreshPlayer(){tab(page);return changeCar()}}
 }

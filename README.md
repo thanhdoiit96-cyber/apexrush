@@ -4,6 +4,10 @@ Game đua arcade cho PC. Đua nhanh với năm đối thủ AI hoặc chọn **M
 
 ## Xem chi tiết xe
 
+Ở **Đua nhanh**, bấm ảnh để xem cả tám đường đua hoặc chọn một vạch dưới ảnh để chuyển thẳng đến chặng đó. Bấm vào tên xe ở góc dưới bên trái để vào **Garage**. Dùng nút bốn góc ở bên phải để ẩn menu, kéo ngang để xoay xe, rồi bấm lại nút đó hoặc nhấn **Esc** để trở về. Các vũng nước trên nền bê tông phản chiếu xe và đèn theo góc nhìn.
+
+Ảnh chọn đường đua nằm trong `public/circuits`. Khi thay đổi cảnh quan, chạy `node tools/track-posters.mjs` để chụp lại từ game bằng Edge.
+
 Trong **Garage**, chọn **Đầu xe**, **Toàn xe** hoặc **Đuôi xe** rồi kéo chuột trên xe để đổi góc nhìn. [So sánh 13 mẫu xe](evidence/detail/compare.html) cho phép kéo vạch phân cách giữa ảnh trước và sau. Trang này dùng các ảnh trong hai thư mục bên cạnh, mở trực tiếp sau khi giải nén gói Windows.
 
 - **Chi tiết cao** giữ độ phân giải cố định theo màn hình, tăng số mẫu sương và bóng che tiếp xúc. **Cân bằng** điều chỉnh độ phân giải cảnh đua từ 72% đến 100% khi cần. Chữ và bảng điều khiển vẫn ở độ phân giải gốc.

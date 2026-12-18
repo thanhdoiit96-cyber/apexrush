@@ -3,7 +3,7 @@ import {createServer} from 'vite'
 import assert from 'node:assert/strict'
 import {writeFile} from 'node:fs/promises'
 
-const server=await createServer({define:{'import.meta.env.VITE_APEX_API_URL':"''"},server:{host:'127.0.0.1',port:5292,strictPort:true}})
+const server=await createServer({define:{'import.meta.env.VITE_APEX_API_URL':"''"},server:{host:'127.0.0.1',port:5292,strictPort:true,hmr:false}})
 await server.listen()
 let browser
 try{
@@ -23,6 +23,28 @@ try{
  await page.goto(server.resolvedUrls.local[0]+'?qa&gl')
  await wait('home')
  assert.equal(await page.locator('header #sound').count(),0)
+ await page.click('#openTracks')
+ assert.equal(await page.locator('#tracks [data-map]').count(),8)
+ await page.evaluate(()=>Promise.all([...document.querySelectorAll('#tracks img')].map(img=>img.decode())))
+ await page.click('[data-map="5"]')
+ assert.equal(await page.textContent('#city'),'Dubai')
+ assert.equal(await page.getAttribute('#poster','src'),'/circuits/5.jpg')
+ await page.click('#dots [data-index="0"]')
+ assert.equal(await page.textContent('#city'),'Tokyo')
+ await page.click('#focusCar')
+ assert.ok(await page.locator('#go').isHidden())
+ await page.keyboard.press('Escape')
+ assert.ok(await page.locator('#go').isVisible())
+ for(const [width,height] of [[320,568],[390,844],[844,390],[1024,768],[1280,720]]){
+  await page.setViewportSize({width,height})
+  const fits=await page.evaluate(()=>{
+   const rect=s=>document.querySelector(s).getBoundingClientRect()
+   const nav=rect('#multiple'),wallet=rect('#wallet'),go=rect('#go')
+   return nav.right<=innerWidth&&(nav.right<=wallet.left||nav.top>=wallet.bottom)
+    &&go.right<=innerWidth&&rect('#quick').bottom<=rect('footer').top
+  })
+  assert.ok(fits,'Main menu overflow at '+width+'×'+height)
+ }
  await page.click('#settings')
  assert.equal(await page.locator('#dialog input[type=range]').count(),3)
  await page.selectOption('#quality','0')

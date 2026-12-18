@@ -3,6 +3,7 @@ import {cockpit} from './cockpit.js'
 import {instrumentsHUD} from './instruments.js'
 import './career.css'
 import './online.css'
+import './menu.css'
 import {setupOnline} from './online.js'
 import {events,studio,shadow} from './lighting.js'
 import {lights} from './sky.js'
@@ -45,7 +46,7 @@ const showError=e=>{
 }
 window.addEventListener('unhandledrejection',e=>showError(e.reason))
 let showroom,model,world,road,fx,life,lighting,race,scene,vehicles,radar,ui,backend,reflections
-let mode='loading',time=0,angle=.79,dragX=null,camIndex=0,remaining=3,prev=0,lastBeat=4,acc=0
+let mode='loading',time=0,angle=-2.19,dragX=null,camIndex=0,remaining=3,prev=0,lastBeat=4,acc=0
 let frozen='race',snap=true,anim=0
 let online,match,stream,goAt,rivals
 let drawTraffic
@@ -104,15 +105,23 @@ async function changeCar(){
 function drawMenu(){
  camera.up.copy(up)
  camera.clearViewOffset()
- const wide=camera.aspect>=1
+ const wide=camera.aspect>1
  if(detailEnd&&$('tuning').hidden)setEnd(0)
- const expanded=!$('quick').hidden
+ const solo=$('home').classList.contains('show-car')
+ const expanded=!solo&&$('quick').hidden
  const suv=cars[s.car].suv
  $('home').classList.toggle('in-cabin',!!suv&&inspect)
- const range=(suv?1.09:1)*Math.max(6.65,12.65/camera.aspect)*(wide?(expanded?1.13:1):.79)
+ // Limit the orbit to the inside of the posts. Fit narrower displays by
+ // opening the lens so the camera never retreats through a workshop wall.
+ const span=wide?(solo?10.5:expanded?15.8:14.05):10.25
+ const framing=(suv?1.08:1)*Math.max(6.95,span/camera.aspect)
+ const sx=solo||!wide?0:expanded?(innerWidth<=930?.2:.18):.146
+ const sy=solo?0:wide?.014:expanded?.17:.105
+ const range=Math.min(7.25,framing)
  const theta=angle+Math.sin(time*.21)*.062
- camera.fov=34;camera.position.set(range*Math.sin(theta),(suv?2.04:1.66)+Math.sin(time*.31)*.07,range*Math.cos(theta))
- camera.lookAt(0,suv?.83:.62,0);camera.setViewOffset(innerWidth,innerHeight,wide?-innerWidth*(expanded?.19:.16):0,wide?0:-innerHeight*.12,innerWidth,innerHeight)
+ camera.fov=2*Math.atan(Math.tan(17*Math.PI/180)*framing/range)*180/Math.PI
+ camera.position.set(range*Math.sin(theta),(suv?1.92:1.52)+Math.sin(time*.31)*.047,range*Math.cos(theta))
+ camera.lookAt(0,suv?.88:.68,0);camera.setViewOffset(innerWidth,innerHeight,-innerWidth*sx,-innerHeight*sy,innerWidth,innerHeight)
  const dt=Math.min(.08,time-lastMenuTime);lastMenuTime=time
  inspectMix=T.MathUtils.damp(inspectMix,inspect?1:0,9.6,dt)
  const lid=model.root.getObjectByName('Inspection canopy')
@@ -124,10 +133,12 @@ function drawMenu(){
  $('inspect').textContent=suv?(inspect?'Xem ngoại thất':'Xem nội thất'):model.openDoors?(inspect?'Đóng cửa':'Mở cửa cánh bướm'):(inspect?'Đóng khoang V10':'Mở khoang V10')
  if(detailEnd){
   const z=detailEnd*cars[s.car].length*.5
-  const radius=Math.max(2.53,(wide?6.85:4.2)/camera.aspect)
+  const distance=Math.max(2.53,(wide?6.85:4.2)/camera.aspect)
+  const radius=Math.min(4.35,distance)
+  camera.fov=2*Math.atan(distance*Math.tan(17*Math.PI/180)/radius)*180/Math.PI
   camera.position.set(radius*Math.sin(detailAngle),suv?1.13:.94,z+detailEnd*radius*Math.cos(detailAngle))
   camera.lookAt(0,suv?.86:.54,z)
-  camera.setViewOffset(innerWidth,innerHeight,wide?-innerWidth*.188:0,wide?-innerHeight*.024:-innerHeight*.086,innerWidth,innerHeight)
+  camera.setViewOffset(innerWidth,innerHeight,-innerWidth*sx,-innerHeight*sy,innerWidth,innerHeight)
  }else if(suv&&inspect){
   camera.fov=wide?66:83
   camera.position.set(.009,1.282,.297)
@@ -385,12 +396,19 @@ function bind(){
  $('go').onclick=()=>start();$('pause').onclick=pause
  addEventListener('keydown',e=>{
   if($('online').open)return
-  if(e.code==='Escape'){e.preventDefault();if(mode==='home')$('overlay').hidden=true;else pause();return}
+  if(e.code==='Escape'){
+   e.preventDefault()
+   if(mode!=='home')pause()
+   else if(!$('overlay').hidden)$('overlay').hidden=true
+   else ui.focusCar(false)
+   return
+  }
   if(!$('overlay').hidden){
    if(e.code==='KeyM'&&!e.repeat)$('sound')?.click()
    return
   }
   if(mode==='home'){
+   if($('home').classList.contains('show-car'))return
    if(e.code==='Enter'&&e.target.closest('button:not(#go)'))return
    if(e.code==='Enter'){e.preventDefault();start()}
    if(e.code==='ArrowLeft'||e.code==='ArrowRight')ui.next(e.code==='ArrowLeft'?-1:1)

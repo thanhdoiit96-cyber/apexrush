@@ -30,7 +30,19 @@ export function cinema(renderer,scene,camera,id,quality){
  const off=uv().sub(vec2(.5,.52))
  const r2=off.dot(off)
  let image=color.rgb
- if(!studio){
+ if(studio){
+  // A shallow focal plane behind the rear axle separates the workbenches
+  // from the paintwork. Only distant pixels receive the aperture samples.
+  const blur=layer.getViewZNode().negate().smoothstep(9.5,16).mul(.0036)
+  const radius=vec2(blur.div(aspect),blur)
+  const taps=quality===2?14:8
+  for(let i=0;i<taps;i++){
+   const a=i*2.399963,r=Math.sqrt((i+.5)/taps)
+   const sample=uv().add(radius.mul(vec2(r*Math.cos(a),r*Math.sin(a))))
+   image=image.add(color.sample(sample).rgb)
+  }
+  image=image.div(taps+1)
+ }else{
   // Narrow radial shutter. The dashboard and center of the road stay sharp.
   const step=off.mul(r2.smoothstep(.027,.32)).mul(vel)
   // Project the exhausts every frame so the refraction follows steering, flight and all three cameras.
@@ -97,6 +109,7 @@ export function cinema(renderer,scene,camera,id,quality){
  const key=scene.children.find(n=>n.isDirectionalLight)
  return {
   draw(p,tunnel,ground,outlets,tick){
+   aspect.value=camera.aspect
    if(!studio){
     camera.updateMatrixWorld()
     origin.value.copy(camera.position)
@@ -105,7 +118,7 @@ export function cinema(renderer,scene,camera,id,quality){
      axis.value.subVectors(light.target.position,light.position).normalize()
      intensity.value=light.intensity
     }
-    pulse.value=tick;aspect.value=camera.aspect
+    pulse.value=tick
     heat.value=outlets.length?(p.nitro?.006:.0022*p.throttle):0
     for(let i=0;i<2&&outlets.length;i++){
      const jet=outlets[i*(outlets.length-1)]

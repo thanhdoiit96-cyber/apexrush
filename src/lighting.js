@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {workshop} from './workshop.js'
-import {reflector,texture,positionWorld,cameraPosition,normalWorld} from 'three/tsl'
+import {bayFloor} from './bayFloor.js'
 export const events=[
  ['Tokyo','Neon City','Mưa đêm',0x07132d,0x36496a,0x9ccaff,.0036],
  ['Nevada','Desert','Nắng gắt',0x2069ad,0xffdfbd,0xffdfad,.002],
@@ -14,17 +14,6 @@ export const events=[
 function canvasMap(w,h,draw){
  const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h)
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t
-}
-function grain(n=512){
- const c=canvasMap(n,n,(g,w,h)=>{
- const im=g.createImageData(w,h);let seed=43
- for(let j=0;j<w*h;j++){
- seed=(Math.imul(1664525,seed)+1013904223)>>>0
- const a=seed/4294967296
- im.data.set([a*210+20,a*210+20,a*210+20,255],j*4)
- }g.putImageData(im,0,0)
- })
- c.colorSpace=T.NoColorSpace;c.wrapS=c.wrapT=T.RepeatWrapping;return c
 }
 export function probe(id,bearing){
  const W=id<0?2048:1024,H=W/2,buf=new Uint16Array(W*H*4)
@@ -107,29 +96,27 @@ export function shadow(scene,root){
 }
 export function studio(quality){
  const scene=new T.Scene()
- scene.environment=probe(-1);scene.environmentIntensity=1.04
- scene.background=new T.Color(0x10151c);scene.fog=new T.FogExp2(0x1c2631,.036)
- scene.add(new T.HemisphereLight(0xe3f0ff,0x87939c,.47))
- const key=new T.DirectionalLight(0xfff2e1,1.68);key.position.set(5,8,5);scene.add(key)
+ scene.environment=probe(-1);scene.environmentIntensity=.89
+ scene.background=new T.Color(0x0c1118);scene.fog=new T.FogExp2(0x182531,.027)
+ scene.add(new T.HemisphereLight(0xdbeaff,0x878799,.31))
+ const key=new T.DirectionalLight(0xfff1e2,1.04);key.position.set(3,7,-4);scene.add(key)
  key.castShadow=quality>0
  key.shadow.mapSize.setScalar(quality===2?2048:1024)
  Object.assign(key.shadow.camera,{left:-3.5,right:3.5,top:3.5,bottom:-3.5,near:4,far:18})
  key.shadow.camera.updateProjectionMatrix()
  key.shadow.bias=-.00015;key.shadow.normalBias=.006
- const rim=new T.DirectionalLight(0xc3eaff,1.46);rim.position.set(-4,6,-6);scene.add(rim)
- const n=grain();n.repeat.set(12,12)
- const mirror=reflector({resolutionScale:.55,generateMipmaps:true,bounces:false})
- const wear=workshop(scene,canvasMap)
- const floor=new T.MeshStandardNodeMaterial({color:0x3a4653,map:wear,roughnessMap:wear,metalness:.26,roughness:.77,bumpMap:n,bumpScale:.012})
- const fresnel=normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs().saturate().oneMinus().pow(5)
- floor.emissiveNode=mirror.level(2.65).rgb.mul(texture(n).r.mul(.11).add(.6)).mul(fresnel.mul(.55).add(.09))
- const slab=new T.Mesh(new T.PlaneGeometry(60,60),floor)
- slab.receiveShadow=true
- slab.rotation.x=-Math.PI/2;slab.add(mirror.target);scene.add(slab)
+ const rim=new T.DirectionalLight(0xa7dbff,1.16);rim.position.set(-4,4,5);scene.add(rim)
+ // Focus the light onto the panels, leaving the walls outside the key pool.
+ for(const [x,z,tone,watts] of [[2.1,-2,0xffeee0,39],[-2.25,1.4,0xbde4ff,46]]){
+  const beam=new T.SpotLight(tone,watts,9,.78,.8,2)
+  beam.position.set(x,5.22,z);beam.target.position.set(0,.4,z*.44)
+  scene.add(beam,beam.target)
+ }
+ bayFloor(scene,workshop(scene,canvasMap),quality)
  const steel=new T.MeshStandardMaterial({color:0x17212b,metalness:.56,roughness:.4})
  const joint=new T.MeshStandardMaterial({color:0x0a121a,roughness:.47})
  const white=new T.MeshBasicMaterial({color:new T.Color(4,5,6)})
- const accent=new T.MeshBasicMaterial({color:0xdfff38})
+ const accent=new T.MeshBasicMaterial({color:0xe8b249})
  const cube=new T.BoxGeometry()
  function box(group,x,y,z,a,b,c,mat){
  const o=new T.Mesh(cube,mat);o.position.set(x,y,z);o.scale.set(a,b,c);group.add(o);return o
@@ -145,14 +132,20 @@ export function studio(quality){
    box(group,3*j,.18,-9.89,2.95,.2,.08,joint)
    if(j%2===0){
    box(group,j*3,3,-9.48,.56,6,.85,joint)
-   box(group,j*3,1.55,-9.04,.08,2.9,.06,white)
+   box(group,j*3,1.55,-9.04,.045,2.68,.06,white)
    box(group,j*3,.32,-9.02,.57,.21,.08,accent)
    }
   }
   for(let i=0;i<6;i++)box(group,0,3.1+i*.29,-9.88,18,.1,.08,joint)
   for(let j=-2;j<=2;j++){box(group,3*j,5.75,-6.8,2.8,.06,.22,white);box(group,3*j,5.75,-5.9,2.8,.06,.22,white)}
-  for(let j=-5;j<=5;j++)box(group,j*.5,.003,-4.4,.2,.002,.5,steel).rotation.y=.5
-  box(group,0,.003,-4,5.5,.002,.035,accent)
+  for(const s of [-1,1]){
+   if(k%2===0){
+   box(group,s*2.05,5.47,-1.42,.94,.12,2.74,joint)
+   box(group,s*2.05,5.39,-1.42,.81,.028,2.6,white)
+   }
+   box(group,s*2.56,.003,-3.95,.76,.002,.047,accent)
+   box(group,s*2.915,.003,-3.59,.047,.002,.77,accent)
+  }
  }
  return scene
 }

@@ -1,14 +1,3 @@
-#home nav{gap:2.3vw}
-#wallet{position:absolute;right:calc(94px + 2.2vw);font:bold italic clamp(12px,1.05vw,20px) Arial;color:var(--acid);border:1px solid #cce34559;background:#aacc180e;transform:skew(-10deg);padding:.7em 1.15em}
-#wallet:hover{background:#dfff381f}
-#contracts{pointer-events:auto;width:min(32vw,500px);max-height:64vh;overflow:auto;scrollbar-width:thin;top:47%}
-#home #tuning,#contracts{padding-right:1.3vw;scrollbar-color:#ffffff55 transparent}
-#tuning .row{padding:.91vh 0}
-#tuning .choose,#contracts .choose{margin:1.3vh 0}
-#tuning .meta{margin:.8em 0}
-.garageTabs{display:flex;margin-bottom:.9vh;background:#070f19b3}
-.garageTabs button{flex:1;padding:.78em .35em;font-size:clamp(11px,.9vw,18px);font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#c1cdda}
-.garageTabs [aria-pressed=true]{box-shadow:inset 0 -2px var(--acid);color:var(--acid);background:#dfff380e}
 .aside{font-size:clamp(12px,.97vw,17px);line-height:1.5;color:#cad4dd;margin:1.35vh 0}
 .aside b,.contract b,.buy em,.met{color:var(--acid)}
 .contract,.buy,.breakdown,.placing{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:1.18vh 0;gap:.6em;font-size:clamp(13px,1.04vw,19px);font-weight:650}
@@ -53,28 +42,9 @@ article:has(.boards) button{min-width:0;white-space:normal;line-height:1.35;padd
 .placing b{width:1.4em;font-style:italic}
 .breakdown{padding:.75vh .3em}
 .breakdown:not(.met) small{color:#aebecf}
-@media(max-width:1000px){
- #home nav{gap:1vw}
- #wallet{right:94px;padding:.55em}
- .actions{gap:.7vw}
-}
-@media(max-width:850px),(max-height:560px){
- #home nav{gap:.65vw}
- #home nav button{font-size:10px;letter-spacing:0}
- #wallet{right:79px;padding:.4em .6em;font-size:10px}
- #contracts{width:39vw}
- #goals{top:18vh;font-size:10px}
-}
-@media(max-width:680px) and (min-aspect-ratio:1/1){
- #wallet{top:110%;right:0}
- #goals{display:none}
-}
-@media(max-aspect-ratio:1/1){
- #contracts{width:92vw;background:#061220ea;top:16%;transform:none;padding:14px;max-height:60vh}
- #home nav{gap:3vw}
- #wallet{top:2vh;right:calc(70px + 3vw)}
- #goals{font-size:10px;top:15vh}
-}
+@media(max-width:850px),(max-height:560px){#goals{top:18vh;font-size:10px}}
+@media(max-width:680px) and (min-aspect-ratio:1/1){#goals{display:none}}
+@media(max-aspect-ratio:1/1){#goals{font-size:10px;top:15vh}}
 @media(max-width:610px){
  article:has(.boards){grid-template-columns:1fr 1fr;padding:16px}
  .boards{grid-template-columns:1fr}

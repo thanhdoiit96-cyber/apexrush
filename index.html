@@ -4,14 +4,29 @@
 <canvas id="view"></canvas>
 <main id="home">
 <header><div class="logo"><svg viewBox="0 0 78 46"><path fill="currentColor" d="M0 43 39 3H56L74 43H55L45 18 20 43ZM30 43 44 29 49 43Z"/></svg>APEX<i>RUSH</i></div>
-<nav><button data-tab="0">Đua nhanh</button><button data-tab="1">Garage</button><button data-tab="2">Đường đua</button><button data-tab="3">Nhiệm vụ</button><button id="multiple" aria-haspopup="dialog">Multiple</button></nav>
+<nav aria-label="Menu chính">
+ <button data-tab="0"><svg viewBox="0 0 24 24"><path d="M3 21 7 3h14l-2 10H5"/><path fill="currentColor" stroke="none" d="M7 3h5l-1 5H6zm9 0h5l-1 5h-5zm-5 5h4l-1 5h-4z"/></svg>Đua nhanh</button>
+ <button data-tab="1"><svg viewBox="0 0 24 24"><path d="M2 20V8l10-5 10 5v12M6 20V10h12v10M6 14h12M6 18h12"/></svg>Garage</button>
+ <button data-tab="2"><svg viewBox="0 0 24 24"><path d="M8 3h8q6 0 5 5l-2 10q-1 5-6 2L4 14Q1 12 3 9l2-4q1-2 3-2Z M10 8h5l-1 5-5-3Z"/></svg>Đường đua</button>
+ <button data-tab="3"><svg viewBox="0 0 24 24"><path d="M6 4h12v4a6 6 0 0 1-12 0ZM6 6H2q0 6 5 6M18 6h4q0 6-5 6M12 14v6M7 21h10"/></svg>Nhiệm vụ</button>
+ <button id="multiple" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20v-2q0-4 7-4t7 4v2M16 5a3 3 0 0 1 0 6m2 3q4 0 4 5"/></svg>Multiple</button>
+</nav>
 <button id="wallet" title="Mua nâng cấp" aria-label="Tiền và nâng cấp"></button>
 <div class="actions"><button id="settings" title="Cài đặt" aria-label="Cài đặt"><svg viewBox="0 0 24 24"><path d="M3 6h11m4 0h3M3 12h3m4 0h11M3 18h9m4 0h5"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg></button></div></header>
 <small id="sync" role="status"></small>
 <section id="quick">
-<div class="eyebrow"><b></b> WORLD SERIES <span>/</span> <em id="round"></em></div>
-<h1 id="city"></h1><h2 id="sub"></h2>
-<div id="weather"></div><div class="tour"><canvas id="map" width="380" height="210"></canvas><div><strong id="km"></strong><small id="lapinfo"></small></div></div>
+<div class="eyebrow series"><b></b> World Series <em id="round"></em></div>
+<h1 id="city"></h1>
+<button class="tour" id="openTracks" aria-label="Chọn đường đua">
+ <img id="poster" src="/circuits/0.jpg" alt="">
+ <canvas id="map" width="380" height="210"></canvas>
+ <strong id="sub"></strong><span id="weather"></span>
+</button>
+<div class="facts">
+ <div><small>Chiều dài</small><b id="km"></b></div>
+ <div><small>Số vòng</small><b id="lapinfo"></b></div>
+ <div><small>Độ khó</small><b id="level"></b></div>
+</div>
 <div class="switch"><button id="prev" aria-label="Đường đua trước">‹</button><div id="dots"></div><button id="next" aria-label="Đường đua sau">›</button></div>
 </section>
 <section id="tuning" hidden></section><section id="tracks" hidden></section><section id="contracts" hidden></section>
@@ -20,9 +35,14 @@
  <button data-end="0" aria-pressed="true">Toàn xe</button>
  <button data-end="1" aria-pressed="false">Đuôi xe</button>
 </div>
-<footer><button id="carselect"><span class="eyebrow">XE ĐÃ CHỌN</span><strong id="model"></strong><i>›</i></button>
-<div id="hint"><kbd>↔</kbd> Kéo để xoay xe</div><button id="inspect">Mở khoang V10</button>
-<button class="primary" id="go">Bắt đầu đua <span>❯❯</span></button></footer></main>
+<button id="focusCar" aria-label="Ẩn menu để xem xe" title="Xem toàn cảnh" aria-pressed="false">
+ <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+</button>
+<footer><button id="carselect">
+ <svg viewBox="0 0 52 36"><path d="M7 17l5-11q14-3 28 0l5 11 3 3v10h-7v-3H11v3H4V20zm0 0q19-4 38 0M8 14l-6-1m42 1 6-1m-40 8 6 1m20 0 6-1m-21 3h10"/></svg>
+ <span class="eyebrow">Xe đã chọn</span><strong id="model"></strong><i>›</i></button>
+<div id="hint"><svg viewBox="0 0 32 22"><path d="M4 9C8 4 29 5 30 11S9 18 3 13m3-9-3 5 6 1"/></svg>Kéo để xoay xe</div><button id="inspect">Mở khoang V10</button>
+<button class="primary" id="go">Bắt đầu đua <svg viewBox="0 0 32 24"><path d="M4 2 12 12 4 22M15 2l8 10-8 10"/></svg></button></footer></main>
 <div id="hud" hidden>
 <canvas id="impact" width="1600" height="900" hidden></canvas>
 <div id="goals"></div>
