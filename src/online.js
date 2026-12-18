@@ -25,8 +25,9 @@ const menuTabs=page=>'<div class="garageTabs">'+['Tạo phòng','Join'].map((s,i
 export function setupOnline(game){
  const dialog=$('online')
  let user,page=0,nick='',room,live,timer,busy=false,started=false,ended=false,loaded=false
- let requestId=0,lastSuccess=0,scheduled=false
+ let requestId=0,lastSuccess=0,scheduled=false,listTimer
  function show(title,body,back=close){
+  clearTimeout(listTimer)
   dialog.innerHTML='<div class="eyebrow"><b></b> Multiple <span>/</span> 02 – 04</div>'+
    '<h3>'+title+'</h3>'+body+'<div role="status" id="onlineStatus"></div>'+
    (back?button('exitOnline','×','closeOnline'):'')
@@ -39,6 +40,7 @@ export function setupOnline(game){
  function close(){
   if(busy)return
   dialog.close()
+  clearTimeout(listTimer)
   dialog.replaceChildren()
  }
  function status(text){if($('onlineStatus'))$('onlineStatus').textContent=text}
@@ -52,7 +54,53 @@ export function setupOnline(game){
   finally{busy=false;controls.forEach(b=>b.disabled=false)}
  }
  function tabs(){
-  for(const i of [0,1])$('onlineTab'+i).onclick=()=>{page=i;entry()}
+  for(const i of [0,1])$('onlineTab'+i).onclick=()=>{
+   if(busy)return
+   if($('nickname'))nick=$('nickname').value.trim()
+   page=i;entry()
+  }
+ }
+ function roomCard(r){
+  const card=document.createElement('button')
+  card.type='button';card.className='openRoom';card.dataset.room=r.code
+  const title=document.createElement('b'),detail=document.createElement('span'),join=document.createElement('strong')
+  title.textContent=events[r.track][0]+' · '+r.laps+' vòng · '+r.count+'/4'
+  detail.textContent=r.host+'  /  '+r.code
+  join.textContent='Vào ›'
+  card.append(title,detail,join)
+  card.onclick=()=>{
+   if(busy||!$('nickname').reportValidity())return
+   $('roomCode').value=r.code
+   $('roomPass').value=''
+   $('roomCode').form.requestSubmit()
+  }
+  return card
+ }
+ function roomDirectory(){
+  const list=$('available'),refresh=$('refreshRooms')
+  const active=()=>list.isConnected&&dialog.open&&!room
+  async function refreshList(){
+   if(!active())return
+   clearTimeout(listTimer)
+   try{
+    if(busy||document.hidden)return
+    refresh.disabled=true
+    const {rooms}=await api('list')
+    if(!active()||busy)return
+    list.replaceChildren(...rooms.map(roomCard))
+    if(!rooms.length)list.textContent='Chưa có phòng công khai còn chỗ. Bạn có thể tạo phòng hoặc nhập ID bên dưới.'
+   }catch(e){
+    if(!active()||busy)return
+    if(e.message==='login'){user=null;entry();status(message(e));return}
+    list.textContent='Chưa tải được danh sách. Hãy làm mới hoặc nhập ID phòng.'
+   }finally{
+    refresh.disabled=false
+    if(active())listTimer=setTimeout(refreshList,10000)
+   }
+  }
+  refresh.onclick=refreshList
+  list.textContent='Đang tìm phòng…'
+  listTimer=setTimeout(refreshList,0)
  }
  function entry(){
   if(!configured){
@@ -64,16 +112,19 @@ export function setupOnline(game){
   if(!user)return auth(false)
   const track='<label>Đường đua<select id="onlineTrack">'+events.map(([a,b],i)=>'<option value="'+i+'">'+a+' · '+b+'</option>').join('')+'</select></label>'
   const laps='<label>Số vòng<select id="onlineLaps"><option>1</option><option>2</option><option>3</option></select></label>'
+  const directory='<div class="roomBrowser"><div class="roomBar"><b>Phòng còn chỗ</b>'+button('refreshRooms','↻ Làm mới','reloadRooms')+'</div><div id="available" aria-live="polite"></div></div>'
   show('Đua cùng bạn',menuTabs(page)+'<form>'+
    input('Tên tay đua','id="nickname" required maxlength="18" autocomplete="nickname"')+
-   (page?input('ID phòng','id="roomCode" required maxlength="8" pattern="[a-fA-F0-9]{8}" placeholder="Ví dụ 08AC41EF" autocomplete="off"'):'<div class="trackOptions">'+track+laps+'</div>')+
+   (page?directory+'<div class="manualJoin">'+input('ID phòng','id="roomCode" required maxlength="8" pattern="[a-fA-F0-9]{8}" placeholder="Ví dụ 08AC41EF" autocomplete="off"'):'<div class="trackOptions">'+track+laps+'</div>')+
    input('Mật khẩu phòng','id="roomPass" type="password" maxlength="24" autocomplete="off" placeholder="'+(page?'Nếu phòng có mật khẩu':'Tùy chọn')+'"')+
-   note('Xe của bạn · '+cars[settings.car].name+'　/　Đua không va chạm giữa các xe')+submit(page?'Vào phòng':'Tạo phòng')+'</form>'+
+   (page?'</div>':note('Phòng không có mật khẩu sẽ xuất hiện trong danh sách Join. Đặt mật khẩu để giữ phòng riêng tư.'))+
+   note('Xe của bạn · '+cars[settings.car].name+'　/　Đua không va chạm giữa các xe')+submit(page?'Vào bằng ID':'Tạo phòng')+'</form>'+
    '<div class="identity"><span></span>'+button('signOut','Đăng xuất')+'</div>')
   tabs()
   dialog.querySelector('.identity span').textContent=user.email
   $('nickname').value=nick||'Tay đua '+user.id.slice(0,4).toUpperCase()
   if(!page){$('onlineTrack').value=settings.track;$('onlineLaps').value=settings.laps}
+  else roomDirectory()
   $('signOut').onclick=()=>submitOnce(async()=>{
    await api('logout')
    user=null;nick='';entry()
@@ -83,6 +134,7 @@ export function setupOnline(game){
    submitOnce(async()=>{
     nick=$('nickname').value.trim()
     const result=await rpc(page?'join':'create',{
+     listed:!page&&!$('roomPass').value,
      room_code:page?$('roomCode').value.trim().toUpperCase():'',
      circuit:page?0:+$('onlineTrack').value,lap_count:page?1:+$('onlineLaps').value,
      alias_name:nick,passphrase:$('roomPass').value,model:settings.car,paint:settings.tune.color
@@ -266,7 +318,9 @@ export function setupOnline(game){
   if(!configured)return entry()
   show('Đua cùng bạn',note('Đang kiểm tra tài khoản…'),null)
   try{
-   user=(await api('session')).user
+   const session=await api('session')
+   if(!dialog.open)return
+   user=session.user
    entry()
   }catch(e){show('Đăng nhập',note(message(e)))}
  }

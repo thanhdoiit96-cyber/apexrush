@@ -2,10 +2,11 @@
 import {chromium} from 'playwright-core'
 import {createServer} from 'vite'
 import assert from 'node:assert/strict'
+import {gameProxy} from '../vite.config.js'
 import {localBackend} from './cloudflare-local.mjs'
 
 const backend=await localBackend('http://127.0.0.1:5288')
-const server=await createServer({server:{host:'127.0.0.1',port:5288,strictPort:true},define:{
+const server=await createServer({server:{host:'127.0.0.1',port:5288,strictPort:true,proxy:gameProxy(backend.url)},define:{
  'import.meta.env.VITE_APEX_API_URL':JSON.stringify(backend.url)
 }})
 await server.listen()
@@ -37,7 +38,22 @@ async function player(n){
 }
 try{
  browser=await chromium.launch({channel:'msedge',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-timer-throttling','--disable-renderer-backgrounding']})
- const a=await player(1)
+ const first=await player(1)
+ const state=await first.context().storageState()
+ const cookie=state.cookies.find(c=>c.name==='apex_session')
+ assert.ok(cookie?.httpOnly&&cookie.expires>Date.now()/1000+29*86400)
+ await first.context().close()
+ const a=await browser.newPage({viewport:{width:980,height:600},storageState:state})
+ pages[0]=a
+ a.on('pageerror',e=>errors.push(String(e)))
+ await a.goto(server.resolvedUrls.local[0]+'?qa&gl')
+ await a.waitForFunction(()=>window.qa?.mode==='home',null,{timeout:60000})
+ await a.evaluate(()=>{qa.settings.quality=0;qa.settings.muted=true})
+ await a.click('#multiple')
+ await a.waitForSelector('#nickname')
+ assert.equal(await a.innerText('.identity span'),'pilot1@example.invalid')
+ await a.fill('#nickname','Pilot 1')
+ console.log('Recovered session after closing the original browser context')
  for(const [width,height] of [[375,760],[768,420],[1024,640],[1366,768]]){
   await a.setViewportSize({width,height})
   const fits=await a.evaluate(()=>{
@@ -52,15 +68,17 @@ try{
  await a.selectOption('#onlineTrack','1')
  await a.selectOption('#onlineLaps','2')
  await a.fill('#roomPass','apex')
- await a.click('#online form button')
+ await a.click('#online form button[type=submit]')
  const code=await a.innerText('.share strong')
  const b=await player(2)
+ await b.waitForFunction(()=>document.querySelector('#available')?.textContent.includes('Chưa có phòng'))
+ assert.equal(await b.locator('.openRoom').count(),0)
  await b.fill('#roomCode',code.toLowerCase())
  await b.fill('#roomPass','wrong')
- await b.click('#online form button')
+ await b.click('#online form button[type=submit]')
  await b.waitForFunction(()=>document.querySelector('#onlineStatus').textContent.includes('chưa đúng'))
  await b.fill('#roomPass','apex')
- await b.click('#online form button')
+ await b.click('#online form button[type=submit]')
  await a.click('#launch',{timeout:15000})
  await Promise.all(pages.map(p=>p.waitForFunction(()=>qa.mode==='race',null,{timeout:90000})))
  assert.deepEqual(await b.evaluate(()=>[qa.race.track.id,qa.race.laps,qa.race.cars.length]),[1,2,2])
@@ -81,6 +99,28 @@ try{
   await p.click('#backHome')
   assert.deepEqual(await p.evaluate(()=>[qa.mode,qa.settings.track,qa.settings.laps]),['home',0,1])
  }
+ await a.click('#multiple')
+ await a.fill('#nickname','Pilot 1')
+ await a.click('#online form button[type=submit]')
+ const publicCode=await a.innerText('.share strong')
+ await b.click('#multiple')
+ await b.click('#onlineTab1')
+ const card=b.locator('[data-room="'+publicCode+'"]')
+ await card.waitFor({timeout:8000})
+ assert.match(await card.innerText(),/Pilot 1/i)
+ await card.click()
+ await b.waitForSelector('#drivers')
+ assert.equal(await b.innerText('.share strong'),publicCode)
+ await b.click('#leaveRoom')
+ await a.click('#leaveRoom')
+ await a.click('#multiple')
+ await a.click('#signOut')
+ await a.waitForSelector('#loginEmail')
+ await a.click('#exitOnline')
+ await a.click('#multiple')
+ await a.waitForSelector('#loginEmail')
+ await a.click('#exitOnline')
+ console.log('Public room discovery, one-click join and logout OK')
  await a.click('#go')
  await a.waitForFunction(()=>qa.mode==='count'||qa.mode==='race')
  assert.equal(await a.evaluate(()=>qa.race.cars.length),6)

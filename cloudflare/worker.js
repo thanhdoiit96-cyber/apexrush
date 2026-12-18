@@ -4,6 +4,10 @@ import {passwordHash,checkPassword} from './password.js'
 
 const fail=error=>({error})
 const digest=value=>createHash('sha256').update(value).digest('hex')
+const sessionSeconds=30*24*60*60
+function sessionCookie(token,seconds,origin){
+ return 'apex_session='+token+'; Path=/apex-api; Max-Age='+seconds+'; HttpOnly; SameSite=Strict'+(origin.startsWith('https:')?'; Secure':'')
+}
 const codePattern=/^[A-F0-9]{8}$/
 async function authenticate(db,action,{email,password}){
  if(typeof email!=='string'||typeof password!=='string'||email.length>254||
@@ -23,36 +27,59 @@ async function authenticate(db,action,{email,password}){
  const token=randomBytes(32).toString('hex')
  await db.batch([
   db.prepare('DELETE FROM sessions WHERE expires_at<=?').bind(Date.now()),
-  db.prepare('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)').bind(digest(token),id,Date.now()+86400000)
+  db.prepare('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)').bind(digest(token),id,Date.now()+sessionSeconds*1000)
  ])
  return {user:{id,email},token}
 }
 
-async function handle(request,env){
+async function handle(request,env,headers,origin){
  const path=new URL(request.url).pathname
  if(request.method==='GET'&&path.startsWith('/socket/')){
   const code=path.slice(8)
   if(!codePattern.test(code)||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return fail('fields')
   return env.ROOMS.getByName(code).fetch(request)
  }
- if(request.method!=='POST'||path!=='/api'||!request.headers.get('Content-Type')?.startsWith('application/json'))return fail('fields')
+ const browser=path==='/browser'
+ if(request.method!=='POST'||(!browser&&path!=='/api')||!request.headers.get('Content-Type')?.startsWith('application/json'))return fail('fields')
  const length=Number(request.headers.get('Content-Length'))
- if(!length||length>4096)return fail('fields')
- const body=await request.json().catch(()=>null)
+ if(length>4096)return fail('fields')
+ const raw=await request.text()
+ if(raw.length>4096)return fail('fields')
+ let body
+ try{body=JSON.parse(raw)}catch{return fail('fields')}
  if(!body||typeof body.action!=='string')return fail('fields')
  const {action}=body
  if(action==='login'||action==='signup'){
   const key='auth:'+request.headers.get('CF-Connecting-IP')
   if(!(await env.LIMITER.limit({key})).success)return fail('limit')
-  return authenticate(env.DB,action,body)
+  const result=await authenticate(env.DB,action,body)
+  if(!browser||result.error)return result
+  headers['Set-Cookie']=sessionCookie(result.token,sessionSeconds,origin)
+  return {user:result.user}
  }
- const token=request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
- if(!token)return fail('login')
+ const cookie=browser&&request.headers.get('Cookie')?.match(/(?:^|;\s*)apex_session=([a-f0-9]{64})(?:;|$)/)?.[1]
+ // An existing tab can upgrade its previous session without re-entering credentials.
+ const token=cookie||request.headers.get('Authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
+ if(browser&&action==='logout')headers['Set-Cookie']=sessionCookie('',0,origin)
+ if(!token)return browser&&action==='session'?{}:fail('login')
  const hash=digest(token)
  const user=await env.DB.prepare('SELECT u.id,u.email FROM sessions s JOIN users u ON s.user_id=u.id WHERE s.token_hash=? AND s.expires_at>?')
   .bind(hash,Date.now()).first()
- if(!user)return fail('login')
- if(action==='session')return {user}
+ if(!user)return browser&&action==='session'?{}:fail('login')
+ if(action==='session'){
+  if(browser&&!cookie){
+   await env.DB.prepare('UPDATE sessions SET expires_at=? WHERE token_hash=?').bind(Date.now()+sessionSeconds*1000,hash).run()
+   headers['Set-Cookie']=sessionCookie(token,sessionSeconds,origin)
+  }
+  return {user}
+ }
+ if(action==='list'){
+  const {results}=await env.DB.prepare(`SELECT code,track,laps,host_name AS host,json_array_length(members) AS count
+   FROM open_rooms WHERE valid_until>? AND json_array_length(members) BETWEEN 1 AND 3
+    AND NOT EXISTS (SELECT 1 FROM json_each(members) WHERE value=?)
+   ORDER BY valid_until DESC LIMIT 3`).bind(Date.now(),user.id).all()
+  return {rooms:results}
+ }
  if(action==='logout'){
   await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(hash).run()
   return {}
@@ -83,7 +110,7 @@ export default {
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,
    'Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Allow-Methods':'POST, GET, OPTIONS','Access-Control-Max-Age':'600'}})
   try{
-   const data=await handle(request,env)
+   const data=await handle(request,env,headers,origin)
    if(data instanceof Response)return data
    return Response.json(data,{headers,status:data.error==='login'?401:data.error==='limit'?429:data.error?400:200})
   }catch(e){

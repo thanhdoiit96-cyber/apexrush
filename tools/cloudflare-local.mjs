@@ -1,5 +1,5 @@
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare'
-import {readFile} from 'node:fs/promises'
+import {readFile,readdir} from 'node:fs/promises'
 
 export async function localBackend(origin){
  const config=JSON.parse(await readFile('wrangler.jsonc','utf8'))
@@ -11,8 +11,10 @@ export async function localBackend(origin){
  }))
  try{
   const db=await worker.getD1Database('DB')
-  const sql=await readFile('cloudflare/migrations/0001_apex.sql','utf8')
-  await db.exec(sql.replace(/\s+/g,' ').replaceAll('; ',';\n').trim())
+  for(const name of (await readdir('cloudflare/migrations')).filter(n=>n.endsWith('.sql')).sort()){
+   const sql=await readFile('cloudflare/migrations/'+name,'utf8')
+   await db.exec(sql.replace(/^--.*$/gm,'').replace(/\s+/g,' ').replaceAll('; ',';\n').trim())
+  }
   return {db,url:(await worker.ready).origin,close:()=>worker.dispose()}
  }catch(e){await worker.dispose();throw e}
 }

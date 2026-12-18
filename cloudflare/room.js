@@ -11,7 +11,28 @@ export class RaceRoom extends DurableObject {
   this.lastPacket=new Map()
   ctx.blockConcurrencyWhile(async()=>{this.room=await ctx.storage.get('state')})
  }
+ // Update on membership changes and periodically renew a short lease, not on every poll.
+ async publish(room,now){
+  if(!room.listed||room.credential)return
+  const members=room.players.map(p=>p.id)
+  const host=room.players.find(p=>p.id===room.host)
+  if(room.phase!=='lobby'||!host||members.length>=4){
+   if(room.listing){
+    await this.env.DB.prepare('DELETE FROM open_rooms WHERE code=? AND match_id=?')
+     .bind(room.code,room.match).run()
+    room.listing=null
+   }
+   return
+  }
+  const ids=JSON.stringify(members)
+  if(room.listing?.ids===ids&&now-room.listing.updated<15000)return
+  await this.env.DB.prepare(`INSERT OR REPLACE INTO open_rooms
+   (code,match_id,track,laps,host_name,members,valid_until) VALUES(?,?,?,?,?,?,?)`)
+   .bind(room.code,room.match,room.track,room.laps,host.name,ids,Math.min(room.expires,host.seen+45000)).run()
+  room.listing={ids,updated:now}
+ }
  async clear(){
+  if(this.room?.listing)await this.publish({...this.room,phase:'closed'},Date.now())
   this.room=null
   for(const socket of this.ctx.getWebSockets())socket.close(1000,'Closed')
   await this.ctx.storage.deleteAlarm()
@@ -34,7 +55,7 @@ export class RaceRoom extends DurableObject {
    if(room)return fail('duplicate')
    const {circuit:track,lap_count:laps}=body
    if(!Number.isInteger(track)||track<0||track>7||![1,2,3].includes(laps))return fail('fields')
-   room={code,track,laps,host:me,match:crypto.randomUUID(),phase:'lobby',players:[],
+   room={code,track,laps,host:me,listed:body.listed===true&&!passphrase,match:crypto.randomUUID(),phase:'lobby',players:[],
     credential:passphrase?passwordHash(passphrase):null,expires:now+30*minute}
   }
   if(!room)return fail('closed')
@@ -93,6 +114,7 @@ export class RaceRoom extends DurableObject {
     room.phase='race';room.startAt=row.start_at;room.expires=now+20*minute
    }
   }
+  await this.publish(room,now)
   this.room=room
   if(room.expires!==oldExpiry)await this.ctx.storage.setAlarm(room.expires)
   await this.ctx.storage.put('state',room)

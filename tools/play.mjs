@@ -6,6 +6,26 @@ const type={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/jav
 const host='127.0.0.1'
 const app=createServer(async (req,res)=>{
   const file=req.url.split('?')[0]||'/'
+  if(file==='/apex-api'&&req.method==='POST'){
+    try{
+      const endpoint=process.env.VITE_APEX_API_URL||'https://apexrush-api.thanhdoi-it96.workers.dev'
+      const headers={'content-type':req.headers['content-type']||'',origin:req.headers.origin||''}
+      for(const key of ['authorization','cookie'])if(req.headers[key])headers[key]=req.headers[key]
+      const chunks=[]
+      let bytes=0
+      for await(const chunk of req){
+        bytes+=chunk.length
+        if(bytes>4096){res.writeHead(413);res.end();return}
+        chunks.push(chunk)
+      }
+      const upstream=await fetch(endpoint+'/browser',{method:'POST',headers,body:Buffer.concat(chunks),signal:AbortSignal.timeout(10000)})
+      const cookie=upstream.headers.get('set-cookie')
+      if(cookie)res.setHeader('Set-Cookie',cookie)
+      res.writeHead(upstream.status,{'Content-Type':'application/json','Cache-Control':'no-store'})
+      res.end(await upstream.text())
+    }catch{res.writeHead(502);res.end()}
+    return
+  }
   const key=file==='/'?'/index.html':file
   if(!/^\/(index\.html|light\.glb|gate\.glb|vesper\.glb|assets\/[\w.-]+\.(css|js))$/.test(key)){
     res.writeHead(404);res.end();return

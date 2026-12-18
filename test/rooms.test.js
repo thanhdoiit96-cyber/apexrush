@@ -16,7 +16,7 @@ test('D1 login, rooms, socket tickets and race results on workerd',async t=>{
   assert.notEqual(response.status,500,action+' server error')
   return data
  }
- const options={passphrase:'test-pass',alias_name:'Hải Đăng',model:3,paint:'#ff9900',circuit:2,lap_count:3}
+ const options={listed:true,passphrase:'test-pass',alias_name:'Hải Đăng',model:3,paint:'#ff9900',circuit:2,lap_count:3}
  assert.equal((await fetch(url+'/api',{headers:{Origin:'https://other.invalid'}})).status,403)
  assert.equal((await call(1,'create',options)).error,'login')
  for(let n=1;n<=5;n++){
@@ -40,6 +40,8 @@ test('D1 login, rooms, socket tickets and race results on workerd',async t=>{
  code=lobby.code
  assert.match(code,/^[0-9A-F]{8}$/)
  assert.equal((await call(1,'start')).error,'alone')
+ assert.equal((await call(6,'list')).error,'login')
+ assert.deepEqual((await call(2,'list')).rooms,[])
  assert.equal((await call(2,'join',{...options,passphrase:'wrong'})).error,'password')
  assert.equal((await call(2,'poll')).error,'closed')
  for(const n of [2,3,4])assert.equal((await call(n,'join',options)).players.length,n)
@@ -63,8 +65,27 @@ test('D1 login, rooms, socket tickets and race results on workerd',async t=>{
  await call(1,'leave')
  assert.equal((await call(2,'poll')).players[0].ms,ms)
  assert.equal((await db.prepare('SELECT finish_ms FROM results').first()).finish_ms,ms)
- code=(await call(5,'create',{...options,passphrase:''})).code
- assert.equal((await call(3,'join',{...options,passphrase:''})).players.length,2)
+ const open={...options,passphrase:''}
+ const list=async n=>(await call(n,'list')).rooms
+ code=(await call(5,'create',open)).code
+ assert.deepEqual(await list(5),[])
+ assert.deepEqual(await list(1),[{code,host:'Hải Đăng',track:2,laps:3,count:1}])
+ for(const n of [1,2,3])await call(n,'join',open)
+ assert.deepEqual(await list(4),[])
+ assert.equal((await call(4,'join',open)).error,'full')
+ await call(1,'leave')
+ assert.equal((await list(4))[0].count,3)
+ assert.deepEqual(await list(2),[])
+ await call(5,'start')
+ assert.deepEqual(await list(4),[])
+ assert.equal((await call(4,'join',open)).error,'locked')
+ code=(await call(5,'create',open)).code
+ assert.equal((await call(3,'join',open)).players.length,2)
  await call(5,'leave')
+ assert.deepEqual(await list(4),[])
  assert.equal((await call(3,'poll')).error,'closed')
+ for(const n of [1,2,3,4])await call(n,'create',open)
+ assert.equal((await list(5)).length,3)
+ await db.prepare('UPDATE open_rooms SET valid_until=0').run()
+ assert.deepEqual(await list(5),[])
 })

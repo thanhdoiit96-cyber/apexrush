@@ -1,5 +1,6 @@
 @echo off
 setlocal
+if not defined NODE_USE_SYSTEM_CA set "NODE_USE_SYSTEM_CA=1"
 cd /d "%~dp0"
 title Apex Rush
 if not exist "dist\index.html" (

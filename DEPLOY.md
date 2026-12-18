@@ -4,17 +4,17 @@
 
 ## Hệ thống đang dùng
 
-- Cloudflare D1 **apexrush** tại APAC lưu tài khoản, phiên đăng nhập, chặng đã xuất phát và kết quả. Đã áp dụng [0001_apex.sql](cloudflare/migrations/0001_apex.sql). Không tạo lại database này khi cập nhật game.
-- Cloudflare Worker **apexrush-api** nhận API tại `https://apexrush-api.thanhdoi-it96.workers.dev/api`. URL Worker là địa chỉ backend, không phải link chơi.
+- Cloudflare D1 **apexrush** tại APAC lưu tài khoản, phiên đăng nhập, chặng đã xuất phát và kết quả. Đã áp dụng [0001_apex.sql](cloudflare/migrations/0001_apex.sql) và [0002_open_rooms.sql](cloudflare/migrations/0002_open_rooms.sql). Bảng `open_rooms` lưu tạm các phòng công khai còn chỗ. Máy chủ kiểm tra lại khi người chơi chọn phòng. Không tạo lại database này khi cập nhật game.
+- Vercel chuyển các yêu cầu `/apex-api` đến `https://apexrush-api.thanhdoi-it96.workers.dev/browser` để sử dụng cookie cùng tên miền. WebSocket kết nối trực tiếp tới Worker. URL Worker là địa chỉ backend, không phải link chơi.
 - Mỗi phòng có một [Durable Object](https://developers.cloudflare.com/durable-objects/best-practices/websockets/) tên lớp `RaceRoom`. Phòng chờ, danh sách xe và mật khẩu phòng đã băm được lưu tạm ở đây. Vé WebSocket dùng một lần, hết hạn sau 15 giây. Xe gửi tối đa 5 bản tin/giây. Không ghi tọa độ vào D1.
 - Vercel **doi96/apexrush** phục vụ game Vite và các tệp 3D. Máy người chơi chỉ cần trình duyệt hỗ trợ WebGL 2 hoặc WebGPU. Sau khi deploy, chủ phòng không phải chạy máy chủ trên PC.
 
 ## Cách chơi
 
 1. Mở game ở hai trình duyệt hoặc thiết bị, dùng hai tài khoản khác nhau. Chọn xe trong **Garage** trước khi bấm **Multiple**.
-2. Đăng ký với email và mật khẩu riêng 8–128 ký tự. Đăng ký thành công sẽ vào thẳng màn hình tạo hoặc vào phòng. Phiên đăng nhập lưu trong tab, tối đa 24 giờ. Dùng **Đăng xuất** để hủy phiên trên máy chủ.
-3. Chủ phòng chọn **Tạo phòng**, nhập tên tay đua, chọn một trong tám chặng, 1–3 vòng và mật khẩu phòng nếu muốn. Chia sẻ ID 8 ký tự với bạn bè. Chỉ chia sẻ mật khẩu phòng.
-4. Những người còn lại chọn **Join**, nhập ID và mật khẩu nếu có. Khi có 2–4 người, chủ phòng bấm **Bắt đầu đua**. Đợi các máy tải xong và đếm ngược. Dùng W hoặc ↑ để tăng ga.
+2. Đăng ký với email và mật khẩu riêng 8–128 ký tự. Đăng ký thành công sẽ vào thẳng màn hình tạo hoặc vào phòng. Khi mở lại **Multiple** trên cùng trình duyệt và tên miền, game khôi phục phiên tối đa 30 ngày bằng cookie HttpOnly. Các tab cùng hồ sơ dùng chung tài khoản. Dùng **Đăng xuất** để hủy phiên trên máy chủ, nhất là khi chơi trên máy dùng chung. Nếu xóa cookie, dùng cửa sổ riêng tư mới hoặc phiên hết hạn thì cần đăng nhập lại.
+3. Chủ phòng chọn **Tạo phòng**, nhập tên tay đua, chọn một trong tám chặng, 1–3 vòng và mật khẩu phòng nếu muốn. Phòng không có mật khẩu sẽ công khai tên tay đua của chủ phòng, ID, chặng, số vòng và số người trong mục Join. Đặt mật khẩu để ẩn phòng. Chia sẻ ID 8 ký tự với bạn bè. Chỉ chia sẻ mật khẩu phòng.
+4. Những người còn lại chọn **Join** rồi bấm **Vào** ở một trong tối đa ba phòng còn chỗ. Danh sách tự cập nhật mỗi 10 giây khi tab đang hiển thị hoặc khi bấm **Làm mới**. Bạn cũng có thể nhập ID và mật khẩu nếu có. Khi có 2–4 người, chủ phòng bấm **Bắt đầu đua**. Đợi các máy tải xong và đếm ngược. Dùng W hoặc ↑ để tăng ga.
 5. **Esc** mở lựa chọn rời cuộc đua. Đồng hồ vẫn chạy. Khi về đích, bảng kết quả cập nhật theo thời gian máy chủ nhận thông báo. Chọn **Về garage** và tạo phòng mới để đua lại.
 
 ## Triển khai lại từ Windows
@@ -33,7 +33,7 @@ npm.cmd run build
 
 Đăng nhập bằng `npx.cmd wrangler login` nếu chưa có phiên. Kiểm tra bằng `npx.cmd wrangler whoami`. Dùng đúng tài khoản đang sở hữu D1 và Worker. Khi có migration mới, sao lưu dữ liệu và chạy `npm.cmd run cf:migrate` trước khi triển khai code cần schema mới. Chạy `npm.cmd run cf:deploy` để cập nhật Worker.
 
-Nếu triển khai trên một tài khoản khác, tạo database bằng `npx.cmd wrangler d1 create apexrush --location apac`, thay `database_id` trong cấu hình, giữ tên binding `DB` rồi chạy hai lệnh migrate và deploy. Xem [hướng dẫn D1](https://developers.cloudflare.com/d1/get-started/). Cập nhật URL Worker trong cấu hình Vercel nếu đổi tài khoản.
+Nếu triển khai trên một tài khoản khác, tạo database bằng `npx.cmd wrangler d1 create apexrush --location apac`, thay `database_id` trong cấu hình, giữ tên binding `DB` rồi chạy hai lệnh migrate và deploy. Xem [hướng dẫn D1](https://developers.cloudflare.com/d1/get-started/). Khi đổi URL Worker, cập nhật `VITE_APEX_API_URL`, đích chuyển tiếp trong `vercel.json` và URL mặc định trong `tools/play.mjs`.
 
 ### Giao diện Vercel
 
@@ -51,7 +51,7 @@ Giá trị không chứa `/api` ở cuối. Khi đổi biến, tạo deployment 
 
 ## Chạy và kiểm tra trên máy
 
-- Bản dựng có sẵn chạy bằng **Play Apex Rush.cmd** ở cổng 5189. Bản phát triển chạy bằng `npm.cmd run dev` ở http://127.0.0.1:5188/. Dùng giá trị trong [.env.example](.env.example) cho `.env.local` để kết nối Cloudflare thật. Không commit `.env.local`.
+- Bản dựng có sẵn chạy bằng **Play Apex Rush.cmd** ở cổng 5189. Trên Windows, launcher bật kho chứng chỉ hệ thống cho Node. Khi phát triển trên máy này, đặt `$env:NODE_USE_SYSTEM_CA="1"` trong PowerShell, sau đó chạy `npm.cmd run dev` ở http://127.0.0.1:5188/. Dùng giá trị trong [.env.example](.env.example) cho `.env.local` để kết nối Cloudflare thật. Không commit `.env.local`.
 - Nếu muốn phát triển với database tách biệt, chạy `npm.cmd run cf:local` để tạo bảng cục bộ, rồi `npm.cmd run cf:dev`. Trong cửa sổ PowerShell khác chạy `$env:VITE_APEX_API_URL="http://127.0.0.1:8787"` rồi `npm.cmd run dev`. Không dùng cờ `--remote` khi thử nghiệm dữ liệu cục bộ.
 - `npm.cmd test` kiểm tra mô phỏng, tài khoản và luật phòng. `node tools/online-check.mjs` dùng hai phiên Edge và Worker cục bộ với D1 tạm thời. Bài thử đặt xe gần vạch đích để kiểm tra kết quả nhanh.
 - Nếu Multiple không hoạt động, kiểm tra biến build, domain thực tế trong thanh địa chỉ, danh sách origin và quyền kết nối WebSocket. Kiểm tra Worker Logs và [giới hạn Workers](https://developers.cloudflare.com/workers/platform/limits/) khi tăng lượng người chơi. Đăng ký và kiểm tra mật khẩu tốn CPU hơn các yêu cầu thông thường.
