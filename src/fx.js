@@ -198,7 +198,18 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
     a.spin=rand()*PI;a.size=.58+rand()*.6
   }
   const tread=new V(),axle=new V(),dir=new V(),outer=new V(),inner=new V()
-  function vehicle(car,dt,player){
+  const exhaustColor=new T.Color(0x898fa1)
+  // Project the glow onto the road tangent. A camera-facing sprite here
+  // would intersect the asphalt and leave a sharp line below the exhaust.
+  function spill(point,sample,color,alpha){
+    const {pos,forward}=sample
+    const along=(point.x-pos.x)*forward.x+(point.z-pos.z)*forward.z
+    point.y=pos.y+along*forward.y/(1-forward.y**2)+.065
+    w.copy(axle).multiplyScalar(.63)
+    h.copy(dir).multiplyScalar(1.15)
+    glare.card(point,w,h,color,alpha)
+  }
+  function vehicle(car,dt,player,outlets){
     const i=car.id,delta=abs(car.distance-player.distance)%track.length
     if(min(delta,track.length-delta)>95){
       wheels[i*2].valid=wheels[i*2+1].valid=false
@@ -220,8 +231,9 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
       const state=wheels[2*i+j],bank=marks[i]
       tread.copy(sample.pos).addScaledVector(dir,-1.36).addScaledVector(axle,.824*sign)
       tread.y+=.036
-      if(struck&&sign===(Math.sign(car.offset)||1)){
+      if(struck&&sign===(car.impactSide||Math.sign(car.offset)||1)){
         p.copy(sample.pos).addScaledVector(axle,sign*.96)
+        if(car.contact)p.addScaledVector(dir,1.86)
         p.y+=car.height
         for(let k=0;k<Math.ceil((14+car.hit*20)*scale);k++)spawn(p,dir,axle,car.speed,'spark',sign)
       }
@@ -250,12 +262,31 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
         state.a.copy(outer);state.b.copy(inner);state.valid=true
       }else state.valid=false
     }
-    if(car.nitro&&!car.jump){
+    for(const jet of outlets){
+      if(!jet.visible)continue
+      const {power,tint}=jet.userData
+      jet.localToWorld(p.set(0,0,.26))
+      billboard(glare,p,.41,.33,0,tint,.44*power)
+      if(!car.jump){
+        p.addScaledVector(dir,-.43)
+        spill(p,sample,tint,(rain?.5:.29)*power)
+      }
+      // Leave vapor in world space so a turn bends the trail.
+      if(rand()<dt*scale*(i?16:46)*power){
+        jet.localToWorld(p.set(0,0,1.23+.48*rand()))
+        const a=pool[particleHead++%pool.length]
+        a.kind='exhaust';a.age=0;a.life=.24+.19*rand()
+        a.p.copy(p)
+        a.v.copy(dir).multiplyScalar(.64*car.speed-3).addScaledVector(axle,rand()*1.9-.95)
+        a.v.y+=.6+rand()
+        a.spin=rand()*PI;a.size=.48+.23*rand()
+      }
+    }
+    if(car.nitro&&!car.jump&&!outlets.length){
       // Scatter at the road behind each jet, strongest on wet asphalt.
       for(const sign of [-1,1]){
         p.copy(sample.pos).addScaledVector(dir,-2.84).addScaledVector(axle,sign*.56)
-        p.y+=.19
-        billboard(glare,p,.58,.32,0,blue,(rain?.51:.31)*(.88+rand()*.22))
+        spill(p,sample,blue,(rain?.51:.31)*(.88+rand()*.22))
       }
     }
   }
@@ -281,6 +312,9 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
         glare.card(a.p,w,h,fire,opacity)
         billboard(glare,a.p,.046,.046,0,fire,opacity*.72)
         billboard(glare,a.p,.015,.015,0,white,opacity)
+      }else if(a.kind==='exhaust'){
+        const size=a.size*(.35+u*1.65)
+        billboard(fog,a.p,size,size*.88,a.spin+u*2,exhaustColor,.36*opacity)
       }else{
         a.v.y-=dt*(spray?9:.31)
         const size=a.size*(.36+u*(spray?1.18:2.35))
@@ -305,7 +339,7 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
       glare.card(p,w,h,i%3?blue:white,speed*.48*sin(PI*phase))
     }
   }
-  return {update(dt,time,race,camera){
+  return {update(dt,time,race,camera,vehicles){
     const player=race.cars[0]
     if(race!==lastRace||race.time<lastTime){
       for(const a of pool)a.age=a.life
@@ -320,7 +354,7 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
     view.set(0,0,-1).applyQuaternion(camera.quaternion)
     const step=min(.1,max(0,dt))
     weather(time,camera,player)
-    for(const car of race.cars)vehicle(car,step,player)
+    for(const car of race.cars)vehicle(car,step,player,vehicles[car.id].outlets)
     wakes(step,camera,player)
     wrecks.update(step,race,camera)
     air.commit();fog.commit();rubber.commit();glare.commit()

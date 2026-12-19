@@ -2,7 +2,7 @@
 .aside b,.contract b,.buy em,.met{color:var(--acid)}
 .contract,.buy,.breakdown,.placing{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:1.18vh 0;gap:.6em;font-size:clamp(13px,1.04vw,19px);font-weight:650}
 .contract div,.buy div,.placing span{flex:1}
-.contract i{font:italic 900 1.32em Arial;color:#92a3b8;width:2em}
+.contract i{font:italic 900 1.32em var(--display);color:#92a3b8;width:2em}
 .contract i.met{color:var(--acid)}
 .contract small,.buy small,.breakdown small{display:block;letter-spacing:.01em;text-transform:none;font-size:.89em;margin-top:.17em;font-weight:500;white-space:normal}
 .buy{width:100%;text-align:left;padding:.78em .85em;background:linear-gradient(95deg,#162639dd,#081524ef);margin-top:.45em;border:1px solid var(--line)}
@@ -15,7 +15,6 @@
 #goals div{display:flex;justify-content:space-between;gap:1.12em}
 #goals span{text-transform:uppercase;font-weight:bold;font-size:.86em;opacity:.87}
 #goals .met span:before{content:'✓ '}
-#gear.shift{fill:var(--acid)}
 #hud.wrecked{box-shadow:inset 0 0 9vw #99190099}
 .wrecked #message{color:white;background:#981f08df;padding:.36em 1.1em;border-left:4px solid #ffa234}
 #hud.coasting>*:not(#arrival):not(#pause){display:none}
@@ -26,7 +25,7 @@
 #arrival{bottom:10vh;left:5vw;display:flex;align-items:end;gap:2.1vw;border-left:5px solid var(--acid);padding-left:1.25vw;animation:enter-result .55s both}
 #arrival strong{font-size:clamp(32px,4.1vw,88px);display:block}
 #arrival small{display:block;color:white;margin-bottom:1vh}
-#arrivalPay,.summary strong{font:italic 1000 clamp(21px,2.2vw,48px) Arial;color:var(--acid);white-space:nowrap}
+#arrivalPay,.summary strong{font:italic 1000 clamp(21px,2.2vw,48px) var(--display);color:var(--acid);white-space:nowrap}
 @keyframes enter-result{from{opacity:0;transform:translateX(-20%)}}
 @keyframes letterbox{from{transform:scaleY(0)}}
 article:has(.boards){width:min(780px,95vw);display:grid;grid-template-columns:1.7fr 1fr 1fr 1fr;gap:0 .6em}

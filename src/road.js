@@ -190,7 +190,7 @@ function graphics(id) {
   const sign=(w,h,draw)=>new T.MeshBasicMaterial({map:paint(w,h,draw),toneMapped:false,side:T.DoubleSide})
   const banner=sign(1024,144,(g,w,h)=>{
     g.fillStyle='#0a1421';g.fillRect(0,0,w,h)
-    g.font='italic 1000 114px Arial';g.textAlign='right';g.fillStyle='#fff';g.fillText('APEX',w/2,113)
+    g.font='italic 800 114px "Barlow Condensed",sans-serif';g.textAlign='right';g.fillStyle='#fff';g.fillText('APEX',w/2,113)
     g.textAlign='left';g.fillStyle='#dbff2c';g.fillText('RUSH',w/2,113)
     for(let i=0;i<4;i++)for(const s of [-1,1]){
       g.fillStyle=i===3?'#d5ff29':accent
@@ -204,7 +204,7 @@ function graphics(id) {
       g.fillStyle=shortcut==='charge'?'#4effed':shortcut?'#c1fc45':'#e3fc45'
       g.fillRect(0,0,w,6);g.fillRect(0,h-6,w,6)
       if(shortcut){
-        g.font='italic bold 87px Arial';g.textAlign='center'
+        g.font='italic 800 87px "Barlow Condensed",sans-serif';g.textAlign='center'
         g.fillText(shortcut==='charge'?'NITRO':'CUT',direction<0?344:168,128)
       }
       if(direction<0)g.setTransform(-1,0,0,1,w,0)
@@ -231,7 +231,7 @@ function graphics(id) {
       g.beginPath();g.moveTo(90,y);g.lineTo(256,y-112);g.lineTo(422,y);g.lineTo(422,y+55);g.lineTo(256,y-57);g.lineTo(90,y+55);g.fill()
     }
     if(roll){
-      g.fillStyle='#0c1925';g.fillRect(60,445,392,130);g.fillStyle='#55fff5';g.font='italic bold 110px Arial';g.textAlign='center';g.fillText('360°',256,548)
+      g.fillStyle='#0c1925';g.fillRect(60,445,392,130);g.fillStyle='#55fff5';g.font='italic 800 110px "Barlow Condensed",sans-serif';g.textAlign='center';g.fillText('360°',256,548)
     }
   }))
   return {banner,ramp,arrows:[arrow(-1),arrow(1)],cuts:[arrow(-1,true),arrow(1,true)],charge:[arrow(-1,'charge'),arrow(1,'charge')]}

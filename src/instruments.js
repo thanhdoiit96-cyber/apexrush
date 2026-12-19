@@ -43,12 +43,12 @@ export function instrumentsHUD(container){
   <defs><radialGradient id="face" cx=".46" cy=".35" r=".75">
    <stop stop-color="#223342" stop-opacity=".87"/><stop offset=".72" stop-color="#080f18" stop-opacity=".96"/><stop offset="1" stop-color="#192632"/>
   </radialGradient></defs>
-  <g text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-weight="bold">
+  <g text-anchor="middle" fill="white" font-family="Barlow, sans-serif" font-weight="bold">
    <g transform="translate(81 139)">${dial('rpm',79,9,1,'#ff5438',
-    '<text y="-19" font-size="10" fill="#c8d3df">RPM × 1000</text><text id="gear" y="17" font-size="38" font-style="italic">1</text><text y="32" font-size="10" letter-spacing="2">AUTO</text>',
+    '<text y="-23" font-size="10" fill="#c8d3df">RPM × 1000</text><text id="gear" y="17" font-size="49" font-style="italic">1</text><text id="gearMode" y="32" font-size="11" letter-spacing="1">AUTO</text>',
     'throttle','GA')}</g>
    <g transform="translate(269 111)">${dial('velocity',108,8,50,'#ddff31',
-    '<text id="speed" x="-3" y="17" font-size="55" font-style="italic" letter-spacing="-3">0</text><text y="39" font-size="13" letter-spacing="2" fill="#d0dbe4">KM/H</text>',
+    '<text id="speed" x="-2" y="17" font-size="66" font-style="italic" letter-spacing="-1">0</text><text y="39" font-size="13" letter-spacing="2" fill="#d0dbe4">KM/H</text>',
     'fuel','ϟ NITRO')}</g>
   </g></svg>`
  const el=id=>container.querySelector('#'+id)
@@ -71,10 +71,12 @@ export function instrumentsHUD(container){
   }
  }
  const velocity=pointer('velocity'),rpm=pointer('rpm')
- return car=>{
+ const mode=el('gearMode')
+ return (car,spec)=>{
   const kph=car.speed*3.6
   speed.textContent=Math.round(kph)
-  gear.textContent=car.gear||1
+  gear.textContent=car.wreck?'N':spec.electric?'D':car.gear
+  mode.textContent=car.wreck?'':spec.electric?'EV':car.shift>0?(car.shiftDirection>0?'▲ UP':'▼ DOWN'):'AUTO'
   gear.classList.toggle('shift',car.shift>.25)
   velocity(kph/400)
   rpm(car.rpm/9000)

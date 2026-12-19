@@ -94,3 +94,42 @@ test('traffic does not prevent finishing or enter the standings on any circuit',
   assert.notEqual(distance,race.traffic[0].distance)
  }
 })
+
+test('oncoming hits transfer momentum by mass and overlap without reapplying damage',()=>{
+ function collision(offset,model){
+  const r=new Race(circuits[0]),p=r.cars[0]
+  const o={distance:4,offset:0,speed:22,model,start:4,lane:0,phase:0}
+  Object.assign(p,{speed:44,offset,nitro:true})
+  r.traffic=[o]
+  meetTraffic(r,p)
+  assert.ok(!p.wreck&&!p.nitro&&p.damage>0)
+  assert.equal(approaching(r.track,p,o,1),null)
+  const after=p.speed
+  meetTraffic(r,p)
+  assert.equal(p.speed,after)
+  moveTraffic(r.track,r.traffic,.2,p)
+  assert.ok(o.spin!==0&&o.offset*p.lateral<0)
+  return p
+ }
+ const direct=collision(.2,0),heavy=collision(.2,2),graze=collision(1.83,0)
+ assert.ok(heavy.speed<direct.speed&&direct.speed<graze.speed)
+ assert.ok(graze.speed>35&&graze.damage<direct.damage)
+})
+
+test('severe traffic impacts spin both cars, then recover without takedown credit',()=>{
+ const r=new Race(circuits[0]),p=r.cars[0]
+ r.cars.length=1
+ const o={start:4,lane:0,phase:0,model:1}
+ r.traffic=[o]
+ Object.assign(p,{speed:65,offset:0})
+ r.step(1/120,{gas:true})
+ assert.ok(p.wreck&&o.wreck&&p.speed<30)
+ r.step(.4)
+ assert.ok(Math.abs(p.spin)>1&&p.spin*o.spin<0)
+ r.step(2.1)
+ assert.ok(!p.wreck&&p.recovery>0)
+ assert.equal(p.wreckCount,1)
+ assert.equal(p.kills,0)
+ r.step(1)
+ assert.ok(!o.wreck&&!o.contact)
+})

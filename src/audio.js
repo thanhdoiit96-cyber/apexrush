@@ -2,7 +2,8 @@
 // and seeded noise. No external recordings, impulses or music tracks.
 import fleet from './fleet.json' with {type:'json'}
 import {vinfast} from './vinfast.js'
-import {materials, podium, raceTheme} from './audio-design.js'
+import {gapTo} from './traffic.js'
+import {materials, podium, raceTheme, exhaustBuffer, cylinders} from './audio-design.js'
 const voices=[...fleet,...vinfast]
 const voiceIndex=index=>voices[index-8]?.sound??index%7
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v))
@@ -102,16 +103,16 @@ function noiseBuffer(ctx) {
 function engineWave(ctx, index) {
   // Pulse train for two crank revolutions. Irregular exhaust spacing keeps
   // the low-order throb and the sharper firing harmonics coupled to RPM.
-  const cylinders = [10, 4, 8, 8, 6, 12, 0][index]
+  const count = cylinders[index]
   const real = new Float32Array(49), imag = new Float32Array(49)
   for (let h = 1; h < real.length; h++) {
-    if (!cylinders) {
+    if (!count) {
       imag[h] = ({1: .44, 2: .72, 5: .11, 9: .08, 11: .045})[h] || 0
       continue
     }
-    for (let i = 0; i < cylinders; i++) {
+    for (let i = 0; i < count; i++) {
       const offset = index === 2 ? [0, .22, 0, -.23][i % 4] : .05 * Math.sin(1.8 * i)
-      const phase = 2 * Math.PI * h * (i + offset) / cylinders
+      const phase = 2 * Math.PI * h * (i + offset) / count
       const pulse = (i % 2 ? .49 : 1) / (1 + (h / 13) ** 1.6)
       real[h] += Math.cos(phase) * pulse
       imag[h] += Math.sin(phase) * pulse
@@ -210,6 +211,8 @@ export class AudioEngine {
     this.bus.connect(absorption).connect(reverb).connect(this.diffuse)
 
     this.motor = this.voice(engineWave(ctx, sound??0), 9, .13, 'lowpass', 700)
+    this.exhaust = this.electric ? null : this.loop(exhaustBuffer(ctx, sound), this.bus, -.18)
+    this.passing = this.voice(null, 0, 0, 'bandpass', 730, .76, 0)
     this.bass = this.voice('sine', 38, .05)
     this.whine = this.voice('sine', 180, 0)
     this.intake = this.voice(null, 0, 0, 'bandpass', 400, 2)
@@ -471,18 +474,23 @@ export class AudioEngine {
       this.shot('sine', 105, 56, .098 * load, .15)
     }
     last.coupled = coupled
-    set(this.motor.pitch, rev, t, .028)
-    set(this.motor.level, (.102 + .074 * load + .067 * speed) * power * (this.electric ? .22 + .52 * speed : 1), t, .018)
+    if (this.exhaust) {
+      const limiter = rev > 68 && load > .9 && Math.sin(93 * t) < 0 ? .36 : 1
+      set(this.exhaust.rate, rev / 20, t, .023)
+      set(this.exhaust.level, (.085 + load * (.17 + rev * .0017)) * power * limiter, t, .012)
+    }
+    set(this.motor.pitch, rev, t, .023)
+    set(this.motor.level, (.102 + .074 * load + .067 * speed) * power * (this.electric ? .22 + .52 * speed : .71), t, .018)
     set(this.motor.cutoff, 520 + 2200 * load + 1340 * speed, t)
     set(this.bass.pitch, this.electric ? 38 + speed * 60 : rev * 2, t)
     set(this.bass.level, (.028 + .064 * load) * power, t)
-    set(this.whine.pitch, (this.electric ? 320 : 155) + v * 13, t)
+    set(this.whine.pitch, this.electric ? 320 + v * 13 : 130 + rev * 24, t)
     set(this.whine.level, power * (speed * (this.electric ? .042 : .012) + (p.nitro ? .025 : 0)), t)
-    set(this.intake.cutoff, 270 + 11 * rev, t)
+    set(this.intake.cutoff, 250 + (10 + 7 * load) * rev, t)
     set(this.intake.level, this.electric ? 0 : (.07 + .18 * load) * power, t)
-    set(this.compressor.pitch, 484 + speed * 1300 + 250 * load, t, .2)
+    set(this.compressor.pitch, 484 + (this.electric ? speed * 1300 : rev * 20) + 250 * load, t, .2)
     set(this.compressor.level, .013 * load * speed * power, t, .095)
-    set(this.jet.level, p.nitro && !p.wreck ? .32 : 0, t, .085)
+    set(this.jet.level, p.nitro && !p.wreck ? (.12 + .2 * load) * (.55 + .45 * coupled) : 0, t, .085)
     set(this.jet.cutoff, 770 + speed * 1150, t)
     if (p.nitro && !last.nitro) {
       this.shot('sine', 138, 38, .26, .53)
@@ -537,8 +545,11 @@ export class AudioEngine {
       const side = (Math.sign(p.impactSide) || Math.sign(p.offset) || Math.sign(p.steer)) * .63
       const hit = clamp(Math.max(p.hit, (p.impactSpeed || 0) / 22))
       this.shot('sine', 160, 34, .38 * hit, .37, side)
-      this.shot(null, 3450, 140, .82 * hit, .55, side)
-      this.shot(null, 4920, 1150, .33 * hit, .32, side, .077)
+      const pan = this.ctx.createStereoPanner()
+      pan.pan.value = side
+      pan.connect(this.bus)
+      const rate = (p.contact ? .88 : 1.19) + .16 * (1 - hit)
+      this.bufferSource(this.materials.crumple, gain(this.ctx, .76 * hit, pan), false, rate)
       if (hit > .54 && t >= this.nextDebris) {
         this.nextDebris = t + .32
         for (let i = 0; i < 5; i++) {
@@ -595,6 +606,7 @@ export class AudioEngine {
       // The blast, crumple and individual rattles share the car's spatial
       // emitter. Distance attenuation applies to the entire event.
       const out = gain(this.ctx, (index ? .42 : .65) * force, emitter.panner)
+      this.bufferSource(this.materials.crumple, out, false, .82 + .03 * index)
       emitter.explosion = this.bufferSource(this.materials.blast, out, false, .89 + index * .039)
     }
     emitter.count = count
@@ -605,6 +617,24 @@ export class AudioEngine {
 
   traffic(dt, race, listener, t) {
     const player = race.cars[0], track = race.track
+    let distance = 48, nearest, gap
+    for (const car of race.traffic ?? []) {
+      if (car.contact) continue
+      const delta = gapTo(player, car, track.length)
+      if (Math.abs(delta) < distance) {
+        distance = Math.abs(delta)
+        gap = delta
+        nearest = car
+      }
+    }
+    if (nearest && !player.branch) {
+      const dx = nearest.offset - player.offset, range = Math.hypot(gap, dx, 2)
+      const closing = player.speed + nearest.speed
+      const doppler = soundSpeed / (soundSpeed - closing * gap / range)
+      set(this.passing.pan, clamp(dx / range, -1, 1), t, .025)
+      set(this.passing.cutoff, 960 * doppler, t, .025)
+      set(this.passing.level, clamp(closing / 75) * 1.7 / range, t, .025)
+    } else set(this.passing.level, 0, t)
     for (let i = 0; i < this.rivals.length; i++) {
       const bot = race.cars[i + 1], voice = this.rivals[i]
       const {engine, tires, panner} = voice

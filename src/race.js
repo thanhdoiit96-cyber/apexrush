@@ -109,7 +109,7 @@ export class Race {
     c.height=w.initialHeight*Math.max(0,1-u*3)+Math.abs(c.wreckRoll)*.9
     c.yaw*=Math.exp(-8*dt);c.roll*=Math.exp(-9*dt);c.pitch*=Math.exp(-9*dt)
     c.steer=damp(c.steer,0,9,dt);c.hit=Math.max(0,c.hit-1.8*dt)
-    c.rpm=damp(c.rpm,900,5,dt);c.slip=decay
+    c.rpm=damp(c.rpm,0,5,dt);c.slip=decay
     if(!coasting&&w.age>=w.duration-1e-8)this.recover(c)
   }
 
@@ -196,13 +196,13 @@ export class Race {
       nitro:c.boost>.13&&peak<.0046&&c.speed>47&&!c.branch&&(attack||Math.sin(d*.022+id)>.51)}
   }
 
-  impact(c,amount,side=0,speed=amount*20) {
+  impact(c,amount,side=0,speed=amount*20,applyDrag=true) {
     if(c.recovery>0||c.hit>=.28)return
     c.hit=clamp(amount,.36,1)
     c.impactSide=side
     c.impactSpeed=Math.max(0,speed)
     c.damage=clamp(c.damage+.075*c.hit,0,1)
-    c.speed*=1-.32*c.hit
+    if(applyDrag)c.speed*=1-.32*c.hit
   }
 
   stepCar(c,dt,input) {
@@ -268,6 +268,7 @@ export class Race {
     c.yaw=damp(c.yaw,heading+c.slipAngle*.88,10,dt)
     this.jump(c,dt,d,next)
     if(this.traffic.length&&c.distance<this.goal)meetTraffic(this,c)
+    if(c.wreck)return
     suspension(c,spec,t,next,dt)
     if (c.drift){c.score+=c.speed*dt*2;c.totalDrift+=dt}
     if (c.distance>=this.goal) {
@@ -374,7 +375,7 @@ export class Race {
       }
     }
     if(this.coastTime>3.5-1e-8)this.coastTime=3.5
-    moveTraffic(this.track,this.traffic,this.time+this.coastTime)
+    moveTraffic(this.track,this.traffic,this.time+this.trafficOffset+this.coastTime,this.cars[0])
   }
 
   step(dt,input={}) {
@@ -385,7 +386,7 @@ export class Race {
       return
     }
     this.time+=dt
-    moveTraffic(this.track,this.traffic,this.time+this.trafficOffset)
+    moveTraffic(this.track,this.traffic,this.time+this.trafficOffset,this.cars[0])
     if(this.online){
       // Non-contact race. Remote cars are driven exclusively by network snapshots.
       this.stepCar(this.cars[0],dt,input)

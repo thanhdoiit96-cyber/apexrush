@@ -36,12 +36,13 @@ export function instruments(){
     clutch:0,shiftDirection:0,shiftFrom:1,launchGrade:0,launchPitch:0}
 }
 
-const gears=[0,.265,.399,.54,.681,.818,.95,1.31]
+// Road speed at 8100 rpm, as a fraction of the unboosted top speed.
+const gears=[0,.196,.311,.443,.58,.734,.91,1.245]
 const ease=x=>x*x*(3-2*x)
 export function rev(c,s,dt,gas){
   c.throttle=damp(c.throttle,gas?1:0,gas?9:14,dt)
   c.clutch=0
-  c.rpm=damp(c.rpm,900+(s.electric?0:c.throttle*3430),gas?8:6,dt)
+  c.rpm=damp(c.rpm,s.electric?0:900+c.throttle*3430,gas?8:6,dt)
 }
 function shift(c,s,dt){
   const speed=c.speed
@@ -50,9 +51,10 @@ function shift(c,s,dt){
     const old=c.gear
     // Load-dependent shift points with downshift hysteresis. Only one
     // ratio can engage per shift, even under hard downhill braking.
-    const point=.91+.09*c.throttle
-    if(c.gear<7&&speed>gears[c.gear]*s.top*point)c.gear++
-    else if(c.gear>1&&speed<gears[c.gear-1]*s.top*.80)c.gear--
+    const point=.69+.27*c.throttle+(c.nitro?.035:0)
+    const down=.52+.25*c.throttle+.13*c.brakePressure
+    if(!c.brake&&c.gear<7&&speed>gears[c.gear]*s.top*point)c.gear++
+    else if(c.gear>1&&speed<gears[c.gear-1]*s.top*down)c.gear--
     if(c.gear!==old){
       c.shiftFrom=old
       c.shiftDirection=Math.sign(c.gear-old)
@@ -63,12 +65,13 @@ function shift(c,s,dt){
   const engage=ease(saturate((progress-.1)/.68))
   const range=gears[c.gear]+(gears[c.shiftFrom]-gears[c.gear])*(1-engage)
   const rpm=8100*speed/(s.top*(s.electric?1.23:range))
-  const idle=900+c.throttle*(s.electric?0:2570)
-  const blip=c.shiftDirection<0?610*cut:0
-  const target=c.jump?c.rpm+(c.throttle-.3)*19400*dt:Math.max(idle,rpm+blip)
-  c.rpm=clamp(damp(c.rpm,target,20,dt),900,8500)
-  const grab=s.electric?1:.6+.4*ease(saturate((speed+.0017*(c.rpm-900))/6))
-  c.clutch=grab*(1-.36*cut)
+  const launch=c.gear===1?1-ease(saturate((speed-2)/6)):0
+  const idle=900+c.throttle*launch*3150
+  const blip=c.shiftDirection<0?710*cut:0
+  const target=s.electric?rpm:c.jump?900+c.throttle*7500:Math.max(idle,rpm+blip)
+  c.rpm=clamp(damp(c.rpm,target,c.jump?4:23,dt),s.electric?0:900,8500)
+  const grab=s.electric?1:.55+.45*ease(saturate((speed+.0017*(c.rpm-900))/6))
+  c.clutch=grab*(1-.63*cut)
 }
 
 // Independent damped corner springs. The left wheels bear more weight on a
@@ -102,12 +105,13 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   const roadGrip=track.grip*s.grip
   c.steer=damp(c.steer,turn,(turn?10.8:8.9)*Math.sqrt(s.grip),dt)
   c.brake=!!cmd.brake
-  c.throttle=damp(c.throttle,cmd.gas&&!c.brake?1:0,cmd.gas?16:23,dt)
+  const pedal=c.brake?0:saturate(Number(cmd.gas||0))
+  c.throttle=damp(c.throttle,pedal,pedal>c.throttle?10:16,dt)
   c.brakePressure=damp(c.brakePressure,c.brake?1:0,20,dt)
   c.drift=!!cmd.drift&&v>16&&!c.jump&&(Math.abs(c.steer)>.12||Math.abs(bend)>.003)
   c.driftTime=c.drift?c.driftTime+dt:0
   c.slide=damp(c.slide,c.drift?1:0,c.drift?6.7:5.4,dt)
-  c.nitro=!!cmd.nitro&&c.boost>(c.nitro?0:.085)&&!c.brake&&v>3
+  c.nitro=!!cmd.nitro&&!(c.contact&&c.hit>.12)&&c.boost>(c.nitro?0:.085)&&!c.brake&&v>3
   const charging=c.fork?.type==='charge'&&v>3
   const gain=(c.drift?.19:c.jump?.12:c.draft?.1:.008*saturate(v/12))+(charging?.215:0)
   c.boost=clamp(c.boost+dt*(gain-(c.nitro?s.boostDrain:0)),0,1)
@@ -120,12 +124,13 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   c.drag=pressure*s.cd*(c.draft?.56:1)
   c.downforce=c.jump?0:pressure*s.cl
   const gripLoad=(G+c.downforce/s.mass)*roadGrip
-  const drive=s.mass*s.accel*c.throttle*(1-.52*clamp((v/s.top)**2,0,1))*c.clutch
+  const torque=s.electric?1:1.05-.16*((c.rpm-5650)/4600)**2
+  const drive=s.mass*s.accel*c.throttle*torque*(1-.52*clamp((v/s.top)**2,0,1))*c.clutch
   const brake=s.mass*c.brakePressure*25
   const resistance=c.drag+s.mass*(.16+3.3*(1-c.throttle)+track.grade(d)*G)
   const traction=gripLoad*1.58*s.mass
   const thrust=clamp(drive-brake,-traction*1.63,traction)
-  const boostForce=c.nitro?s.mass*s.boostForce:0
+  const boostForce=c.nitro?s.mass*s.boostForce*(.38+.62*c.throttle)*(.58+.42*c.clutch):0
   const longitudinal=(c.jump?boostForce-c.drag:thrust+boostForce-resistance)/s.mass
   const cap=s.top+(c.nitro?23:0)
   const a=longitudinal-Math.max(0,v-cap)*3.5-c.slide*4.65
@@ -136,7 +141,8 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   // Keep AI behaviour intact. A released steering key now holds a line for
   // longer, especially on the main road. Narrow forks still offer some help.
   const manual=c.id===0
-  const centering=manual?(c.branch?1.45:.16):(c.branch?1.7:.48)
+  const narrow=c.branch||track.forks?.some(f=>d>=f.start-50&&d<=f.entry)
+  const centering=manual?(c.branch?1.45:.025):(c.branch?1.7:.48)
   const assist=turn?0:clamp((center-c.offset)*centering,-2.95,2.95)*Math.min(1,v/7)
   const commanded=c.steer*Math.min(v*.47,13.5*s.grip)*(1+.14*c.slide)*(c.branch?.52:1)
   const steerAngle=Math.atan2(commanded+assist,Math.max(v,9))
@@ -147,7 +153,7 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   const fraction=clamp(thrust/(traction*1.75),-.91,.85)
   const available=gripLoad*Math.sqrt(1-fraction*fraction)
   const demand=v*v*bend
-  const over=Math.max(0,Math.abs(demand)-(manual?1.74:2.1)*available)
+  const over=Math.max(0,Math.abs(demand)-(manual?narrow?1.74:1.23:2.1)*available)
   const slideDirection=Math.sign(c.steer||bend)
   const oversteer=c.slide*slideDirection*.35
   c.frontSlip=steerAngle-bodyAngle
@@ -156,10 +162,10 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   const scrub=clamp(Math.abs(c.slipAngle)*2.56+Math.abs(c.frontSlip)*.64+Math.max(0,drive/traction-1),0,1)
   c.slip=damp(c.slip,c.jump?0:scrub,10,dt)
   c.traction=c.jump?0:clamp(1-c.slip*.48-Math.abs(fraction)*.16,.25,1)
-  const driftOut=Math.sign(bend)*Math.min(11.5,over*(manual?.132:.116))*(1-c.slide*.74)*(c.branch?.16:1)
+  const driftOut=Math.sign(bend)*Math.min(11.5,over*(manual?narrow?.132:.164:.116))*(1-c.slide*.66)*(c.branch?.24:1)
   const desired=commanded+assist-driftOut
   const steerForce=Math.max(8,available*3.6)*(1-.2*c.slide)
-  const response=(desired-c.lateral)*(c.jump?1.2:8.7*roadGrip*(1-.43*c.slide))
+  const response=(desired-c.lateral)*(c.jump?1.2:(manual&&!turn&&!narrow?4.9:8.7)*roadGrip*(1-.43*c.slide))
   const lateralForce=clamp(response,-steerForce,steerForce)
   c.lateral+=lateralForce*dt
   if(v<.01)c.lateral=0

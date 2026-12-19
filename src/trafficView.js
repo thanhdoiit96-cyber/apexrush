@@ -80,6 +80,7 @@ export function trafficView(scene,track,quality){
  for(const [i,[model]] of pool.entries()){
   if(beams){
    const light=beams.clone()
+   light.name='Headlight spill'
    light.position.set(0,.026,-models[i].length*.5-3.85)
    model.add(light)
   }
@@ -89,7 +90,7 @@ export function trafficView(scene,track,quality){
   const used=[0,0,0]
   for(const car of fleet){
    const gap=gapTo(player,car,track.length)
-   if(gap< -44||gap>[155,235,305][quality])continue
+   if(car.hidden||gap< -44||gap>[155,235,305][quality])continue
    const list=pool[car.model],i=used[car.model]++
    if(!list[i]){
     const copy=list[0].clone()
@@ -100,17 +101,19 @@ export function trafficView(scene,track,quality){
    const o=list[i],d=car.distance
    const {pos,forward}=track.sample(d,car.offset)
    const slope=(trafficLane(track,car,d+1)-trafficLane(track,car,d-1))*.5
-   const yaw=Math.atan2(forward.x,forward.z)-Math.atan(slope)
+   const yaw=Math.atan2(forward.x,forward.z)+(car.contact?car.spin:-Math.atan(slope))
    const pitch=-Math.asin(forward.y)
    o.visible=true
    o.position.copy(pos);o.position.y+=.022
-   o.rotation.set(pitch,yaw,0,'YXZ')
-   o.getObjectByName('Paint').material.color.setHex(paints[car.paint])
+   if(beams)o.getObjectByName('Headlight spill').visible=!car.contact
+   o.position.y+=car.height||0
+   o.rotation.set(pitch,yaw,car.roll||0,'YXZ')
+   o.getObjectByName('Paint').material.color.setHex(paints[car.paint]).multiplyScalar(car.wreck?.12:1)
    for(const wheel of o.children)if(wheel.name==='Steering knuckle'||wheel.name==='Rear carrier'){
     wheel.rotation.x=-car.travel/wheel.position.y
    }
    const contact=o.contact??=shadow(scene,o)
-   contact.visible=true;contact.position.copy(o.position);contact.position.y+=.004
+   contact.visible=true;contact.position.copy(pos);contact.position.y+=.026
    contact.rotation.set(pitch-Math.PI/2,yaw,0,'YXZ')
   }
   pool.forEach((list,m)=>{

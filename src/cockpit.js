@@ -48,13 +48,13 @@ export function cockpit(root,radar){
    }
    ctx.save();ctx.rotate(2.37+4.68*t);ctx.fillStyle=color;ctx.fillRect(r-16,-2,20,4);ctx.restore()
    arc(r,1,1.14,1,'#344c5f');arc(r,1,1.14,aux,auxColor)
-   ctx.fillStyle='#fff';ctx.font='italic bold '+Math.round(r*.71)+'px Arial';ctx.fillText(readout,0,5)
-   ctx.font='bold 13px Arial';ctx.fillStyle='#c8d3df';ctx.fillText(label,0,21)
+   ctx.fillStyle='#fff';ctx.font='italic 800 '+Math.round(r*.76)+'px "Barlow Condensed",sans-serif';ctx.fillText(readout,0,5)
+   ctx.font='bold 13px Barlow,sans-serif';ctx.fillStyle='#c8d3df';ctx.fillText(label,0,21)
    ctx.fillStyle=auxColor;ctx.fillText(name,0,r-11)
    ctx.restore()
   }
   gauge(86,75,driver.speed*3.6/400,'#deff38',Math.round(driver.speed*3.6),'KM/H',driver.boost,'#62dcff','NITRO')
-  gauge(221,55,driver.rpm/9000,'#ff5438',driver.gear,'RPM × 1000',driver.throttle,'#deff38','GA')
+  gauge(221,55,driver.rpm/9000,'#ff5438','D','EV · RPM',driver.throttle,'#deff38','GA')
   map.needsUpdate=true
  }
 }

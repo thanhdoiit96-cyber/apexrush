@@ -16,6 +16,8 @@ export function createTraffic(track,key){
  return fleet
 }
 
+// Curb masses in trafficView model order (Kairo, VF 7, VF 9).
+const masses=[1320,2040,2790]
 const ease=t=>t*t*(3-2*t)
 export function trafficLane(track,car,d){
  // Cross to the clear half well ahead of the raised end of a launch ramp.
@@ -27,7 +29,32 @@ export function trafficLane(track,car,d){
  return car.lane
 }
 
-export function moveTraffic(track,fleet,time){
+// Rejoin the seeded stream only after the scheduled position leaves view.
+function deflect(track,car,time,viewer){
+ const h=car.contact,age=Math.max(0,time-h.time)
+ if(age>=3){
+  if(viewer){
+   const gap=gapTo(viewer,car,track.length)
+   if(gap>=-48&&gap<=310){car.hidden=true;car.wreck=null;return}
+  }
+  car.hidden=false;car.contact=car.wreck=null
+  car.spin=car.roll=car.height=0
+  return
+ }
+ if(car.wreck)car.wreck.age=age
+ const u=Math.min(1,age/1.65),decay=(1-u)**2
+ const travel=1.65*(1-(1-u)**3)/3
+ const limit=track.width*.5-1.04
+ car.distance=wrap(h.distance+h.speed*travel,track.length)
+ car.travel=h.travel-h.speed*travel
+ car.speed=-h.speed*decay
+ car.offset=Math.max(-limit,Math.min(limit,h.offset+h.slide*travel))
+ car.spin=h.spin*travel
+ car.roll=h.slide*.052*Math.sin(u*11)*decay
+ car.height=Math.abs(car.roll)*.84
+}
+
+export function moveTraffic(track,fleet,time,viewer){
  for(const car of fleet){
   // Bound the speed variation so that adjacent cars never catch each other.
   const a=car.phase+time*.19
@@ -35,6 +62,7 @@ export function moveTraffic(track,fleet,time){
   car.travel=21*time+30*(Math.sin(a)-Math.sin(car.phase))
   car.distance=wrap(car.start-car.travel,track.length)
   car.offset=trafficLane(track,car,car.distance)
+  if(car.contact)deflect(track,car,time,viewer)
  }
 }
 
@@ -45,6 +73,7 @@ export function gapTo(car,other,length){
 
 // Predict the oncoming lane at the meeting point, including ramp detours.
 export function approaching(track,driver,other,seconds){
+ if(other.contact)return null
  const gap=gapTo(driver,other,track.length)
  const eta=gap/(driver.speed+other.speed)
  if(eta<0||eta>seconds)return null
@@ -56,22 +85,40 @@ export function meetTraffic(race,c){
  if(c.contact&&Math.abs(gapTo(c,c.contact,t.length))>6)c.contact=null
  if(c.finished||c.wreck||c.recovery>0||c.height>1.25||c.branch)return
  for(const other of race.traffic){
+  if(other.contact||other===c.contact)continue
   const gap=gapTo(c,other,t.length)
   if(Math.abs(gap)>4.55)continue
   const dx=c.offset-other.offset
   if(Math.abs(dx)>=1.97)continue
-  // Separate toward the open lane, even if the driver is against a rail.
-  let side=Math.sign(dx)||-Math.sign(other.offset)||1
-  if(Math.abs(other.offset+side*1.98)>t.width*.5-1.03)side*=-1
+  const side=Math.sign(dx)||-Math.sign(other.offset)||1
   const closing=c.speed+other.speed
-  if(c.contact!==other){
-   const severity=Math.min(1,closing/85)*(1-.32*Math.abs(dx))
-   race.impact(c,severity,-side,closing)
-   c.contact=other
-   c.nitro=false
+  // Project relative velocity onto a rounded nose. Only its normal
+  // component transfers momentum, so a sideswipe preserves forward speed.
+  const tangent=dx/1.97,normal=Math.sqrt(1-tangent*tangent)
+  const approach=Math.max(0,closing*normal-c.lateral*tangent)
+  const mass=race.specs[c.id].mass,target=masses[other.model]??1600
+  const impulse=1.09*approach/(1/mass+1/target)
+  const loss=impulse*normal/mass,kick=Math.min(13,impulse/mass*(.16+Math.abs(tangent)))
+  const severity=Math.min(1,loss/44),fatal=closing>=73&&loss>=33&&Math.abs(dx)<.96
+  c.contact=other
+  c.nitro=false
+  c.speed=Math.max(0,c.speed-loss)
+  if(fatal){
+   race.wreckCar(c,-side,severity,null,approach)
+  }else{
+   race.impact(c,severity,-side,approach,false)
+   c.lateral=side*kick+.3*c.lateral
+   c.yaw+=side*kick*.023
   }
-  c.offset=other.offset+side*1.98
-  c.lateral=side*Math.max(3.2,side*c.lateral)
+  other.contact={time:race.time+race.trafficOffset,distance:other.distance,offset:other.offset,
+   travel:other.travel??0,speed:impulse*normal/target-other.speed,slide:-side*kick*mass/target,
+   spin:side*(fatal?9:4)*severity}
+  other.yaw=Math.PI
+  other.height=other.spin=other.roll=0
+  if(fatal){
+   other.wreckCount=(other.wreckCount??0)+1
+   other.wreck={age:0,severity,side}
+  }
   return
  }
 }

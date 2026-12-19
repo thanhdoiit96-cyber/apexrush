@@ -30,6 +30,9 @@ export function followRemote(car,dt,now){
   car[key]+= (target-car[key])*(key==='distance'&&Math.abs(target-car[key])>45?1:blend)
  }
  for(const key of flags)car[key]=age<1&&sample[key]===true
+ // Remote snapshots omit the local clutch animation. A moving car is
+ // coupled so its exhaust can reach full length under boost.
+ car.clutch=car.speed>0?1:0
 }
 
 export function liveRace(socketFor,room){

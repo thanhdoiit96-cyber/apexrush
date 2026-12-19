@@ -89,6 +89,11 @@ export function lights(scene,id,quality,gpu){
   brake.position.set(0,.065,player.length*.5+.18).applyQuaternion(player.group.quaternion).add(player.group.position)
   brake.target.position.set(0,-.61,.78).applyQuaternion(player.group.quaternion).add(brake.position)
   brake.intensity=p.nitro?7:p.brake?4:night?.74:0;brake.color.setHex(p.nitro?0x11baff:0xff1636)
+  if(p.nitro&&player.outlets.length){
+   const {tint,power}=player.outlets[0].userData
+   brake.color.copy(tint)
+   brake.intensity=5.6*power
+  }
   if(p.wreck)brake.intensity=0
   const burning=racers.filter(c=>c.wreck&&vehicles[c.id].group.visible)
   const range=c=>vehicles[c.id].group.position.distanceToSquared(s.pos)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {exhaustJets} from './nitro.js'
 import {vinfast} from './vinfast.js'
 import {bodyDetail} from './bodyDetail.js'
 import {cabinDetail} from './cabinDetail.js'
@@ -686,31 +687,7 @@ export function createCar(index=0,options={},low=false,course=-1){
 
 function animateCar({root,body,wheelsData,R,low,wheelMat,wheels,spokeCount,rotor,paint,flame,jets,length,width,
   red,white,raceFinish,residue,dusty,salt,electric,actuate}){
-  const glow=new T.Group()
-  const wisps=pixels(64,(x,y)=>{
-    const t=y/63,angular=sin(x*PI/8+t*5)+sin(x*PI/4-t*7)*.5
-    const strength=clamp((1-t)**1.9*(.74+.22*angular+.12*sin(29*t+x*.1)))
-    return [255,Math.round(strength*255),255]
-  })
-  wisps.wrapT=T.ClampToEdgeWrapping
-  function plume(tint,opacity){
-    return new T.MeshBasicMaterial({color:tint,alphaMap:wisps,side:T.DoubleSide,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false})
-  }
-  const flameMat=plume(flame,.83)
-  const flameCore=plume(0xffeede,.85)
-  for(const [x,y,z] of jets){
-    const jet=new T.Group()
-    jet.position.set(x,y,z)
-    const stream=build(jet)
-    for(const [m,h,r] of [[flameMat,1.53,.106],[flameCore,.68,.067]])stream.grid(m,16,10,(u,v)=>{
-      const radius=r*(1-.77*v+.17*sin(v*16+u*PI*6))
-      return [radius*cos(u*2*PI),radius*sin(u*2*PI)+v*v*.061,h*v]
-    })
-    stream.batch()
-    jet.traverse(obj=>{obj.castShadow=false})
-    glow.add(jet)
-  }
-  body.add(glow);glow.visible=false
+  const exhaust=exhaustJets(body,electric?[]:jets,flame,low)
   const original=paint.color.clone()
   const {roughness,clearcoat,clearcoatRoughness}=paint
   const animate=suspension(root,body,wheelsData,R,low,wheelMat,spokeCount??[5,7,10][wheels]??5)
@@ -718,7 +695,7 @@ function animateCar({root,body,wheelsData,R,low,wheelMat,wheels,spokeCount,rotor
   const engine=body.getObjectByName('Vesper R9 powertrain')
   let heat=0
   function update(dt,state={}){
-    const {speed=0,steer=0,brake=false,drift=false,nitro=false,damage=0,landing=0,time=0}=state
+    const {speed=0,steer=0,brake=false,drift=false,damage=0,landing=0,time=0}=state
     animate(dt,state)
     actuate?.(dt,state)
     if(scar)scar(state)
@@ -739,8 +716,7 @@ function animateCar({root,body,wheelsData,R,low,wheelMat,wheels,spokeCount,rotor
     paint.roughness=min(1,roughness+.195*damage+.092*residue.value+.64*burnt)
     paint.clearcoat=clearcoat*(1-burnt)*(1-.55*residue.value)
     paint.clearcoatRoughness=min(1,clearcoatRoughness+.18*damage+.32*residue.value)
-    glow.visible=!!nitro
-    if(nitro)for(let i=0;i<glow.children.length;i++)glow.children[i].scale.z=.79+.22*sin(53*time+i)+.18*sin(89*time+i*.5)
+    exhaust.update(dt,state)
   }
-  return {root,update,length,outlets:electric?[]:glow.children}
+  return {root,update,length,outlets:exhaust.outlets}
 }

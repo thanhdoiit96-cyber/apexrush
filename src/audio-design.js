@@ -26,6 +26,32 @@ function scatter(data, rate, rand, start, count, span, base, decay, level) {
   }
 }
 
+// Four-stroke cycle at 2400 rpm. Wrap each pressure tail over the loop
+// boundary. Slight timing and amplitude differences vary between firings.
+export const cylinders = [10, 4, 8, 8, 6, 12, 0]
+export function exhaustBuffer(ctx, index) {
+  const fs = ctx.sampleRate, cycles = 16, n = cylinders[index]
+  const buffer = ctx.createBuffer(1, Math.round(fs * cycles / 20), fs)
+  const data = buffer.getChannelData(0), rand = noise(0x88ba + index)
+  const resonance = [217, 286, 148, 234, 254, 264][index]
+  for (let j = 0; j < cycles * n; j++) {
+    const offset = index === 2 ? [0, .22, 0, -.23][j % 4] : .05 * Math.sin(1.8 * (j % n))
+    const at = Math.round(data.length * (j + offset + .018 * rand()) / (cycles * n))
+    const level = (j % 2 ? .66 : 1) + .11 * rand()
+    let flow = 0
+    for (let i = 0; i < fs * .032; i++) {
+      const t = i / fs, phase = tau * resonance * t
+      flow += .31 * (rand() - flow)
+      const body = Math.sin(phase) + .46 * Math.sin(phase * 2.42)
+      const crack = .48 * Math.sin(phase * 5.15) + .83 * flow
+      data[(at + i + data.length) % data.length] += level *
+        (body * Math.exp(-164 * t) + crack * Math.exp(-485 * t))
+    }
+  }
+  for (let i = 0; i < data.length; i++) data[i] = Math.tanh(data[i] * .81)
+  return buffer
+}
+
 export function materials(ctx) {
   const fs = ctx.sampleRate
   const mono = length => ctx.createBuffer(1, Math.round(fs * length), fs)
@@ -80,7 +106,23 @@ export function materials(ctx) {
       arr[arr.length - 1 - i] *= i / n
     }
   }
-  return {blast, flame, stones, rubber}
+  // Initial chassis load, short buckling impulses, then loose glass.
+  const crumple = mono(.96), metal = crumple.getChannelData(0)
+  for (const start of [0, .026, .063, .119, .191]) {
+    const pitch = 82 + 35 * rand()
+    for (let i = 0; i < .32 * fs; i++) {
+      const t = i / fs, phase = tau * pitch * t
+      const thunk = Math.sin(phase + 1.7 * (1 - Math.exp(-85 * t)))
+      const ring = Math.sin(phase * 4.8) + .5 * Math.sin(phase * 8.13)
+      metal[Math.round(start * fs) + i] += Math.exp(-start * 9) *
+        (thunk * Math.exp(-22 * t) + .39 * ring * Math.exp(-32 * t) + rand() * Math.exp(-105 * t))
+    }
+  }
+  scatter(metal, fs, rand, .01, 27, .17, 615, .13, .48)
+  scatter(metal, fs, rand, .07, 45, .32, 3440, .066, .31)
+  scatter(metal, fs, rand, .29, 28, .55, 1840, .094, .13)
+  for (let i = 0; i < metal.length; i++) metal[i] = Math.tanh(metal[i])
+  return {blast, flame, stones, rubber, crumple}
 }
 
 // Sixteen bars at 128 BPM. Delayed notes wrap across the loop boundary.

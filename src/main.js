@@ -4,6 +4,9 @@ import {instrumentsHUD} from './instruments.js'
 import './career.css'
 import './online.css'
 import './menu.css'
+import '@fontsource/barlow/600.css'
+import '@fontsource/barlow/700.css'
+import '@fontsource/barlow-condensed/800-italic.css'
 import {setupOnline} from './online.js'
 import {events,studio,shadow} from './lighting.js'
 import {lights} from './sky.js'
@@ -265,7 +268,7 @@ function finish(){
 }
 function updateHUD(p){
  $('rank').textContent=p.rank;$('lap').textContent='VÒNG '+p.lap+' / '+race.laps+'　•　'+events[race.track.id][0]
- displayInstruments(p)
+ displayInstruments(p,race.specs[0])
  $('timer').textContent=format(match&&goAt?Math.max(0,(performance.now()-goAt)/1000):race.time)
  $('guide').hidden=race.time>6
  $('count').textContent=mode==='count'?Math.ceil(remaining):race.time<.75?'GO!':''
@@ -319,7 +322,7 @@ function drawRace(dt){
  const chase=camIndex===3?0:camIndex
  const driving=camIndex===3&&!p.wreck&&mode!=='coast'
  const heightDelta=Math.max(0,cars[s.car].roof-1.36)
- camDistance=follow(camDistance,p.wreck?9.55:[6.22,8.9,5.36][chase]+heightDelta*1.45,p.wreck?5:9)
+ camDistance=follow(camDistance,p.wreck?9.55:[6.22,8.9,5.36][chase]+heightDelta*1.45+(p.nitro?[1.08,.64,1.18][chase]:0),p.wreck?5:9)
  camHeight=follow(camHeight,p.wreck?3.85:[2.22,3.55,1.61][chase]+heightDelta*1.9,p.wreck?5:9)
  target.copy(here.pos).addScaledVector(dir,-camDistance).addScaledVector(here.right,sway)
  target.y+=camHeight+heave
@@ -338,7 +341,7 @@ function drawRace(dt){
  camera.fov=snap?fov:T.MathUtils.damp(camera.fov,fov,6,dt);snap=false;camera.updateProjectionMatrix()
  const tunnel=world.inTunnel(p.distance)
  lighting(time,camera,here,p,tunnel,vehicles,race.cars)
- world.update(dt,time,p.distance,camera,race.time);road.update(dt,time,p.distance);fx.update(dt,time,race,camera)
+ world.update(dt,time,p.distance,camera,race.time);road.update(dt,time,p.distance);fx.update(dt,time,race,camera,vehicles)
  life(dt,race)
  reflections?.update(vehicles[0].group.position)
  audio.update(dt,race,tunnel)
@@ -439,7 +442,7 @@ async function init(){
  await loading(27,'Tải mô hình và vật liệu')
  installEngine((await new GLTFLoader().loadAsync('/vesper.glb')).scene)
  await loading(52,'Chuẩn bị garage')
- await restored
+ await Promise.all([restored,document.fonts.ready])
  resize();showroom=studio(s.quality);await changeCar()
  light=new T.PointLight(0xffefdd,0,3);light.position.set(.32,1.84,1.5);showroom.add(light)
  display=cinema(renderer,showroom,camera,-1,s.quality)

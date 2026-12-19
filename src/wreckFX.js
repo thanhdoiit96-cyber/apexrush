@@ -56,7 +56,7 @@ export function wreckEffects(root,track,scale,layer,billboard,soft){
   const ember=new T.Color(0xff922c),hot=new T.Color(0xffebb7),red=new T.Color(0xfc3e08)
   const shade=new T.Color(),burn=new T.Color(0x342e2a),ash=new T.Color(0x94999e)
   const eye=new V(),object=new T.Object3D(),p=new V(),q=new V(),axis=new V(),view=new V(),streak=new V()
-  const rigs=Array.from({length:6},()=>({event:null,count:-1,credit:0}))
+  const rigs=[]
   let seed=102046+track.id
   function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   const particles={}
@@ -91,8 +91,8 @@ export function wreckEffects(root,track,scale,layer,billboard,soft){
     a.color=colors[(large?4:0)+Math.floor(rand()*4)]
     a.bounces=0
   }
-  function emit(c,dt,camera){
-    const wreck=c.wreck,rig=rigs[c.id]
+  function emit(c,dt,camera,index=c.id){
+    const wreck=c.wreck,rig=rigs[index]??={}
     if(!wreck){rig.event=null;rig.credit=0;return}
     const s=track.sample(c.distance,c.offset)
     if(s.pos.distanceToSquared(camera.position)>170**2)return
@@ -149,12 +149,13 @@ export function wreckEffects(root,track,scale,layer,billboard,soft){
       bank.head=0
       for(const a of bank.items)a.age=a.life
     }
-    for(const r of rigs){r.event=null;r.count=-1;r.credit=0}
+    rigs.length=0
   }
   function update(dt,race,camera){
     view.set(0,0,-1).applyQuaternion(camera.quaternion)
     panels.count=shards.count=0
     for(const c of race.cars)emit(c,dt,camera)
+    for(const [i,c] of race.traffic.entries())if(c.wreck||rigs[i+6])emit(c,dt,camera,i+6)
     for(const [kind,bank] of Object.entries(particles)){
       for(const a of bank.items){
         if(a.age>=a.life)continue
