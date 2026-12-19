@@ -1,6 +1,6 @@
 export const LM=7
 // Stable garage order, including the original Vesper LM and the three electric SUVs.
-export const prices=[0,0,0,900,1400,1800,2100,3000,3600,4200,2800,1600,3900,1200,1700,2200]
+export const prices=[0,0,0,900,1400,1800,2100,3000,3600,4200,2800,1600,3900,1200,1700,2200,0,0,0,0,0,0,0,0]
 export function carLocked(profile,index){
  return !Number.isInteger(index)||!profile.owned[index]
 }

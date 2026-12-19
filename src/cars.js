@@ -1,5 +1,13 @@
 import * as T from 'three'
 import {exhaustJets} from './nitro.js'
+import {turbo} from './turbo.js'
+import {revuelto} from './revuelto.js'
+import {supra} from './supra.js'
+import {valkyrie} from './valkyrie.js'
+import {zproto} from './zproto.js'
+import {m4} from './m4.js'
+import {collectCars} from './collectCars.js'
+import {finishConcept,finishPlate} from './conceptFinish.js'
 import {vinfast} from './vinfast.js'
 import {bodyDetail} from './bodyDetail.js'
 import {cabinDetail} from './cabinDetail.js'
@@ -19,14 +27,14 @@ export function installEngine(template){
 // Track, overhangs, glasshouse and wheelbase vary independently of performance.
 export const cars = [
   {name:'Vesper R9',type:'Hypercar',speed:97,accel:90,handling:84,length:4.62,width:2.02,axles:[-.61,.60],roof:1.17,cabin:[-.60,.53],rise:0,bulge:.025,tail:.808},
-  {name:'Orion S4',type:'Street Sports',speed:78,accel:82,handling:94,length:4.24,width:1.85,axles:[-.59,.61],roof:1.32,cabin:[-.48,.68],rise:.045,bulge:.02,tail:.83},
+  zproto,
   {name:'Forge 440',type:'Muscle',speed:89,accel:92,handling:72,length:4.92,width:1.96,axles:[-.58,.58],roof:1.34,cabin:[-.36,.68],rise:.135,bulge:.01,tail:.92},
-  {name:'Sirocco V',type:'Supercar',speed:93,accel:86,handling:90,length:4.54,width:1.97,axles:[-.6,.61],roof:1.19,cabin:[-.53,.72],rise:.015,bulge:.035,tail:.84},
-  {name:'Kestrel GT',type:'Track Racing',speed:87,accel:86,handling:98,length:4.49,width:2.04,axles:[-.61,.61],roof:1.21,cabin:[-.48,.63],rise:.04,bulge:.06,tail:.8},
+  supra,
+  valkyrie,
   {name:'Lyra X',type:'Concept',speed:95,accel:96,handling:79,length:4.79,width:2.05,axles:[-.635,.635],roof:1.105,cabin:[-.67,.77],rise:-.045,bulge:.055,tail:.72},
   {name:'Flux E6',type:'Electric',speed:85,accel:99,handling:86,length:4.75,width:1.96,axles:[-.63,.62],roof:1.36,cabin:[-.56,.79],rise:.04,bulge:0,tail:.91},
   {name:'Vesper LM',type:'Track Racing',speed:99,accel:96,handling:97,length:4.62,width:2.09,axles:[-.63,.61],roof:1.112,cabin:[-.635,.53],rise:-.019,bulge:.074,tail:.814},
-  ...fleet,...vinfast
+  ...fleet,...vinfast,turbo,revuelto,...collectCars,m4
 ]
 const {sin,cos,PI,sqrt,abs,max,min,pow}=Math
 const vec=(...args)=>new T.Vector3(...args)
@@ -156,16 +164,24 @@ function standard(name,color,metalness,roughness,extra={}) {
 }
 const seq=(n,fn)=>Array.from({length:n+1},(_,i)=>fn(i/n))
 
+// Rear plate width, height, position, tilt, accent, then exhaust bore in metres.
+const exhaustTrim={
+ supra:{plate:[.337,.106,.6,2.106,-.321,'#ed2838'],radius:.045,back:2.079},
+ m4g82:{plate:[.454,.113,.805,2.265,-.255,'#258ce2'],radius:.037,back:2.31},
+ c8:{plate:[.37,.099,.683,2.268,-.21,'#cf1429'],radius:.043,back:2.057},
+ revuelto:{plate:[.407,.086,.357,2.364,.525,'#ff5812'],radius:.029,back:2.307},
+ zproto:{plate:[.355,.111,.494,2.18,-.09,'#f3c30a'],radius:.044,back:2.126}
+}
 export function createCar(index=0,options={},low=false,course=-1){
   const spec=cars[index]??cars[0],{length,width,axles,roof,cabin,rise,bulge,tail}=spec
-  if(spec.key)options={color:spec.color,caliper:spec.caliper,finish:['ferron','zenith'].includes(spec.key)?'pearl':'metallic',...options}
+  if(spec.key)options={color:spec.color,spoiler:spec.spoiler,livery:spec.livery,caliper:spec.caliper,finish:['zproto','c8','zenith'].includes(spec.key)?'pearl':'metallic',...options}
   const {color='#ff5708',finish='metallic',livery=false,wheels=0,spoiler=false,caliper='#ef3026',flame='#3cd9ff'}=options
   const root=new T.Group(),body=new T.Group(),wheelsData=[],jets=[]
   root.name=spec.name;body.name='Sprung chassis';root.add(body)
   const builder=build(body)
   const {add,grid,tube,bar,box,batch}=builder
-  const L=length/2,W=width/2,R=index===2?.352:index===1?.323:.339
-  const lm=index===7,muscle=index===2,track=index===4||lm,concept=index===5,electric=spec.type==='Electric'
+  const L=length/2,W=width/2,R=index===2?.352:.339
+  const lm=index===7,muscle=index===2,track=lm,concept=index===5,electric=spec.type==='Electric'
   const vesper=index===0||lm,hasEngine=vesper&&!low&&!!engineAssembly
   const N=low?40:140,K=low?9:30
   const matte=finish==='matte',pearl=finish==='pearl'
@@ -218,11 +234,73 @@ export function createCar(index=0,options={},low=false,course=-1){
       Paint:paint,Void:vent,Graphite:alloy,Lining:lining,Glass:glass,Rim:wheelMat,Rotor:rotor,Rubber:rubber,Carbon:carbon,
       White:white,Red:red,Caliper:standard('Caliper',caliper,.34,.26)
     })
+    if(exhaustTrim[spec.key]){
+      const {plate:[w,h,y,z,tilt,accent],radius,back}=exhaustTrim[spec.key]
+      const plate=new T.Mesh(new T.BoxGeometry(w,h,.011),standard('Rear plate',0xffffff,.13,.31))
+      plate.rotation.x=tilt
+      plate.position.set(0,y,z)
+      plate.name='Rear plate'
+      finishPlate(plate,accent)
+      plate.material.emissive.setHex(0xffffff)
+      plate.material.emissiveIntensity=.53
+      plate.material.emissiveMap=plate.material.map
+      body.add(plate)
+      const bores=spec===revuelto?[-.226,-.163,-.10,.10,.163,.226].map(x=>[x,.72]):spec.ports
+      for(const [x,y] of bores){
+        const baffle=new T.Mesh(new T.CircleGeometry(radius,low?12:32),lining)
+        baffle.position.set(x,y,back)
+        baffle.name='Exhaust bore'
+        body.add(baffle)
+      }
+      glass.opacity=low?1:spec===m4||spec===supra?.44:.966
+      if(spec.credit){
+        glass.color.setHex(0x0b1420)
+        glass.metalness=.30
+        glass.roughness=.114
+      }
+      if(!low&&!matte){
+        paint.roughness=pearl?.28:.29
+        paint.clearcoatRoughness=.065
+        paint.normalScale.setScalar(spec===m4?.085:.046)
+      }
+      if(spec===supra){
+        glass.metalness=.14
+        glass.clearcoatRoughness=.082
+        if(!matte){
+          paint.metalness=pearl?.32:.52
+          paint.clearcoatRoughness=.073
+        }
+      }
+      if(spec===zproto){
+        glass.roughness=.16
+        glass.clearcoatRoughness=.13
+        if(!matte){
+          paint.metalness=pearl?.22:.48
+          paint.iridescence=pearl?.12:0
+          paint.clearcoatRoughness=.083
+        }
+      }
+      if(rubber.map){
+        rubber.color.setHex(0xe5e5e5)
+        rubber.bumpMap=rubber.map
+        rubber.bumpScale=.0014
+        rubber.normalMap=null
+      }
+    }
+    if(spec===valkyrie&&!low){
+      glass.opacity=.52
+      if(!matte){
+        paint.roughness=pearl?.275:.305
+        paint.clearcoatRoughness=.08
+        paint.normalScale.setScalar(.067)
+      }
+    }
     finishPanels(body,spec,paint,red,white,low)
     if(!low)wheelSurfaces(rig.wheels,spec.tires)
-    for(const [x,y] of spec.ports)jets.push([x,y,L])
+    if(spec.team)finishConcept(body,spec,rig.wheels,options,low,glass,wheelMat)
+    for(const [x,y] of spec.ports)jets.push([x,y,L-(spec.tipInset??0)])
     const car=animateCar({root,body,wheelsData:rig.wheels,R:spec.tires[0][1],low,wheelMat,wheels,spokeCount:spec.spokes,rotor,paint,
-      flame,jets,length,width,red,white,raceFinish,residue,dusty,salt,electric,actuate:rig.actuate})
+      flame,jets,length,width,red,white,raceFinish,residue,dusty,salt,electric,actuate:rig.actuate,contactY:spec.contactY})
     return {...car,openDoors:rig.openDoors}
   }
   const detail=bodyDetail(builder,{paint,carbon,black,white,chrome,mesh,alloy,lining},index,low)
@@ -305,7 +383,7 @@ export function createCar(index=0,options={},low=false,course=-1){
         tube(carbon,seq(16,u=>buttress(u,0,s,.003)),.011,17)
         tube(black,seq(13,v=>sideWindow(mix(front,back,.6-.042*v),v,s,.018)),.007,17)
       }
-      if(muscle||electric||index===1)grid(black,3,5,(u,v)=>sideWindow(mix(front,back,.48+.026*u+.061*v),v,s,.011),[1,1],s<0)
+      if(muscle||electric)grid(black,3,5,(u,v)=>sideWindow(mix(front,back,.48+.026*u+.061*v),v,s,.011),[1,1],s<0)
     }
     if(livery) {
       for(const [a,b] of [[-1,front],[back,hasEngine?.525:1]])if(a<b)
@@ -466,20 +544,14 @@ export function createCar(index=0,options={},low=false,course=-1){
     }else if(rear){
       inset(black,-.981,.981,.097,.313,.014,-.012,.47)
       detail.tail(face,L,false)
-      if(!muscle&&index!==3&&index!==1)inset(red,-.927,.927,.196,.034,.031,-.059,.15)
+      if(!muscle)inset(red,-.927,.927,.196,.034,.031,-.059,.15)
       for(const s of [-1,1]){
         if(muscle){
           for(let i=0;i<3;i++) inset(red,s*(.49+.144*i),s*(.578+.144*i),.13,.206,.031,0,.2)
-        } else if(index===3||index===1){
-          for(const f of [.51,.748]) {
-            const p=face(s*f,.235,.033)
-            add(red,new T.TorusGeometry(.058,.011,6,low?12:30),p)
-            add(red,new T.TorusGeometry(.032,.005,5,low?12:24),p)
-          }
         } else if(concept||electric){
           for(let i=0;i<10;i++)inset(red,s*(.325+i*.059),s*(.361+i*.059),.245,.115,.033,-.042,.39)
         } else {
-          const pattern=index===1?1:index===3?2:3
+          const pattern=3
           for(let i=0;i<pattern;i++){
             inset(red,s*(.4+.09*i),s*(.932-.033*i),.247+i*.058,.038,.03,-.057,.52)
           }
@@ -490,14 +562,7 @@ export function createCar(index=0,options={},low=false,course=-1){
         for(const s of [-1,1]){
           tube(black,seq(28,u=>face(s*(.033+.93*u),.375-.056*u**4,.037)),.011,32)
           tube(alloy,seq(24,u=>face(s*(.033+.92*u),.106-.016*u,.031)),.004,28)
-          if(index===1||index===3){
-            for(const f of [.51,.748]){
-              const [x,y,z]=face(s*f,.235,.033)
-              add(alloy,new T.TorusGeometry(.074,.006,8,32),[x,y,z-.002])
-              add(lining,new T.CircleGeometry(.067,32),[x,y,z-.006])
-              for(let k=0;k<14;k++)add(red,new T.SphereGeometry(.0038,6,4),[x+.046*cos(k*PI/7),y+.046*sin(k*PI/7),z+.006])
-            }
-          }else if(muscle){
+          if(muscle){
             for(let k=0;k<3;k++)for(const h of [.177,.215,.253,.291])
               inset(black,s*(.492+.144*k),s*(.576+.144*k),h,.008,.034,0,.15)
           }
@@ -686,12 +751,12 @@ export function createCar(index=0,options={},low=false,course=-1){
 }
 
 function animateCar({root,body,wheelsData,R,low,wheelMat,wheels,spokeCount,rotor,paint,flame,jets,length,width,
-  red,white,raceFinish,residue,dusty,salt,electric,actuate}){
+  red,white,raceFinish,residue,dusty,salt,electric,actuate,contactY}){
   const exhaust=exhaustJets(body,electric?[]:jets,flame,low)
   const original=paint.color.clone()
   const {roughness,clearcoat,clearcoatRoughness}=paint
   const animate=suspension(root,body,wheelsData,R,low,wheelMat,spokeCount??[5,7,10][wheels]??5)
-  const scar=low?null:createDamage(body,length,width)
+  const scar=low?null:createDamage(body,length,width,contactY)
   const engine=body.getObjectByName('Vesper R9 powertrain')
   let heat=0
   function update(dt,state={}){
@@ -702,7 +767,7 @@ function animateCar({root,body,wheelsData,R,low,wheelMat,wheels,spokeCount,rotor
     const pressure=state.brakePressure??(brake?1:0)
     heat=clamp(heat+dt*(pressure*speed*.016-(.105+.0019*speed)*heat))
     if(!speed&&!damage&&state.distance===0)heat=0
-    if(!low)rotor.emissive.setRGB(2.1*heat**2,.145*heat**3,.027*heat**5)
+    if(!low&&rotor)rotor.emissive.setRGB(2.1*heat**2,.145*heat**3,.027*heat**5)
     if(engine)engine.position.y=.8+.0014*sin(time*(state.rpm??900)*PI/30)
     const burnt=state.wreck?clamp(state.wreck.age*3.7):0
     red.emissiveIntensity=(brake?4.1:.96)*(low?.7:1)*(1-burnt)
@@ -713,9 +778,9 @@ function animateCar({root,body,wheelsData,R,low,wheelMat,wheels,spokeCount,rotor
       if(state.distance===0&&!speed)residue.value=0
       if(!state.jump)residue.value=Math.min(.58,residue.value+dt*speed*(dusty?.00015:salt?.000098:.000046)*(1+(state.slip||0)*1.5))
     }
-    paint.roughness=min(1,roughness+.195*damage+.092*residue.value+.64*burnt)
-    paint.clearcoat=clearcoat*(1-burnt)*(1-.55*residue.value)
-    paint.clearcoatRoughness=min(1,clearcoatRoughness+.18*damage+.32*residue.value)
+    paint.roughness=min(1,roughness+.195*damage+.092*(residue?.value??0)+.64*burnt)
+    paint.clearcoat=clearcoat*(1-burnt)*(1-.55*(residue?.value??0))
+    paint.clearcoatRoughness=min(1,clearcoatRoughness+.18*damage+.32*(residue?.value??0))
     exhaust.update(dt,state)
   }
   return {root,update,length,outlets:exhaust.outlets}

@@ -6,8 +6,9 @@ import {cars,createCar,installEngine} from '../src/cars.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 installEngine((await new GLTFLoader().loadAsync('/vesper.glb')).scene)
 const mode=location.search.slice(1)
+const thumbnail=mode==='thumbnail'
 const gpu=mode==='gpu'||mode==='fallback' ? await import('three/webgpu'):null
-const r=gpu?new gpu.WebGPURenderer({antialias:true,forceWebGL:mode==='fallback'}):new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+const r=gpu?new gpu.WebGPURenderer({antialias:true,forceWebGL:mode==='fallback'}):new T.WebGLRenderer({alpha:thumbnail,antialias:true,preserveDrawingBuffer:true})
 if(gpu)await r.init()
 console.info('Backend',r.backend?.constructor.name||'WebGL')
 r.setSize(innerWidth,innerHeight)
@@ -46,6 +47,11 @@ for(const [x,y,z,w,h] of [[-6,3,-6,8,6],[5,5,-3,6,1],[0,7,0,3,9],[0,3,6,8,1],[0,
  m.position.set(x,y,z);m.lookAt(0,0,0);env.add(m)
 }
 s.environment=new (gpu?.PMREMGenerator??T.PMREMGenerator)(r).fromScene(env).texture
+if(thumbnail){
+ s.background=s.fog=null
+ s.remove(floor,shadow)
+ r.toneMappingExposure=1.04
+}
 let current
 window.review=async(i,v)=>{
  if(current){
@@ -53,9 +59,15 @@ window.review=async(i,v)=>{
   current.root.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
  }
  await prepareCar(cars[i])
- current=createCar(i,cars[i].key?{spoiler:i===9||i===11||i===12,livery:i===11}:{color:['#ff5708','#2877ff','#005fc7','#f74','#7dea44','#d1dbdf','#cc3016','#ff5708'][i]})
+ current=createCar(i,cars[i].key?{spoiler:cars[i].spoiler??(i===9||i===11||i===12),livery:cars[i].livery??(i===11)}:{color:['#ff5708','#2877ff','#005fc7','#f74','#7dea44','#d1dbdf','#cc3016','#ff5708'][i]})
  s.add(current.root)
- if(v>=9){
+ if(thumbnail){
+  const h=cars[i].roof*.49
+  cam.position.set(7,h+1.5,-4.2)
+  cam.lookAt(0,h,0)
+  cam.fov=2*Math.atan(Math.max(cars[i].length*.244,h+.24)/cam.position.length())*180/Math.PI
+  cam.updateProjectionMatrix()
+ }else if(v>=9){
   const end=v===9?-1:1
   cam.position.set(.7,.91,end*(cars[i].length/2+2.02))
   cam.lookAt(0,.51,end*cars[i].length/2)

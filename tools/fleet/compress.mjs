@@ -8,6 +8,7 @@ const ext='EXT_meshopt_compression'
 await Promise.all([encoder.ready,decoder.ready])
 for(const name of await readdir(process.argv[2]??folder)){
  if(!name.endsWith('.glb'))continue
+ if(process.argv[3]&&!name.startsWith(process.argv[3]))continue
  const path=new URL(name,folder),data=await readFile(process.argv[2]?process.argv[2]+'/'+name:path)
  const end=20+data.readUInt32LE(12)
  const doc=JSON.parse(data.toString('utf8',20,end))
@@ -59,14 +60,17 @@ for(const name of await readdir(process.argv[2]??folder)){
    assert.equal(a.componentType,5126)
    mode='ATTRIBUTES';filter='EXPONENTIAL'
    const floats=new Float32Array(input.buffer,input.byteOffset,input.length/4)
-   stream=encoder.encodeFilterExp(floats,count,stride,a.min?18:a.type==='VEC2'?15:13,'SharedComponent')
+   // Tiled UVs on the M4 span thousands of repeats. A shared exponent
+   // would smear small UV islands, so keep those streams lossless.
+   if(a.type==='VEC2'&&a.min&&[...a.min,...a.max].some(v=>Math.abs(v)>=32))filter='NONE'
+   else stream=encoder.encodeFilterExp(floats,count,stride,a.min?(a.type==='VEC2'?21:18):a.type==='VEC2'?15:13,'SharedComponent')
    if(a.min){
     const decoded=new Float32Array(floats.length)
     decoder.decodeGltfBuffer(new Uint8Array(decoded.buffer),count,stride,encoder.encodeGltfBuffer(stream,count,stride,mode),mode,filter)
     a.min.fill(Infinity);a.max.fill(-Infinity)
     decoded.forEach((v,i)=>{
-     assert.ok(Math.abs(v-floats[i])<.00005)
-     const axis=i%3
+     assert.ok(Math.abs(v-floats[i])<.00005, name+' accessor '+doc.accessors.indexOf(a)+' component '+i+': '+floats[i]+' -> '+v)
+     const axis=i%a.min.length
      a.min[axis]=Math.min(a.min[axis],v);a.max[axis]=Math.max(a.max[axis],v)
     })
    }

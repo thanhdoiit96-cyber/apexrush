@@ -40,6 +40,13 @@ test('D1 login, rooms, socket tickets and race results on workerd',async t=>{
   const owner=users[n]
   const save=(revision,profile)=>call(n,'saveProfile',{owner,revision,profile})
   assert.equal((await save(0,data)).revision,1)
+  if(n===1){
+   // Simulate a stored profile from before the garage grew to 17 slots.
+   const old=structuredClone(data)
+   old.career.upgrades.length=old.career.owned.length=16
+   await db.prepare('UPDATE player_profiles SET data=? WHERE user_id=?')
+    .bind(JSON.stringify(old),owner).run()
+  }
   const copy=structuredClone(data)
   copy.career.owned[15]=true
   assert.equal((await save(1,copy)).error,'fields')

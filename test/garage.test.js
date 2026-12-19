@@ -5,13 +5,14 @@ import {prices,career,carLocked,offer,purchase} from '../src/career.js'
 import {profile,validProgress} from '../src/profile.js'
 import {drivetrain,instruments,integrate} from '../src/vehicleDynamics.js'
 
-test('all cars remain selectable, exactly three free, charge once per unlock',()=>{
- assert.equal(cars.length,16)
+test('all cars remain selectable, starters and new imports free, charge once per unlock',()=>{
+ assert.equal(cars.length,24)
  assert.equal(prices.length,cars.length)
  for(const i of cars.keys()){
   const bank=career()
-  assert.equal(carLocked(bank,i),i>=3)
-  if(i<3){assert.equal(offer(bank,i,'unlock'),null);continue}
+  const free=i<3||i>=16
+  assert.equal(carLocked(bank,i),!free)
+  if(free){assert.equal(offer(bank,i,'unlock'),null);continue}
   bank.balance=prices[i]-1
   assert.equal(purchase(bank,i,'unlock'),false)
   assert.equal(offer(bank,i,'engine'),null)
@@ -36,7 +37,7 @@ test('older Vesper LM purchases, credits, lap times and upgrades survive',()=>{
  assert.equal(validProgress(career(),upgraded),false)
 })
 test('SUVs use their own wheelbases, electric drivetrain and increasing weight',()=>{
- const specs=cars.slice(-3).map(c=>drivetrain(c))
+ const specs=cars.filter(c=>c.suv).map(c=>drivetrain(c))
  assert.ok(specs.every(s=>s.electric))
  assert.deepEqual(specs.map(s=>Math.round(s.base*1000)),[2840,2950,3150])
  assert.ok(specs[0].mass<specs[1].mass&&specs[1].mass<specs[2].mass)

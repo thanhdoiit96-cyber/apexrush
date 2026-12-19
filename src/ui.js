@@ -1,3 +1,4 @@
+import {currentFinishes} from './profile.js'
 import {savePlayer,playerStatus} from './player.js'
 import {events} from './lighting.js'
 import {cars} from './cars.js'
@@ -16,6 +17,7 @@ try{
  if(raw&&courses[raw.track]&&cars[raw.car]&&raw.tune&&raw.best&&[1,2,3].includes(raw.laps))Object.assign(settings,raw)
 }catch{}
 settings.career=career(settings.career)
+settings.finishes=currentFinishes(settings.finishes)
 const soundChannels={masterVolume:'Âm thanh tổng',musicVolume:'Nhạc nền',effectsVolume:'Hiệu ứng'}
 for(const key of Object.keys(soundChannels)){
  const value=settings[key]
@@ -39,11 +41,11 @@ export function mapPainter(canvas,t){
   g.beginPath();for(const p of points)g.lineTo(...pt(p));g.strokeStyle=col;g.lineWidth=width;g.stroke()
  }
  curve(path,'#08101be0',15);curve(path,'#e8f1fa',6)
- for(const f of t.forks)curve(Array.from({length:61},(_,i)=>{const d=f.start+(f.end-f.start)*i/60;return t.sample(d,f.offset(d)).pos}),f.type==='charge'?'#26f4ff':'#bce929',4)
+ for(const f of t.forks)curve(Array.from({length:61},(_,i)=>{const d=f.start+(f.end-f.start)*i/60;return t.sample(d,f.offset(d)).pos}),f.type==='charge'?'#26f4ff':canvas.id==='map'?'#ff916f':'#bce929',4)
  const dot=(p,c,r)=>{ctx.beginPath();ctx.arc(...pt(p),r,0,Math.PI*2);ctx.fillStyle=c;ctx.fill();ctx.strokeStyle='#101623';ctx.lineWidth=3;ctx.stroke()}
  return racers=>{
   ctx.clearRect(0,0,w,h);ctx.drawImage(base,0,0)
-  if(!racers){dot(path[0],'#e2ff2d',11);return}
+  if(!racers){dot(path[0],'#ff855d',11);return}
   for(const c of [...racers].reverse())if(!c.retired)dot(t.sample(c.distance,c.offset).pos,c.id?'#ff8057':'#e2ff2d',c.id?6:11)
  }
 }
@@ -130,25 +132,80 @@ export function menu(changeCar,resize,audio,backend){
   const car=cars[index]
   s.tune={...(s.finishes[slot(index)]??(!car.key?s.finishes.classic:null)??{
    color:car.color??palette[0],caliper:car.caliper??'#e82238',flame:'#00ddff',wheels:0,
-   finish:['ferron','zenith'].includes(car.key)?'pearl':'metallic',
-   spoiler:['vortex','kairo','zenith'].includes(car.key),livery:car.key==='kairo',kit:true
+   finish:['zproto','c8','zenith'].includes(car.key)?'pearl':'metallic',
+   spoiler:car.spoiler??['vortex','kairo','zenith'].includes(car.key),livery:car.livery??(car.key==='kairo'),kit:true
   })}
  }
- function garage(){
+ function garage(keepScroll=false){
   const car=cars[s.car],o=s.tune
   const opts=(key,values,labels)=>values.map((v,i)=>'<button aria-label="'+key+' '+v+'" data-set="'+key+'" data-value="'+v+'" class="'+(labels?'':'chip ')+(o[key]===v?'on':'')+'" '+(labels?'':'style="--swatch:'+v+'"')+'>'+(labels?labels[i]:'')+'</button>').join('')
   const level=bank.upgrades[s.car]
   const stats=[['Tốc độ',car.speed*(1+.015*level.engine)],['Tăng tốc',car.accel*(1+.03*level.engine)],['Lái',car.handling*(1+.035*level.grip)]]
-  const head='<div class="eyebrow series"><b></b>'+(car.label??car.type)+'<em>'+pad(s.car+1)+' / '+pad(cars.length)+'</em></div><div class="choose"><button id="carPrev" aria-label="Xe trước">‹</button><strong>'+car.name+'</strong><button id="carNext" aria-label="Xe tiếp theo">›</button></div><div class="ratings">'+stats.map(([label,value])=>
+  const head='<div class="garageHead"><div class="eyebrow series"><span>'+pad(s.car+1)+' / '+pad(cars.length)+'</span><em title="'+(car.label??car.type)+'">'+(car.label??car.type)+'</em>'+
+   '<button id="pickCar" aria-haspopup="dialog" aria-keyshortcuts="G" title="Chọn nhanh (G)">'+icon('M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z')+'Chọn xe</button></div><div class="choose"><button id="carPrev" aria-label="Xe trước">‹</button><strong aria-live="polite">'+car.name+'</strong><button id="carNext" aria-label="Xe tiếp theo">›</button></div></div><div class="garageDetails"><div class="ratings">'+stats.map(([label,value])=>
    '<div>'+label+' <b>'+Math.round(value)+'</b><i style="--score:'+Math.min(100,value)+'%"></i></div>').join('')+'</div>'+
    '<div class="garageTabs"><button data-panel="paint" aria-pressed="'+!upgrading+'">Ngoại hình</button><button data-panel="power" aria-pressed="'+upgrading+'">Nâng cấp</button></div>'
-  if(upgrading){$('tuning').innerHTML=head+upgradeList();return}
-  $('tuning').innerHTML=head+(selectedCarLocked()?'<button class="choice" data-panel="power">Mở khóa xe <small>'+credits(prices[s.car])+'　❯</small></button>':'')+
+  const scroll=$('tuning').querySelector('.garageDetails')?.scrollTop??0
+  const content=upgrading?upgradeList():(selectedCarLocked()?'<button class="choice" data-panel="power">Mở khóa xe <small>'+credits(prices[s.car])+'　❯</small></button>':'')+
   row('Màu sơn',opts('color',car.key?[car.color,...palette.slice(1)]:palette))+row('Bề mặt',opts('finish',['metallic','matte','pearl'],['Kim loại','Lì','Ngọc trai']))+
   row('Mâm xe',opts('wheels',[0,1,2],['01','02','03']))+row('Kẹp phanh',opts('caliper',car.key?[car.caliper,...palette.slice(1,6)]:palette.slice(0,6)))+
-  row('Cánh gió',['zenith','vortex'].includes(car.key)?'Tự động':car.type==='Track Racing'?'Cố định':opts('spoiler',[false,true],['Tắt','Bật']))+row('Tem đua',opts('livery',[false,true],['Tắt','Bật']))+
-  (car.key==='zenith'||car.suv?'':row('Nitro',opts('flame',['#00ddff','#ff6309','#ab68ff'])))+
-  (car.key==='kairo'?row('Ốp vòm bánh',opts('kit',[false,true],['Tháo','Lắp'])):'')
+  (car.imported&&!car.spoiler?'':row('Cánh gió',['zenith','vortex'].includes(car.key)?'Tự động':car.type==='Track Racing'?'Cố định':opts('spoiler',[false,true],['Tắt','Bật'])))+(car.credit?'':row('Tem đua',opts('livery',[false,true],['Tắt','Bật'])))+
+  (car.key==='zenith'||car.suv||car.imported&&car.type==='Electric'?'':row('Nitro',opts('flame',['#00ddff','#ff6309','#ab68ff'])))+
+  (car.key==='kairo'?row('Ốp vòm bánh',opts('kit',[false,true],['Tháo','Lắp'])):'')+
+  (car.credit||car.key==='m4g82'?'<a class="car-credit" href="/modern-cars.txt" target="_blank" rel="noopener">'+(car.credit??'SRT Performance')+' · CC BY 4.0 ↗</a>':
+   car.imported?'<a class="car-credit" href="/collect-cars.txt" target="_blank" rel="noopener">Collect Cars · drcollect · CC BY 4.0 ↗</a>':'')
+  $('tuning').innerHTML=head+'<div class="garageBody">'+content+'</div></div>'
+  if(keepScroll)$('tuning').querySelector('.garageDetails').scrollTop=scroll
+ }
+ function selectCar(i){
+  if(i!==s.car){chooseCar(i);changeCar()}
+  if(page===1){garage();refresh()}
+  else tab(1)
+ }
+ const collection=$('collection'),search=$('findCar'),grid=$('carGrid')
+ let ownedOnly=false
+ function filterCars(){
+  const query=search.value.trim().toLowerCase()
+  let count=0
+  for(const b of grid.children){
+   const i=Number(b.dataset.car)
+   b.hidden=ownedOnly&&carLocked(bank,i)||!(pad(i+1)+' '+cars[i].name.toLowerCase()).includes(query)
+   if(!b.hidden)count++
+  }
+  $('emptyGrid').hidden=count>0
+  grid.scrollTop=0
+  for(const b of collection.querySelectorAll('[data-owned]'))b.setAttribute('aria-pressed',+b.dataset.owned===Number(ownedOnly))
+ }
+ function pickCar(){
+  ownedOnly=false
+  search.value=''
+  grid.innerHTML=cars.map((car,i)=>{
+   const locked=carLocked(bank,i)
+   const status=locked?lockIcon+credits(prices[i]):i===s.car?'Đang chọn':'Đã sở hữu'
+   return '<button data-car="'+i+'" aria-pressed="'+(s.car===i)+'"><span>'+pad(i+1)+'</span><em class="'+(locked?'price':'')+'">'+status+'</em>'+
+    '<img alt="" src="/garage/'+(car.key??'car'+i)+'.webp"><b>'+car.name+'</b></button>'
+  }).join('')
+  filterCars()
+  collection.showModal()
+  grid.querySelector('[aria-pressed=true]').focus()
+ }
+ collection.onclick=e=>{
+  const b=e.target.closest('button')
+  if(!b)return
+  if(b.dataset.owned){ownedOnly=b.dataset.owned==='1';filterCars();return}
+  collection.close()
+  if(b.dataset.car!=null){
+   selectCar(+b.dataset.car)
+   $('pickCar').focus({preventScroll:true})
+  }
+ }
+ search.oninput=filterCars
+ search.onkeydown=e=>{
+  if(e.key!=='Enter'||e.isComposing)return
+  // Closing the dialog during keydown must not pass Enter to the race shortcut.
+  e.preventDefault()
+  e.stopPropagation()
+  grid.querySelector('button:not([hidden])')?.click()
  }
  function tab(n){
   focusCar(false)
@@ -168,6 +225,7 @@ export function menu(changeCar,resize,audio,backend){
  $('tracks').onclick=e=>{const b=e.target.closest('[data-map]');if(b){s.track=+b.dataset.map;tab(0)}}
  $('tuning').onclick=e=>{
   const b=e.target.closest('button');if(!b)return
+  if(b.id==='pickCar'){pickCar();return}
   if(b.dataset.panel){upgrading=b.dataset.panel==='power';garage();return}
   if(b.dataset.buy){
    const key=b.dataset.buy,item=offer(bank,s.car,key)
@@ -183,10 +241,15 @@ export function menu(changeCar,resize,audio,backend){
   if(b.dataset.set){
    const {set:k,value:v}=b.dataset
    s.tune[k]=k==='wheels'?+v:['spoiler','livery','kit'].includes(k)?v==='true':v
-  }else chooseCar((s.car+(b.id==='carNext'?1:-1)+cars.length)%cars.length)
-  garage();refresh();changeCar()
+   garage(true);refresh();changeCar()
+  }else{
+   selectCar((s.car+(b.id==='carNext'?1:-1)+cars.length)%cars.length)
+   $(b.id).focus({preventScroll:true})
+  }
  }
- $('carselect').onclick=()=>tab(page===1?0:1)
+ $('carselect').onclick=pickCar
+ $('carselect').setAttribute('aria-haspopup','dialog')
+ $('carselect').title='Chọn xe (G)'
  document.querySelectorAll('nav [data-tab]').forEach((b,i)=>b.onclick=()=>tab(i))
  const next=n=>{if(page===1){$(n>0?'carNext':'carPrev').click();return}s.track=(s.track+n+8)%8;if(page===3)contracts();refresh()}
  $('prev').onclick=()=>next(-1);$('next').onclick=()=>next(1)
@@ -233,5 +296,5 @@ export function menu(changeCar,resize,audio,backend){
   $('dialog').querySelector('h3').after(info)
  }
  tab(0);audio.setVolumes(s);audio.mute(s.muted)
- return {next,tab,shop,focusCar,toggleMute,attachMixer,refreshPlayer(){tab(page);return changeCar()}}
+ return {next,tab,shop,pickCar,focusCar,toggleMute,attachMixer,refreshPlayer(){tab(page);return changeCar()}}
 }

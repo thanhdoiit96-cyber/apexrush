@@ -35,7 +35,7 @@ function honeycomb(add,material,point,cols,rows){
 export function bodyDetail(builder,mats,index,low){
  const {add,grid,tube}=builder
  const {paint,carbon,black,white,chrome,mesh,alloy,lining}=mats
- const track=index===4||index===7,muscle=index===2,electric=index===6
+ const track=index===7,muscle=index===2,electric=index===6
  // p(u,v,depth) follows the bumper or door skin. v runs top to bottom.
  function duct(p,width,height,depth,blades=0,outer=paint){
   const outline=(u,v,r=0,d=0)=>p(.5+(u-.5)*(1-2*r/width),.5+(v-.5)*(1-2*r/height),d)
@@ -83,7 +83,7 @@ export function bodyDetail(builder,mats,index,low){
     const x=mix(mix(split,lower,v)+.045+.037*q,.975-.048*q,u)
     return face(s*x,mix(.36,.904,v)-.068*u+.036*(1-2*v)*(2*u-1)**6,d)
    }
-   duct(lip,.318,.193,depth+.013,track?3:muscle?1:index===1?2:0)
+   duct(lip,.318,.193,depth+.013,track?3:muscle?1:0)
    // Boxed splitter, upturned ends, compression stays and outboard dive planes.
    const chin=(u,t)=>{
     const a=face(s*(1.017-.021*t)*u,.91+.15*t-.038*u**4,.028+depth+.016*sin(PI*t)-.058*u**8)
@@ -101,7 +101,7 @@ export function bodyDetail(builder,mats,index,low){
    },[2,1])
    if(low)continue
    tube(alloy,samples(22,u=>chin(u,.92)),.0032,24)
-   if(track||index===0||index===3){
+   if(track||index===0){
     const pts=[face(s*.372,.702,depth*.72),chin(.439,.26)]
     tube(chrome,pts,.005,6)
     for(const p of pts)add(alloy,new T.SphereGeometry(.011,10,6),p)
@@ -121,7 +121,7 @@ export function bodyDetail(builder,mats,index,low){
     add(chrome,new T.TorusGeometry(r,.0032,7,20),pos)
     add(white,new T.SphereGeometry(r*.77,14,8).scale(1,1,.53),pos)
    }
-   if(index===3||index===5||electric){
+   if(index===5||electric){
     const brow=(u,v)=>face(s*(.252+.168*u+.008*v),.108+.086*u+.017*v,.019)
     grid(electric?white:alloy,14,3,brow)
    }
@@ -134,7 +134,7 @@ export function bodyDetail(builder,mats,index,low){
   const gap=vesper?.423:muscle?.473:electric?.526:.454
   duct((u,t,d)=>{
    const x=u*2-1
-   return face(x*((vesper?.835:.899)-(index===1?.213:muscle?-.025:.094)*t-.096*(2*t-1)**6),
+   return face(x*((vesper?.835:.899)-(muscle?-.025:.094)*t-.096*(2*t-1)**6),
     mix(gap,.823,t)+(.078-.148*t)*x**4,d+(vesper?.02:0))
   },1.39,.235,vesper?.034:.055,0,carbon)
   for(const s of [-1,1]){

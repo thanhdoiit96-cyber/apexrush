@@ -10,13 +10,41 @@ export const fleet=designs.map(spec=>({
 // Cache source meshes, never the deformable chassis or per-car finishes.
 const library=new Map(),sources=new Map()
 const asset=(spec,low)=>'/fleet/'+spec.key+(low?'-low':'')+'.glb'
+
+// Both detail levels use the same source images. Keep maps shared between
+// instances, while each driver owns their paint and brake materials.
+const images=new Map()
+async function loadMaps(scene){
+  if(typeof document==='undefined')return
+  const pending=[]
+  scene.traverse(mesh=>{
+    const file=mesh.userData.texture
+    if(!mesh.isMesh||!file)return
+    if(!images.has(file)){
+      const request=new T.TextureLoader().loadAsync('/fleet/'+file).then(map=>{
+        map.flipY=false
+        map.colorSpace=T.SRGBColorSpace
+        map.wrapS=map.wrapT=T.RepeatWrapping
+        map.anisotropy=8
+        return map
+      }).catch(error=>{images.delete(file);throw error})
+      images.set(file,request)
+    }
+    pending.push(images.get(file).then(map=>{mesh.material.map=map}))
+  })
+  await Promise.all(pending)
+}
 export async function prepareCar(spec,low=false,read){
   if(!spec?.key)return
   const url=asset(spec,low)
   if(!library.has(url)){
     const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     const load=read?read(url).then(data=>loader.parseAsync(data,'')):loader.loadAsync(url)
-    library.set(url,load.then(g=>{sources.set(url,g.scene);return g.scene}).catch(error=>{library.delete(url);throw error}))
+    library.set(url,load.then(async g=>{
+      await loadMaps(g.scene)
+      sources.set(url,g.scene)
+      return g.scene
+    }).catch(error=>{library.delete(url);throw error}))
   }
   return library.get(url)
 }
@@ -62,14 +90,17 @@ export function assemble(template,spec,root,body,low,options,materials){
     hub.name=i?'Rear carrier':'Steering knuckle'
     hub.add(spin)
     root.add(hub)
-    const corner={hub,spin,z,radius,frontWheel:!i,side}
+    const corner={hub,spin,z,radius,frontWheel:!i,side,blurOffset:spec.imported?tires[i][0]/2+.002:undefined}
     hubs[i+(side<0?'L':'R')]=corner
     wheels.push(corner)
   }
   template.traverse(mesh=>{
     if(!mesh.isMesh)return
     const {part,finish}=mesh.userData
-    if(finish==='Stripe'&&!options.livery)return
+    // The M graphics are painted directly onto the rear quarter panels.
+    // Removing those triangles would leave holes around the wheel arches.
+    const solid=finish==='StripeM'&&!options.livery
+    if(finish.startsWith('Stripe')&&!options.livery&&!solid)return
     if(part==='Flares'&&options.kit===false)return
     const geo=mesh.geometry.clone()
     let parent=body
@@ -89,11 +120,23 @@ export function assemble(template,spec,root,body,low,options,materials){
       const p=parent.position
       geo.translate(-p.x,-p.y,-p.z)
     }
-    const mat=materials[finish]??(materials[finish]=mesh.material.clone())
-    if(spec.suv)mat.side=T.DoubleSide
+    const mat=solid?materials.Paint:materials[finish]??(materials[finish]=mesh.material.clone())
+    if(solid){
+      const {position:p,uv}=geo.attributes
+      for(let i=0;i<p.count;i++){
+        const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+        uv.setXY(i,x+.63*z,y-.59*z+.17*x)
+      }
+    }else if(mesh.userData.texture&&mesh.material.map)mat.map=mesh.material.map
+    const lens=finish==='Lens'||finish==='TailLens'
+    if(lens){
+      mat.depthWrite=false
+      mat.forceSinglePass=true
+    }
+    if(spec.imported||spec.suv||spec.key==='turbo992')mat.side=T.DoubleSide
     const piece=new T.Mesh(geo,mat)
-    piece.name=parent===body?mat.name:part==='Wing'?'Aerofoil '+finish:part.startsWith('Door')?part+' '+finish:mat.name
-    piece.castShadow=finish!=='Glass'
+    piece.name=part==='Wing'?'Aerofoil '+finish:part==='Support'||part.startsWith('Door')?part+' '+finish:mat.name
+    piece.castShadow=finish!=='Glass'&&!lens
     piece.receiveShadow=true
     parent.add(piece)
   })

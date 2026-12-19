@@ -88,7 +88,8 @@ async function handle(request,env,headers,origin){
   const old=await saved(env.DB,user.id)
   if(body.revision!==old.revision)return fail('conflict')
   const next=profile(body.profile)
-  const previous=old.profile?.career??profile().career
+  // Expand older saves to the current garage before comparing upgrades.
+  const previous=profile(old.profile).career
   // The first import may include pre-lock upgrades bought on a guest save.
   if(!validProgress(previous,next.career,!old.revision))return fail('fields')
   const data=JSON.stringify(next),now=Date.now()

@@ -1,11 +1,19 @@
 // Web Audio synthesis. All buffers are generated locally from oscillators
 // and seeded noise. No external recordings, impulses or music tracks.
 import fleet from './fleet.json' with {type:'json'}
+import {turbo} from './turbo.js'
+import {revuelto} from './revuelto.js'
+import {supra} from './supra.js'
+import {valkyrie} from './valkyrie.js'
+import {zproto} from './zproto.js'
+import {m4} from './m4.js'
+import {collectCars} from './collectCars.js'
 import {vinfast} from './vinfast.js'
 import {gapTo} from './traffic.js'
 import {materials, podium, raceTheme, exhaustBuffer, cylinders} from './audio-design.js'
-const voices=[...fleet,...vinfast]
-const voiceIndex=index=>voices[index-8]?.sound??index%7
+// Match the original eight slots followed by the imported collections.
+const voices=[null,zproto,null,supra,valkyrie,null,null,null,...fleet,...vinfast,turbo,revuelto,...collectCars,m4]
+const voiceIndex=index=>voices[index]?.sound??index%7
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v))
 const gain = (ctx, value, output) => {
   const node = ctx.createGain()
@@ -74,7 +82,7 @@ function gearAt(speed, current) {
 
 function firingRate(car, gear, electric) {
   if (electric) return 30 + car.speed * 4.2
-  return car.rpm > 0 ? car.rpm / 120 : 9 + car.speed / gears[gear + 1] * 52 + (car.jump ? 4 : 0)
+  return car.rpm > 0 ? car.rpm / 120 : 9 + car.speed / (gears[gear + 1] ?? 130) * 52 + (car.jump ? 4 : 0)
 }
 
 // Wind body, surface hiss, engine reflection delay, outdoor return.
@@ -441,7 +449,7 @@ export class AudioEngine {
     const last = this.last, v = p.speed, speed = clamp(v / 100)
     const push = clamp((v - last.speed) / dt / 12, -.5, 1)
     const load = p.brake ? .025 : p.throttle ?? (v < .1 ? .04 : clamp(.48 + push, .08, 1))
-    const gear = p.gear ? clamp(p.gear - 1, 0, 6) : gearAt(v, last.gear)
+    const gear = p.gear ? clamp(p.gear - 1, 0, 7) : gearAt(v, last.gear)
     const coupled = this.electric ? 1 : clamp(p.clutch ?? (1 - (p.shift || 0)))
     if (gear !== last.gear && !this.electric && p.distance >= last.distance && !p.wreck) {
       this.gearCut = .095
@@ -655,7 +663,7 @@ export class AudioEngine {
       const radial = voice.distance === null ? 0 : (d - voice.distance) / dt
       const doppler = clamp(soundSpeed / (soundSpeed + clamp(radial, -80, 85)), .8, 1.28)
       const fade = bot.wreck ? 0 : clamp((118 - d) / 42)
-      voice.gear = bot.gear ? clamp(bot.gear - 1, 0, 6) : gearAt(bot.speed, voice.gear)
+      voice.gear = bot.gear ? clamp(bot.gear - 1, 0, 7) : gearAt(bot.speed, voice.gear)
       set(engine.level, fade * (.122 + .034 * (bot.throttle ?? 1)), t)
       set(engine.pitch, firingRate(bot, voice.gear, voice.electric) * doppler, t)
       set(engine.cutoff, (ahead < 0 ? 1850 : 3100) / (1 + d / 30), t)

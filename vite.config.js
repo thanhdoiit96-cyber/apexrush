@@ -5,5 +5,7 @@ export function gameProxy(target){
 }
 export default defineConfig(({mode})=>{
  const target=loadEnv(mode,process.cwd()).VITE_APEX_API_URL
- return target?{server:{proxy:gameProxy(target)}}:{}
+ return {
+  server:target?{proxy:gameProxy(target)}:{}
+ }
 })

@@ -4,6 +4,10 @@ import {instrumentsHUD} from './instruments.js'
 import './career.css'
 import './online.css'
 import './menu.css'
+import './garage.css'
+import '@fontsource/be-vietnam-pro/600.css'
+import '@fontsource/be-vietnam-pro/700.css'
+import '@fontsource/be-vietnam-pro/900-italic.css'
 import '@fontsource/barlow/600.css'
 import '@fontsource/barlow/700.css'
 import '@fontsource/barlow-condensed/800-italic.css'
@@ -211,8 +215,8 @@ async function start(room=null,network=null){
   const index=i?rivals[i-1]:s.car,spec=cars[index]
   const tune=i?{
    color:driver?.color??spec.color??paint[i],
-   spoiler:spec.key?spec.key==='kairo':i%2===0,
-   livery:spec.key?spec.key==='kairo':i===3
+   spoiler:spec.spoiler??(spec.key?spec.key==='kairo':i%2===0),
+   livery:spec.livery??(spec.key?spec.key==='kairo':i===3)
   }:s.tune
   const v=createCar(index,tune,!!i,t.id)
   // The honeycomb cells are smaller than a texel in the sun shadow map.
@@ -398,7 +402,7 @@ function bind(){
  }})
  $('go').onclick=()=>start();$('pause').onclick=pause
  addEventListener('keydown',e=>{
-  if($('online').open)return
+  if($('online').open||$('collection').open)return
   if(e.code==='Escape'){
    e.preventDefault()
    if(mode!=='home')pause()
@@ -412,6 +416,7 @@ function bind(){
   }
   if(mode==='home'){
    if($('home').classList.contains('show-car'))return
+   if(e.code==='KeyG'&&!e.repeat){ui.pickCar();return}
    if(e.code==='Enter'&&e.target.closest('button:not(#go)'))return
    if(e.code==='Enter'){e.preventDefault();start()}
    if(e.code==='ArrowLeft'||e.code==='ArrowRight')ui.next(e.code==='ArrowLeft'?-1:1)

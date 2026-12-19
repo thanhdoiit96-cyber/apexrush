@@ -668,4 +668,5 @@ def export(spec,low=False):
 
 if __name__=='__main__':
     for car in CARS:
+        if car.get('imported'):continue
         for lod in [False,True]:export(car,lod)

@@ -24,7 +24,7 @@ test('all combustion cars progress through the ratios, EVs have a single reducti
    if(p.gear===2)firstShift??=p.speed*3.6
    assert.ok(p.rpm>=0&&p.rpm<=8500)
   }
-  assert.deepEqual([...gears],electric?[1]:[1,2,3,4,5,6,7],stats.name)
+  assert.deepEqual([...gears],electric?[1]:stats.key==='zproto'?[1,2,3,4,5,6]:['turbo992','m4g82','revuelto','c8','supra'].includes(stats.key)?[1,2,3,4,5,6,7,8]:[1,2,3,4,5,6,7],stats.name)
   if(!electric)assert.ok(firstShift>45&&firstShift<65)
  }
 })

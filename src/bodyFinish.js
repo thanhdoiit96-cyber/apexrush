@@ -10,7 +10,7 @@ export function finishPanels(body,spec,paint,red,white,low){
   if(!mesh.isMesh)return
   const {geometry:g,material:m}=mesh
   const p=g.attributes.position,n=g.attributes.normal
-  if(mesh.parent===body&&mesh.name!=='Inspection canopy'){
+  if(!spec.imported&&mesh.parent===body&&mesh.name!=='Inspection canopy'){
    for(let i=0;i<p.count;i++){
     const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
     if(Math.abs(z)<L-.43||y>1.21)continue

@@ -8,7 +8,7 @@ export function cabinDetail(builder,materials,spec,index,pane,top){
  const L=length*.5,W=width*.5,span=back-front
  const at=u=>front+span*u
  const path=(n,fn)=>Array.from({length:n+1},(_,i)=>fn(i/n))
- const track=index===4||index===7
+ const track=index===7
  const leather=new T.MeshStandardMaterial({name:'Seat upholstery',color:[0x362f2e,0x374357,0x693927,0x48252a,0x262832,0x989a96,0x586574,0x232329][index],roughness:.72,side:T.DoubleSide})
  function pad(mat,x,y,z,w,h,d,angle=0){
   add(mat,new T.SphereGeometry(1,18,12).scale(w,h,d),[x,y,z],[angle,0,0])

@@ -32,7 +32,7 @@ for(const index of cars.keys())for(const low of [false,true]){
     const size=new Box3().setFromObject(source,true).getSize(new Vector3())
     assert.ok(Math.abs(size.z-spec.length)<.001&&Math.abs(size.y-spec.roof)<.001,spec.name)
     const shell=source.children.find(m=>m.userData.part==='Body'&&m.userData.finish==='Paint')
-    assert.ok(Math.abs(new Box3().setFromObject(shell,true).getSize(new Vector3()).x-spec.width)<.001)
+    assert.ok(Math.abs(new Box3().setFromObject(shell,true).getSize(new Vector3()).x-(spec.shellWidth??spec.width))<.001)
   }
   const {root,update,outlets,openDoors}=createCar(index,{spoiler:true,livery:true,wheels:index%3},low)
   const chassis=root.getObjectByName('Sprung chassis')

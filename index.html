@@ -9,7 +9,7 @@
  <button data-tab="1"><svg viewBox="0 0 24 24"><path d="M2 20V8l10-5 10 5v12M6 20V10h12v10M6 14h12M6 18h12"/></svg>Garage</button>
  <button data-tab="2"><svg viewBox="0 0 24 24"><path d="M8 3h8q6 0 5 5l-2 10q-1 5-6 2L4 14Q1 12 3 9l2-4q1-2 3-2Z M10 8h5l-1 5-5-3Z"/></svg>Đường đua</button>
  <button data-tab="3"><svg viewBox="0 0 24 24"><path d="M6 4h12v4a6 6 0 0 1-12 0ZM6 6H2q0 6 5 6M18 6h4q0 6-5 6M12 14v6M7 21h10"/></svg>Nhiệm vụ</button>
- <button id="multiple" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20v-2q0-4 7-4t7 4v2M16 5a3 3 0 0 1 0 6m2 3q4 0 4 5"/></svg>Multiple</button>
+ <button id="multiple" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20v-2q0-4 7-4t7 4v2M16 5a3 3 0 0 1 0 6m2 3q4 0 4 5"/></svg>Trực tuyến</button>
 </nav>
 <button id="wallet" title="Mua nâng cấp" aria-label="Tiền và nâng cấp"></button>
 <div class="actions"><button id="settings" title="Cài đặt" aria-label="Cài đặt"><svg viewBox="0 0 24 24"><path d="M3 6h11m4 0h3M3 12h3m4 0h11M3 18h9m4 0h5"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg></button></div></header>
@@ -55,6 +55,16 @@
 <div id="message"></div><div id="count"></div><div id="guide">W / ↑ &nbsp; Ga　 S / ↓ &nbsp; Phanh　 A D / ← → &nbsp; Lái　 SPACE &nbsp; Drift　 R &nbsp; Cứu xe　 C &nbsp; Camera</div>
 <div id="touch"><div><button data-key="ArrowLeft">◀</button><button data-key="ArrowRight">▶</button></div><div><button data-key="ShiftLeft">ϟ</button><button data-key="Space">D</button><button data-key="ArrowDown">▼</button><button data-key="ArrowUp">▲</button></div></div>
 </div>
+<dialog id="collection" aria-labelledby="collectionTitle">
+ <div class="collectionHead">
+  <h3 id="collectionTitle">Chọn xe</h3>
+  <div class="filters"><button data-owned="0">Tất cả</button><button data-owned="1">Đã sở hữu</button></div>
+  <input type="search" id="findCar" placeholder="Tên hoặc số xe" aria-label="Tìm theo tên hoặc số xe" autocomplete="off">
+  <button id="closeCollection" aria-label="Đóng danh sách xe">×</button>
+ </div>
+ <div id="carGrid"></div>
+ <p id="emptyGrid" role="status" hidden>Không tìm thấy xe phù hợp.</p>
+</dialog>
 <dialog id="online" aria-label="Multiple"></dialog>
 <div id="overlay" hidden><article id="dialog"></article></div>
 <div id="boot" role="status" aria-live="polite">

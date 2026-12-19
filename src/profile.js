@@ -7,13 +7,22 @@ function tune(v={}){
   caliper:color(v?.caliper,'#e82238'),flame:color(v?.flame,'#00ddff'),
   livery:v?.livery===true,spoiler:v?.spoiler===true,kit:v?.kit!==false,wheels:[1,2].includes(v?.wheels)?v.wheels:0}
 }
+// Saved finishes use model names, while purchases and upgrades use slot numbers.
+export function currentFinishes(saved={}){
+ const result={...saved}
+ for(const [previous,key] of [['car1','zproto'],['car3','supra'],['car4','valkyrie'],['e30','revuelto'],['e30stock','revuelto'],['ferron','c8']]){
+  if(result[previous]&&!result[key])result[key]=result[previous]
+  delete result[previous]
+ }
+ return result
+}
 export function profile(v={}){
  const best={},finishes={}
  for(let i=0;i<8;i++){
   const lap=v?.best?.[i]
   if(Number.isFinite(lap)&&lap>0&&lap<86400)best[i]=lap
  }
- for(const [key,value] of Object.entries(v?.finishes??{}).slice(0,prices.length)){
+ for(const [key,value] of Object.entries(currentFinishes(v?.finishes)).slice(0,prices.length)){
   if(/^[a-z0-9]{1,16}$/.test(key))finishes[key]=tune(value)
  }
  const nickname=typeof v?.nickname==='string'&&/^[-\p{L}\p{N}\p{M} ._]{1,18}$/u.test(v.nickname)?v.nickname.trim():''

@@ -69,7 +69,7 @@ export function wheelSurfaces(wheels,tires){
   const [,radius,rim]=tires[frontWheel?0:1]
   for(const mesh of spin.children){
    const {geometry,material}=mesh
-   if(material.name==='Tread'){
+   if(material.name==='Tread'&&!material.bumpMap){
     // SUV window seals share the source rubber. Only remap the spinning parts.
     rubber??=material.clone()
     rubber.color.setHex(0x252628)

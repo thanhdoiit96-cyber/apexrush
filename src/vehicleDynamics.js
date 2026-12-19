@@ -23,7 +23,7 @@ export function drivetrain(stats={},id=0,difficulty=1,upgrades={}){
   const accel=id?10.9+difficulty*1.69+id*.46:(4.6+.112*(stats.accel??90))*(1+.03*engine)
   const grip=id?.968+.013*id:(.637+.0044*(stats.handling??90))*(1+.035*tires)
   const base=(stats.axles?stats.axles[1]-stats.axles[0]:1.2)*(stats.length??4.6)*.5
-  return {mass,front,cg,base,track:stats.tracks?(stats.tracks[0]+stats.tracks[1])/2:(stats.width??1.98)*.84,cd,cl,top,accel,grip,
+  return {mass,front,cg,base,gears:stats.gears??defaultGears,track:stats.tracks?(stats.tracks[0]+stats.tracks[1])/2:(stats.width??1.98)*.84,cd,cl,top,accel,grip,
     boostForce:17.2*(1+.05*boost),boostDrain:.27*(1-.04*boost),
     electric:type==='Electric', spring:(type==='Track Racing'?21.8:18.4)*Math.sqrt(1430/mass)}
 }
@@ -37,7 +37,7 @@ export function instruments(){
 }
 
 // Road speed at 8100 rpm, as a fraction of the unboosted top speed.
-const gears=[0,.196,.311,.443,.58,.734,.91,1.245]
+const defaultGears=[0,.196,.311,.443,.58,.734,.91,1.245]
 const ease=x=>x*x*(3-2*x)
 export function rev(c,s,dt,gas){
   c.throttle=damp(c.throttle,gas?1:0,gas?9:14,dt)
@@ -45,7 +45,7 @@ export function rev(c,s,dt,gas){
   c.rpm=damp(c.rpm,s.electric?0:900+c.throttle*3430,gas?8:6,dt)
 }
 function shift(c,s,dt){
-  const speed=c.speed
+  const speed=c.speed,gears=s.gears
   c.shift=Math.max(0,c.shift-dt/(c.shiftDirection===1?.158:.134))
   if(!s.electric&&!c.jump&&c.shift===0){
     const old=c.gear
@@ -53,7 +53,7 @@ function shift(c,s,dt){
     // ratio can engage per shift, even under hard downhill braking.
     const point=.69+.27*c.throttle+(c.nitro?.035:0)
     const down=.52+.25*c.throttle+.13*c.brakePressure
-    if(!c.brake&&c.gear<7&&speed>gears[c.gear]*s.top*point)c.gear++
+    if(!c.brake&&c.gear<gears.length-1&&speed>gears[c.gear]*s.top*point)c.gear++
     else if(c.gear>1&&speed<gears[c.gear-1]*s.top*down)c.gear--
     if(c.gear!==old){
       c.shiftFrom=old

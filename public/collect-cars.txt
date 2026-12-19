@@ -1,0 +1,15 @@
+Collect Cars © 2026 drcollect
+https://github.com/drcollect/collect-cars/tree/9b8eb87431d86cc9c9b4a8c89c1d402d978e337c/models/full
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+Original model                Apex Rush vehicle
+Endurance                     Endurance R
+Hypercar                      Hypercar EV
+Rally-Raid                    Rally-Raid
+80s Wedge                     Wedge 80
+Streamliner                   Streamliner
+
+Apex Rush changes include orientation, wheel pivots and rigging, projected
+UVs, paint and lighting, racing graphics, brake and trim details, batching,
+mesh compression and reduced-detail versions. No endorsement is implied.

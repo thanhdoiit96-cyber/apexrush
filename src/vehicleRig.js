@@ -50,7 +50,7 @@ export function suspension(root,body,wheels,R,low,finish,spokes){
     for(const w of wheels){
       const blur=new T.Mesh(disk,blurMat)
       blur.name='Spoke speed envelope'
-      blur.position.x=w.side*.166
+      blur.position.x=w.side*(w.blurOffset??.166)
       blur.scale.setScalar((w.radius??R)/R)
       blur.rotation.y=Math.PI/2
       w.spin.add(blur)
@@ -88,21 +88,23 @@ export function suspension(root,body,wheels,R,low,finish,spokes){
       const axleRate=(1+s*rotating*.092)*(front?1:1+slip*.22)
       spin.rotation.x=(spin.rotation.x-speed*dt*axleRate/radius)%(2*PI)
       if(w.blur)w.blur.visible=wheelBlur>.005
-      lower.set(s*.335,radius-.11,z).applyMatrix4(body.matrix)
-      upper.set(s*.421,radius+.12,z).applyMatrix4(body.matrix)
+      // Inboard rear wheels on the Streamliner use short concealed arms.
+      const pivot=track<.55?track*.4:.335,offset=track<.55?track*.24:.19
+      lower.set(s*pivot,radius-.11,z).applyMatrix4(body.matrix)
+      upper.set(s*(pivot+.086),radius+.12,z).applyMatrix4(body.matrix)
       // Keep the contact patch on the road. In flight, free rebound is
       // measured relative to the lifted sprung mass instead.
       const y=radius-.11+(jump?current-compression:0)
-      const arm=track-.19-.335
+      const arm=track-offset-pivot
       const x=lower.x+s*sqrt(max(0,arm*arm-(y-lower.y)**2))
       ball.set(x,y,z)
       const dx=upper.x-x,dy=upper.y-y,d=max(.001,hypot(dx,dy))
-      const upright=.23,upperLen=track-.19-.421
-      const along=(upright*upright-upperLen*upperLen+d*d)/(2*d)
-      const h=sqrt(max(0,upright*upright-along*along))
+      const upperLen=arm-.086
+      const along=(.23*.23-upperLen*upperLen+d*d)/(2*d)
+      const h=sqrt(max(0,.23*.23-along*along))
       top.set(x+(along*dx+s*h*dy)/d,y+(along*dy-s*h*dx)/d,z)
       const camber=clamp(atan2(ball.x-top.x,top.y-ball.y),-.125,.125)
-      hub.position.set(ball.x+s*.19-.11*sin(camber),y+.11,z)
+      hub.position.set(ball.x+s*offset-.11*sin(camber),y+.11,z)
       hub.rotation.set(0,rotating,camber,'YXZ')
       if(!links)return
       let j=i*6
@@ -112,7 +114,7 @@ export function suspension(root,body,wheels,R,low,finish,spokes){
         base.copy(upper);base.z+=sign*.157
         link(links,j++,base,top,.012)
       }
-      spring.set(s*.495,.615,z).applyMatrix4(body.matrix)
+      spring.set(s*min(.495,track*.78),.615,z).applyMatrix4(body.matrix)
       strap.copy(lower).lerp(ball,.74)
       tip.copy(strap).lerp(spring,.49)
       link(links,j++,strap,spring,.012)
@@ -148,7 +150,7 @@ function scour(){
 
 // Calculate dents in body-local coordinates. Trim receives the same
 // displacement as the skin so attached lights and vents follow it.
-export function createDamage(body,length,width){
+export function createDamage(body,length,width,contactY=.398){
   const panels=body.children.filter(o=>o.isMesh&&o.name!=='Inspection canopy')
   const coat=panels.find(m=>m.name==='Coachwork')
   const rest=panels.map(o=>o.geometry.attributes.position.array.slice())
@@ -175,7 +177,7 @@ export function createDamage(body,length,width){
     const power=clamp(.26+hit*.38+impactSpeed*.013,.29,1)
     const z=side?sin(scars.length*7.1-1.4)*.58:-length*.5
     const x=side?width*.435*side:sin(scars.length*2.91+.72)*width*.295
-    const y=.398+.113*sin(scars.length*2.79)
+    const y=contactY+.113*sin(scars.length*2.79)
     const p=vec(x,y,z)
     const r=.29+power*.33
     for(const m of [...panels,...scars]){

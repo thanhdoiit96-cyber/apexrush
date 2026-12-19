@@ -1,0 +1,62 @@
+Apex Rush | Modern vehicles
+
+Aston Martin Valkyrie by Jojoking0611 (https://sketchfab.com/Jojoking0611)
+https://sketchfab.com/3d-models/aston-martin-valkyrie-62925942d1b94097bd778c320cb0439a
+Retrieved via Objaverse, Allen Institute for AI
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-036/62925942d1b94097bd778c320cb0439a.glb
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Apex Rush changes include metric scale, surface normals, panel grouping, removal
+of isolated faces, paint, side glazing, carbon, lamps, brake discs and calipers,
+wheel rig, exhaust effects, compression and a reduced-detail opponent model.
+Garage previews are renders of the modified vehicles.
+
+Nissan Z Proto by Lexyc16 (https://sketchfab.com/Lexyc16)
+https://sketchfab.com/3d-models/nissan-z-proto-db9a5f7ae9d84a0fb01cac96afe3e69c
+Retrieved via Objaverse, Allen Institute for AI
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-020/db9a5f7ae9d84a0fb01cac96afe3e69c.glb
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Apex Rush changes include scale and orientation, paint, glazing, trim,
+lamp and exhaust materials, removal of a flat image card, rear plate,
+door handles, wheel hardware, brake calipers, wheel and brake rig,
+mesh compression and a reduced-detail opponent model.
+
+Lamborghini Revuelto
+Revuelto 3.0™️ by SDC PERFORMANCE™️ (https://sketchfab.com/Lambo_SC04)
+https://sketchfab.com/3d-models/revuelto-30tm-669d08892c9048e0897b053ab3f8e251
+Modified by SDC from “Revuelto” by Sloftm_Carz, credited under CC BY 4.0
+https://skfb.ly/oTCWG
+https://sketchfab.com/SLBofficial
+Mirror used for this build
+https://github.com/k41ts/hypercar-garage/blob/5d1580f270225c491f9b20fceda573d0513b9c07/public/models/lamborghini-revuelto.glb
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Apex Rush changes include retuned paint, bonnet and intake finishes, mirror
+assemblies, tyre orientation, brake rig, rear plate, lamp and exhaust effects,
+metric scale, mesh compression and a reduced-detail opponent model.
+
+Chevrolet Corvette C8 Stingray by Hyap (https://sketchfab.com/source5525)
+https://sketchfab.com/3d-models/chevrolet-corvette-c8-stingray-1f805cf2bf1544248c2cdebe16e6a913
+Retrieved via Objaverse, Allen Institute for AI
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-125/1f805cf2bf1544248c2cdebe16e6a913.glb
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Apex Rush changes include mesh grouping and compression, scale and orientation,
+paint and trim, glass tint, lamp materials, brake and wheel rig, exhaust effects,
+rear plate and a reduced-detail opponent model.
+
+BMW M4 Competition M Package
+Model and textures by 𝙎𝙍𝙏 𝙋𝙚𝙧𝙛𝙤𝙧𝙢𝙖𝙣𝙘𝙚™ (SRT Performance)
+https://sketchfab.com/TheRealSRT
+Original URL recorded in the GLB
+https://sketchfab.com/3d-models/bmw-m4-competition-m-package-5c0a2dafb1ad408d9fc9eeef9aee531b
+Mirror used for this build
+https://github.com/lukaizj/car-mod-saas/blob/2a4cbf3b06769d7dff84bfdd3d1f445ef672be1a/public/models/bmw-m4.glb
+Attribution record
+https://github.com/lukaizj/car-mod-saas/blob/2a4cbf3b06769d7dff84bfdd3d1f445ef672be1a/public/models/ATTRIBUTION.md
+
+CC BY 4.0 | Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Changes for Apex Rush include metric scale, orientation, wheel and brake rig,
+material grouping, external texture maps, paint, glass, lamps, selectable
+graphics, a simplified opponent mesh and mesh compression.
+Vehicle ratings and drivetrain tuning are for gameplay.
+No endorsement by the artist or vehicle manufacturer is implied.
