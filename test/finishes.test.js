@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
-import {Raycaster,Vector3} from 'three'
+import {currentFinishes} from '../src/profile.js'
+import {rearPower} from '../src/tailLights.js'
 import {cars,createCar} from '../src/cars.js'
 import {prepareCar} from '../src/fleet.js'
 import {carReflections} from '../src/carReflections.js'
@@ -11,26 +12,37 @@ async function asset(path){
  return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)
 }
 
-test('992 ducts and twin outlets remain recessed on both detail levels',async()=>{
- const index=cars.findIndex(c=>c.key==='turbo992'),spec=cars[index]
+test('slot 17 transfers paint and lines up the GT3 centre exhaust and rear lamps at both detail levels',async()=>{
+ const spec=cars[16]
+ assert.equal(spec.key,'gt3')
+ const finish={color:'#ab4567'}
+ assert.deepEqual(currentFinishes({turbo992:finish}),{gt3:finish})
+ assert.deepEqual(currentFinishes({turbo992:finish,gt3:{kit:true}}),{gt3:{kit:true}})
  for(const low of [false,true]){
   await prepareCar(spec,low,asset)
-  const {root,outlets}=createCar(index,{},low)
-  root.updateMatrixWorld(true)
-  function probe(origin,direction,extent,minimum){
-   const ray=new Raycaster(new Vector3(...origin),new Vector3(...direction))
-   const [hit]=ray.intersectObject(root)
-   assert.ok(hit&&hit.object.name!=='Coachwork','Paint covers aperture at '+origin)
-   const depth=hit.distance-(Math.abs(ray.ray.origin.dot(ray.ray.direction))-extent)
-   assert.ok(depth>minimum&&depth<.24,'Unexpected depth at '+origin)
-  }
-  for(const side of [-1,1]){
-   probe([side*.47,.322,-3],[0,0,1],spec.length/2,.12)
-   probe([side*2,.525,.59],[-side,0,0],spec.width/2,.09)
-   probe([side*.58,.232,3],[0,0,-1],spec.length/2,.06)
-  }
+  const {root,rear,outlets}=createCar(16,{},low)
   assert.equal(outlets.length,2)
-  for(const {position:p} of outlets)probe([p.x,p.y,3],[0,0,-1],p.z,.07)
+  for(const {position:p} of outlets){
+   assert.ok(Math.abs(p.x)<.08&&p.y>.23&&p.y<.32&&Math.abs(p.z-2.275)<.02)
+  }
+  assert.equal(root.getObjectByName('Tinted canopy').material.transparent,!low)
+  root.position.set(10,1,0)
+  rear.update({brake:true},true,0)
+  assert.equal(root.getObjectByName('Tail LEDs').material.emissiveIntensity,rear.power.emission)
+  for(const {position:p,side} of rear.lamps){
+   assert.ok((p.x-10)*side>.53&&(p.x-10)*side<.8&&p.y>1.67&&p.y<1.85&&p.z>2&&p.z<2.28)
+  }
+ }
+})
+
+test('running lights respond to tunnel shade, braking and wrecks independently of nitro',()=>{
+ for(const key of ['emission','glow','spill']){
+  const day=rearPower({},false,0)[key],night=rearPower({},true,0)[key]
+  const shade=rearPower({},false,.5)[key]
+  assert.ok(day>0&&day<shade&&shade<night)
+  assert.equal(night,rearPower({nitro:true},false,1)[key])
+  assert.ok(rearPower({brake:true},true,0)[key]>night)
+  assert.equal(rearPower({brake:true,wreck:{}},true,1)[key],0)
  }
 })
 

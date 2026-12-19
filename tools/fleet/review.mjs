@@ -36,13 +36,13 @@ try{
    assert.equal(await page.evaluate(()=>qa.settings.tune.color),s.color)
    await page.waitForTimeout(400)
    if(!gl)await snap(s.key+'-garage')
-   if(s.key==='vortex'){
+   if(s.key==='p1gtr'){
     await page.click('#inspect')
     await page.waitForTimeout(850)
-    if(!gl)await snap('vortex-doors')
+    if(!gl)await snap('p1gtr-doors')
     await page.click('#inspect')
    }
-   if(s.key==='kairo'){
+   if(s.key==='gtr20'){
     await page.click('[data-set="kit"][data-value="false"]')
     assert.equal(await page.evaluate(()=>qa.settings.tune.kit),false)
     await page.click('[data-set="kit"][data-value="true"]')

@@ -8,6 +8,6 @@ export const revuelto={
  spokes:10,color:'#ff6206',caliper:'#f64818',rim:'#484a53',sound:5,
  ports:[[-.163,.72],[.163,.72]],tipInset:.11,
  imported:true,credit:'SDC Performance / Sloftm_Carz',contactY:.49,
- speed:99,accel:98,handling:90,dynamics:[1772,.44,.44,.74,1.16],
+ speed:84,accel:82,handling:78,dynamics:[1772,.44,.44,.74,1.16],
  gears:[0,.182,.285,.409,.532,.67,.81,.968,1.24]
 }

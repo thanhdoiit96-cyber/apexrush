@@ -77,8 +77,8 @@ export function cinema(renderer,scene,camera,id,quality){
    optical=optical.add(density.mul(range.mul(b-a)))
   }
   // Integrate local in-scattering separately to avoid undersampling the
-  // first 39 metres on long rays. Read the live spotlight poses and cutoff.
-  const reach=range.min(47),count=quality===2?9:5
+  // first 58 metres on long rays. Read the live spotlight poses and cutoff.
+  const reach=range.min(58),count=quality===2?9:5
   for(let i=0;i<count;i++){
    const point=direction.mul(reach.mul((i+.5)/count))
    for(const lamp of lamps){
@@ -87,7 +87,9 @@ export function cinema(renderer,scene,camera,id,quality){
     const angle=delta.dot(lamp.axis).div(r)
     const cone=angle.smoothstep(Math.cos(lamp.light.angle),Math.cos(lamp.light.angle*(1-lamp.light.penumbra)))
     const falloff=r.div(lamp.light.distance).pow(4).oneMinus().saturate().pow(2).div(r.mul(r).add(3))
-    shafts=shafts.add(cone.mul(falloff).mul(lamp.intensity))
+    const elevation=delta.y.div(r).sub(lamp.axis.y)
+    const cutoff=elevation.smoothstep(.006,.032).oneMinus()
+    shafts=shafts.add(cone.mul(cutoff).mul(falloff).mul(lamp.intensity))
    }
   }
   const trans=optical.mul(events[id][6]*-.128).mul(power).exp()
@@ -108,7 +110,7 @@ export function cinema(renderer,scene,camera,id,quality){
  pipe.outputNode=vec4(film,1)
  const key=scene.children.find(n=>n.isDirectionalLight)
  return {
-  draw(p,tunnel,ground,outlets,tick){
+  draw(p,tunnel,ground,outlets,tick,slow=0){
    aspect.value=camera.aspect
    if(!studio){
     camera.updateMatrixWorld()
@@ -116,7 +118,7 @@ export function cinema(renderer,scene,camera,id,quality){
     for(const {light,position,axis,intensity} of lamps){
      position.value.subVectors(light.position,camera.position)
      axis.value.subVectors(light.target.position,light.position).normalize()
-     intensity.value=light.intensity
+     intensity.value=light.intensity*.055
     }
     pulse.value=tick
     heat.value=outlets.length?(p.nitro?.006:.0022*p.throttle):0
@@ -130,7 +132,7 @@ export function cinema(renderer,scene,camera,id,quality){
     altitude.value=camera.position.y-ground
     sun.value.subVectors(key.position,key.target.position).normalize()
     power.value=(1-.82*tunnel)*(night?1.24:.86)
-    vel.value=Math.min(.048,(p.speed/106)**3*.018+(p.nitro?.026:0)+p.hit*.016)
+    vel.value=Math.min(.048,(p.speed/106)**3*.018+(p.nitro?.026:0)+p.hit*.016)*(1-.9*slow)
    }
    pipe.render()
   },

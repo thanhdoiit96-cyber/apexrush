@@ -4,8 +4,9 @@ import {fleet,prepareCar,templateFor} from './fleet.js'
 import {vinfast} from './vinfast.js'
 import {gapTo,trafficLane} from './traffic.js'
 import {shadow} from './lighting.js'
+import {rearPower} from './tailLights.js'
 
-const models=[fleet.find(c=>c.key==='kairo'),vinfast[0],vinfast[2]]
+const models=[fleet.find(c=>c.key==='gtr20'),vinfast[0],vinfast[2]]
 const paints=[0xe9e8df,0x647584,0x8b1d21,0x1b4461,0xcf811d,0x397068,0xc9d2dd,0x41424a]
 export const prepareTraffic=()=>Promise.all(models.map(spec=>prepareCar(spec,true)))
 
@@ -23,14 +24,15 @@ function template(spec){
  templateFor(spec,true).traverse(mesh=>{
   if(!mesh.isMesh)return
   const {part,finish}=mesh.userData
-  if(finish==='Stripe'||part==='Wing'||part==='Support')return
+  if(finish.startsWith('Stripe')||part==='Wing'||part==='Support'||part==='Flares'||finish==='Lens'||finish==='TailLens')return
   const rolling=part.startsWith('Wheel')
   const key=rolling?part:materials[finish]?finish:'trim'
   const geo=mesh.geometry.clone()
   for(const attr of Object.keys(geo.attributes))if(!['position','normal'].includes(attr))geo.deleteAttribute(attr)
   if(rolling||key==='trim'){
    const rgb=new T.BufferAttribute(new Uint8Array(geo.attributes.position.count*3),3,true)
-   const c=mesh.material.color
+   const tint=spec.imported?{Rubber:0x14161a,Rim:0x575861,Rotor:0x45474b,Caliper:0xa1271d,Carbon:0x14171b,Void:0x0a0c0f,Graphite:0x454953}[finish]:null
+   const c=tint?new T.Color(tint):mesh.material.color
    for(let j=0;j<rgb.count;j++)rgb.setXYZ(j,c.r,c.g,c.b)
    geo.setAttribute('color',rgb)
   }
@@ -74,9 +76,10 @@ function headlightSpill(){
  return spill
 }
 
-export function trafficView(scene,track,quality){
+export function trafficView(scene,track,quality,inTunnel){
  const pool=models.map(spec=>[template(spec)])
- const beams=[0,2].includes(track.id)?headlightSpill():null
+ const night=track.id===0||track.id===2,output={}
+ const beams=night?headlightSpill():null
  for(const [i,[model]] of pool.entries()){
   if(beams){
    const light=beams.clone()
@@ -96,6 +99,8 @@ export function trafficView(scene,track,quality){
     const copy=list[0].clone()
     const paint=copy.getObjectByName('Paint')
     paint.material=paint.material.clone()
+    const tail=copy.getObjectByName('Red')
+    if(tail)tail.material=tail.material.clone()
     scene.add(copy);list.push(copy)
    }
    const o=list[i],d=car.distance
@@ -106,13 +111,18 @@ export function trafficView(scene,track,quality){
    o.visible=true
    o.position.copy(pos);o.position.y+=.022
    if(beams)o.getObjectByName('Headlight spill').visible=!car.contact
+   const tail=o.getObjectByName('Red')
+   if(tail){
+    const {emission}=rearPower(car,night,inTunnel?.(d),output)
+    tail.material.color.setHex(0xff0308).multiplyScalar(emission)
+   }
    o.position.y+=car.height||0
    o.rotation.set(pitch,yaw,car.roll||0,'YXZ')
    o.getObjectByName('Paint').material.color.setHex(paints[car.paint]).multiplyScalar(car.wreck?.12:1)
    for(const wheel of o.children)if(wheel.name==='Steering knuckle'||wheel.name==='Rear carrier'){
     wheel.rotation.x=-car.travel/wheel.position.y
    }
-   const contact=o.contact??=shadow(scene,o)
+   const contact=o.contact??=shadow(scene,o,models[car.model])
    contact.visible=true;contact.position.copy(pos);contact.position.y+=.026
    contact.rotation.set(pitch-Math.PI/2,yaw,0,'YXZ')
   }

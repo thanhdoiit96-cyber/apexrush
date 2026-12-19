@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>APEX RUSH • World Series</title><link rel="icon" href="data:,">  <script type="module" crossorigin src="/assets/index-DBQo_Rpq.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-Cuih6QtC.css">
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>APEX RUSH • World Series</title><link rel="icon" href="data:,">  <script type="module" crossorigin src="/assets/index-DxdUeV-h.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-VHa5f-GX.css">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -32,6 +32,7 @@
 <div class="switch"><button id="prev" aria-label="Đường đua trước">‹</button><div id="dots"></div><button id="next" aria-label="Đường đua sau">›</button></div>
 </section>
 <section id="tuning" hidden></section><section id="tracks" hidden></section><section id="contracts" hidden></section>
+<button id="honors" aria-haspopup="dialog" hidden></button>
 <div id="views" role="group" aria-label="Góc nhìn garage">
  <button data-end="-1" aria-pressed="false">Đầu xe</button>
  <button data-end="0" aria-pressed="true">Toàn xe</button>
@@ -54,7 +55,7 @@
 <button id="pause" aria-label="Tạm dừng">Ⅱ</button>
 <canvas id="radar" width="460" height="330"></canvas>
 <div id="meter"></div>
-<div id="message"></div><div id="count"></div><div id="guide">W / ↑ &nbsp; Ga　 S / ↓ &nbsp; Phanh　 A D / ← → &nbsp; Lái　 SPACE &nbsp; Drift　 R &nbsp; Cứu xe　 C &nbsp; Camera</div>
+<div id="message"></div><div id="count"></div><div id="guide">W / ↑ &nbsp; <span>Ga</span>　 S / ↓ &nbsp; <span>Phanh</span>　 A D / ← → &nbsp; <span>Đánh lái</span>　 SPACE &nbsp; Drift　 R &nbsp; <span>Cứu xe</span>　 C &nbsp; Camera</div>
 <div id="touch"><div><button data-key="ArrowLeft">◀</button><button data-key="ArrowRight">▶</button></div><div><button data-key="ShiftLeft">ϟ</button><button data-key="Space">D</button><button data-key="ArrowDown">▼</button><button data-key="ArrowUp">▲</button></div></div>
 </div>
 <dialog id="collection" aria-labelledby="collectionTitle">
@@ -67,9 +68,11 @@
  <div id="carGrid"></div>
  <p id="emptyGrid" role="status" hidden>Không tìm thấy xe phù hợp.</p>
 </dialog>
-<dialog id="online" aria-label="Multiple"></dialog>
-<div id="overlay" hidden><article id="dialog"></article></div>
+<dialog id="online" aria-label="Chơi trực tuyến"></dialog>
+<dialog id="awards" aria-labelledby="awardTitle"></dialog>
+<div id="overlay" hidden><article id="dialog" role="dialog" aria-modal="true"></article></div>
 <div id="boot" role="status" aria-live="polite">
+ <button id="loadMusic" aria-pressed="false" hidden></button>
  <img src="/launch.jpg" fetchpriority="high" alt="">
  <div class="load-brand"><svg viewBox="0 0 78 46" aria-hidden="true"><path fill="currentColor" d="M0 43 39 3H56L74 43H55L45 18 20 43ZM30 43 44 29 49 43Z"/></svg>WORLD SERIES</div>
  <div class="load-title"><small id="loadRound">APEX RUSH</small><strong id="loadName">APEX</strong><em id="loadSub">RUSH</em><p id="loadInfo"></p></div>

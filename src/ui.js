@@ -1,21 +1,28 @@
+import {tr,setLanguage,decimal,lapCount,carCount,soloCount} from './i18n.js'
+import {hudStyles,hudStyle,instrumentsHUD} from './instruments.js'
 import {currentFinishes} from './profile.js'
+import {loadingTracks} from './loadingTracks.js'
 import {savePlayer,playerStatus} from './player.js'
 import {events} from './lighting.js'
 import {cars} from './cars.js'
 import {createTrack} from './tracks.js'
-import {career,credits,prices,carLocked,missions,parts,offer,purchase} from './career.js'
+import {career,credits,prices,carLocked,parts,offer,purchase,starter} from './career.js'
+import {achievements,newAwards} from './achievements.js'
+import {missionBoard,showAwards,honorsButton,ratings,awardNotice} from './milestones.js'
 export const $=id=>document.getElementById(id)
 const pad=n=>String(n).padStart(2,'0')
 export const format=t=>pad(Math.floor(t/60))+':'+pad(Math.floor(t)%60)+'.'+pad(Math.floor(t*100)%100)
 export const courses=events.map((_,i)=>createTrack(i))
 const palette=['#ff5609','#e82238','#eafa3a','#0ac4bd','#2877ff','#d2d9df','#20232a']
-export const settings={track:0,car:0,quality:1,laps:1,difficulty:1,muted:false,best:{},tune:{color:palette[0],finish:'metallic',livery:false,spoiler:true,caliper:'#e82238',flame:'#00ddff',wheels:0}}
+export const settings={track:0,car:starter,quality:1,laps:1,difficulty:1,muted:false,best:{},tune:{color:cars[starter].color,finish:'pearl',livery:false,spoiler:false,caliper:cars[starter].caliper,flame:'#00ddff',wheels:0}}
 settings.blood=1
 try{
  const raw=JSON.parse(localStorage.getItem('apex-v2')||localStorage.getItem('apex-v1'))
  if(raw&&!localStorage.getItem('apex-v2'))raw.best={}
  if(raw&&courses[raw.track]&&cars[raw.car]&&raw.tune&&raw.best&&[1,2,3].includes(raw.laps))Object.assign(settings,raw)
 }catch{}
+settings.language=setLanguage(settings.language)
+settings.hud=hudStyle(settings.hud)
 settings.career=career(settings.career)
 settings.finishes=currentFinishes(settings.finishes)
 const soundChannels={masterVolume:'Âm thanh tổng',musicVolume:'Nhạc nền',effectsVolume:'Hiệu ứng'}
@@ -52,6 +59,9 @@ export function mapPainter(canvas,t){
 export function modal(html,buttons,close){
  $('overlay').hidden=false
  $('dialog').innerHTML=html
+ const heading=$('dialog').querySelector('h3')
+ if(heading)heading.id='dialogTitle'
+ $('dialog').setAttribute('aria-labelledby','dialogTitle')
  for(const [label,action,cls='secondary'] of buttons){
   const b=document.createElement('button');b.className=cls;b.textContent=label
   b.onclick=()=>{$('overlay').hidden=true;action()};$('dialog').append(b)
@@ -61,11 +71,11 @@ export function modal(html,buttons,close){
 }
 export const row=(label,value)=>'<div class="row"><label>'+label+'</label><div class="options">'+value+'</div></div>'
 const icon=path=>'<svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>'
-export function menu(changeCar,resize,audio,backend){
+export function menu(changeCar,resize,audio,backend,loadingScore){
  let page=0,upgrading=false
  const s=settings
  const bank=s.career
- const startLabel=$('go').innerHTML
+ const startIcon=$('go').querySelector('svg').outerHTML
  const lockIcon=icon('M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3')
  const title=i=>events[i][0]+' '+events[i][1]
  const poster=i=>'/circuits/'+i+'.jpg'
@@ -73,56 +83,87 @@ export function menu(changeCar,resize,audio,backend){
   $('home').classList.toggle('show-car',active)
   const b=$('focusCar')
   b.setAttribute('aria-pressed',active)
-  b.title=active?'Hiện menu':'Xem toàn cảnh'
+  b.title=active?tr('Hiện menu'):tr('Xem toàn cảnh')
   b.setAttribute('aria-label',b.title)
  }
  $('focusCar').onclick=()=>focusCar(!$('home').classList.contains('show-car'))
+ $('honors').onclick=()=>showAwards($('awards'),bank)
  $('openTracks').onclick=()=>tab(2)
  function refresh(){
   const i=s.track,t=courses[i]
+  $('honors').hidden=page!==1&&page!==3
+  if(!$('honors').hidden)honorsButton($('honors'),bank)
   $('round').textContent=pad(i+1)+' / 08'
   $('city').textContent=events[i][0];$('sub').textContent=events[i][1]
   $('poster').src=poster(i)
-  $('weather').innerHTML=icon(['M5 15a5 5 0 0 1 0-10 7 7 0 0 1 13 3 4 4 0 0 1 0 8M6 18l-1 3m7-3-1 3m7-3-1 3','M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0','M12 2v20M3 7l18 10M3 17 21 7M8 4l4 3 4-3M8 20l4-3 4 3'][i===0?0:i===2?2:1])+events[i][2]
-  $('km').textContent=(t.length/1000).toFixed(2).replace('.',',')+' km'
+  $('weather').innerHTML=icon(['M5 15a5 5 0 0 1 0-10 7 7 0 0 1 13 3 4 4 0 0 1 0 8M6 18l-1 3m7-3-1 3m7-3-1 3','M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0','M12 2v20M3 7l18 10M3 17 21 7M8 4l4 3 4-3M8 20l4-3 4 3'][i===0?0:i===2?2:1])+tr(events[i][2])
+  $('km').textContent=decimal((t.length/1000).toFixed(2))+' km'
   $('lapinfo').textContent=pad(s.laps)
-  $('level').textContent=['Dễ','Tiêu chuẩn','Khó'][s.difficulty]
+  $('level').textContent=[tr('Dễ'),tr('Tiêu chuẩn'),tr('Khó')][s.difficulty]
   $('model').textContent=cars[s.car].name
   const locked=selectedCarLocked(),go=$('go')
   go.classList.toggle('locked',locked)
-  go.innerHTML=locked?lockIcon:startLabel
-  go.title=locked?'Mở khóa '+cars[s.car].name+' · '+credits(prices[s.car]):'Bắt đầu đua'
+  go.innerHTML=locked?lockIcon+'<span>'+tr('Mở khóa xe')+'<b>'+credits(prices[s.car])+'</b></span>':tr('Bắt đầu đua')+' '+startIcon
+  if(locked)go.setAttribute('aria-haspopup','dialog')
+  else go.removeAttribute('aria-haspopup')
+  $('carselect').title=tr('Chọn xe (G)')
+  go.title=locked?tr('Mở khóa')+' '+cars[s.car].name+' · '+credits(prices[s.car]):tr('Bắt đầu đua')
   go.setAttribute('aria-label',go.title)
-  $('carselect').querySelector('.eyebrow').textContent=locked?'Xe chưa mở khóa':'Xe đã chọn'
+  $('carselect').querySelector('.eyebrow').textContent=locked?tr('Xe chưa mở khóa'):tr('Xe đã chọn')
   $('wallet').textContent=credits(bank.balance)
   $('dots').innerHTML=events.map((e,j)=>'<button aria-label="'+title(j)+'" data-index="'+j+'" aria-pressed="'+(i===j)+'"></button>').join('')
   mapPainter($('map'),t)()
-  $('tracks').innerHTML='<div class="eyebrow series"><b></b> World Series <em>08 đường đua</em></div>'+events.map((e,j)=>
+  $('tracks').innerHTML='<div class="eyebrow series"><b></b> World Series <em>'+tr('08 đường đua')+'</em></div>'+events.map((e,j)=>
    '<button class="circuit" data-map="'+j+'" aria-pressed="'+(j===i)+'" aria-label="'+title(j)+'"><img src="'+poster(j)+'" alt=""><em>'+pad(j+1)+'</em><strong>'+e[0]+'</strong><small>'+
-   (s.best[j]?'Kỷ lục '+format(s.best[j]):(courses[j].length/1000).toFixed(2).replace('.',',')+' km')+'</small></button>').join('')
-  if(!save())$('wallet').textContent+=' · Chưa lưu'
+   (s.best[j]?tr('Kỷ lục')+' '+format(s.best[j]):decimal((courses[j].length/1000).toFixed(2))+' km')+'</small></button>').join('')
+  if(!save())$('wallet').textContent+=' · '+tr('Chưa lưu')
  }
  function contracts(){
-  const list=missions(s.track),stamps=bank.stamps[s.track]
-  $('contracts').innerHTML='<div class="eyebrow series"><b></b> Nhiệm vụ <em>'+list.filter((_,i)=>stamps&(1<<i)).length+' / '+list.length+' đã đạt</em></div>'+
-   '<div class="choose"><button data-step="-1">‹</button><strong>'+events[s.track][0]+'</strong><button data-step="1">›</button></div>'+
-   list.map((g,i)=>'<div class="contract"><i class="'+(stamps&(1<<i)?'met':'')+'">'+(stamps&(1<<i)?'✓':pad(i+1))+'</i><div>'+g.title+'<small>'+g.target+'</small></div><b>+'+credits(g.pay)+'</b></div>').join('')+
-   '<p class="aside">Dấu ✓ ghi mục tiêu từng đạt. Mỗi lần về đích, bạn nhận 150–600 CR mỗi vòng theo thứ hạng và thưởng cho các mục tiêu đạt trong lượt đó.</p>'+
-   '<button class="choice" data-shop>Nâng cấp xe <small>'+credits(bank.balance)+'　❯</small></button>'
+  $('contracts').innerHTML=missionBoard(s.track,events[s.track][0],bank)
  }
  function upgradeList(){
-  const levels=bank.upgrades[s.car]
+  const levels=bank.upgrades[s.car],locked=selectedCarLocked()
   const buttons=Object.entries(parts).map(([key,part])=>{
-   const item=offer(bank,s.car,key)
-   return '<button class="buy" data-buy="'+key+'" '+(!item||bank.balance<item.cost?'disabled':'')+'><div><b>'+part.title+' · '+levels[key]+'/3</b><small>'+part.detail+'</small></div><em>'+(item?credits(item.cost):'Tối đa')+'</em></button>'
+   const cost=part.prices[levels[key]]
+   return '<button class="buy" data-buy="'+key+'" '+(locked||!cost||bank.balance<cost?'disabled':'')+'><div><b>'+tr(part.title)+' · '+levels[key]+'/3</b><small>'+tr(part.detail)+'</small></div><em>'+(cost?credits(cost):tr('Tối đa'))+'</em></button>'
   }).join('')
-  if(selectedCarLocked()){
-   const price=prices[s.car],car=cars[s.car]
-   const unlock='<button class="buy prize" data-buy="unlock" '+(bank.balance<price?'disabled':'')+'><div><b>Mở khóa '+car.name+'</b><small>'+car.type+'</small></div><em>'+credits(price)+'</em></button>'
-   const hint=bank.balance<price?'Cần thêm '+credits(price-bank.balance)+'. Đua bằng xe khác để kiếm CR.':'Đủ CR để mở khóa xe.'
-   return unlock+'<p class="aside">'+hint+'</p>'
+  const hint=locked?tr('Mở khóa xe để mua nâng cấp.'):tr('Mức tăng mỗi cấp cho xe này. Số dư')+' <b>'+credits(bank.balance)+'</b>'
+  return '<p class="aside">'+hint+'</p>'+buttons
+ }
+ function buy(key){
+  const index=s.car,item=offer(bank,index,key)
+  if(!item)return
+  const unlock=key==='unlock',name=cars[index].name
+  const title=unlock?name:tr(parts[key].title)+' · '+tr('Cấp')+' '+item.level
+  const remaining=bank.balance-item.cost
+  const returnFocus=()=>{if(unlock)$('go').focus({preventScroll:true})
+   else $('tuning').querySelector('[data-buy="'+key+'"]')?.focus({preventScroll:true})
   }
-  return '<p class="aside">Mức tăng mỗi cấp cho xe này. Số dư <b>'+credits(bank.balance)+'</b></p>'+buttons
+  const summary='<div class="eyebrow">'+(unlock?tr('Mở khóa xe'):name)+'</div><h3>'+title+'</h3>'+
+   '<div class="quote"><p>'+tr('Giá')+'<b>'+credits(item.cost)+'</b></p><p>'+tr('Số dư')+'<b>'+credits(bank.balance)+'</b></p>'+
+   '<p>'+(remaining<0?tr('Cần thêm'):tr('Còn'))+'<b>'+credits(Math.abs(remaining))+'</b></p></div>'
+  if(remaining<0){
+   modal(summary+'<p>'+tr('Đua bằng xe đã sở hữu để kiếm thêm CR.')+'</p>',[
+    [tr('Chọn xe'),pickCar,'primary'],[tr('Đóng'),returnFocus]])
+   return
+  }
+  modal(summary,[[tr('Xác nhận'),()=>{
+   const before=achievements(bank)
+   if(index!==s.car||!purchase(bank,index,key))return
+   if(page===1)garage(true)
+   if(page===3)contracts()
+   refresh()
+   returnFocus()
+   const earned=newAwards(before,achievements(bank))
+   if(earned.length){
+    const notice=document.createElement('div')
+    notice.className='awardToast'
+    notice.innerHTML=awardNotice(earned)
+    $('home').querySelector('.awardToast')?.remove()
+    $('home').append(notice)
+    setTimeout(()=>notice.remove(),3600)
+   }
+  },'primary'],[tr('Hủy'),returnFocus]])
  }
  function chooseCar(index){
   s.finishes??={}
@@ -132,28 +173,28 @@ export function menu(changeCar,resize,audio,backend){
   const car=cars[index]
   s.tune={...(s.finishes[slot(index)]??(!car.key?s.finishes.classic:null)??{
    color:car.color??palette[0],caliper:car.caliper??'#e82238',flame:'#00ddff',wheels:0,
-   finish:['zproto','c8','zenith'].includes(car.key)?'pearl':'metallic',
-   spoiler:car.spoiler??['vortex','kairo','zenith'].includes(car.key),livery:car.livery??(car.key==='kairo'),kit:true
+   finish:['zproto','c8','luxa','vf9'].includes(car.key)?'pearl':'metallic',
+   spoiler:car.spoiler??false,livery:car.livery??false,kit:true
   })}
+ }
+ function modelCredit(car){
+  if(car.credit||car.key==='m4g82')return {author:car.credit??'SRT Performance',file:'/modern-cars.txt'}
+  if(car.imported)return {author:'Collect Cars · drcollect',file:'/collect-cars.txt'}
  }
  function garage(keepScroll=false){
   const car=cars[s.car],o=s.tune
-  const opts=(key,values,labels)=>values.map((v,i)=>'<button aria-label="'+key+' '+v+'" data-set="'+key+'" data-value="'+v+'" class="'+(labels?'':'chip ')+(o[key]===v?'on':'')+'" '+(labels?'':'style="--swatch:'+v+'"')+'>'+(labels?labels[i]:'')+'</button>').join('')
-  const level=bank.upgrades[s.car]
-  const stats=[['Tốc độ',car.speed*(1+.015*level.engine)],['Tăng tốc',car.accel*(1+.03*level.engine)],['Lái',car.handling*(1+.035*level.grip)]]
-  const head='<div class="garageHead"><div class="eyebrow series"><span>'+pad(s.car+1)+' / '+pad(cars.length)+'</span><em title="'+(car.label??car.type)+'">'+(car.label??car.type)+'</em>'+
-   '<button id="pickCar" aria-haspopup="dialog" aria-keyshortcuts="G" title="Chọn nhanh (G)">'+icon('M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z')+'Chọn xe</button></div><div class="choose"><button id="carPrev" aria-label="Xe trước">‹</button><strong aria-live="polite">'+car.name+'</strong><button id="carNext" aria-label="Xe tiếp theo">›</button></div></div><div class="garageDetails"><div class="ratings">'+stats.map(([label,value])=>
-   '<div>'+label+' <b>'+Math.round(value)+'</b><i style="--score:'+Math.min(100,value)+'%"></i></div>').join('')+'</div>'+
-   '<div class="garageTabs"><button data-panel="paint" aria-pressed="'+!upgrading+'">Ngoại hình</button><button data-panel="power" aria-pressed="'+upgrading+'">Nâng cấp</button></div>'
+  const opts=(key,values,labels)=>[...new Set(values)].map((v,i)=>'<button aria-label="'+key+' '+v+'" data-set="'+key+'" data-value="'+v+'" class="'+(labels?'':'chip ')+(o[key]===v?'on':'')+'" '+(labels?'':'style="--swatch:'+v+'"')+'>'+(labels?labels[i]:'')+'</button>').join('')
+  const credit=modelCredit(car)
+  const info=credit?'<button class="car-credit" aria-haspopup="dialog" aria-label="'+tr('Bản quyền mô hình')+' · '+car.name+'" title="'+credit.author+' · CC BY 4.0">i</button>':''
+  const head='<div class="garageHead"><div class="eyebrow series"><span>'+pad(s.car+1)+' / '+pad(cars.length)+'</span><em title="'+tr(car.label??car.type)+'">'+tr(car.label??car.type)+'</em>'+
+   '<button id="pickCar" aria-haspopup="dialog" aria-keyshortcuts="G" title="'+tr('Chọn nhanh (G)')+'">'+icon('M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z')+tr('Chọn xe')+'</button>'+info+'</div><div class="choose"><button id="carPrev" aria-label="'+tr('Xe trước')+'">‹</button><strong aria-live="polite">'+car.name+'</strong><button id="carNext" aria-label="'+tr('Xe tiếp theo')+'">›</button></div></div><div class="garageDetails">'+ratings(car,bank.upgrades[s.car])+
+   '<div class="garageTabs"><button data-panel="paint" aria-pressed="'+!upgrading+'">'+tr('Ngoại hình')+'</button><button data-panel="power" aria-pressed="'+upgrading+'">'+tr('Nâng cấp')+'</button></div>'
   const scroll=$('tuning').querySelector('.garageDetails')?.scrollTop??0
-  const content=upgrading?upgradeList():(selectedCarLocked()?'<button class="choice" data-panel="power">Mở khóa xe <small>'+credits(prices[s.car])+'　❯</small></button>':'')+
-  row('Màu sơn',opts('color',car.key?[car.color,...palette.slice(1)]:palette))+row('Bề mặt',opts('finish',['metallic','matte','pearl'],['Kim loại','Lì','Ngọc trai']))+
-  row('Mâm xe',opts('wheels',[0,1,2],['01','02','03']))+row('Kẹp phanh',opts('caliper',car.key?[car.caliper,...palette.slice(1,6)]:palette.slice(0,6)))+
-  (car.imported&&!car.spoiler?'':row('Cánh gió',['zenith','vortex'].includes(car.key)?'Tự động':car.type==='Track Racing'?'Cố định':opts('spoiler',[false,true],['Tắt','Bật'])))+(car.credit?'':row('Tem đua',opts('livery',[false,true],['Tắt','Bật'])))+
-  (car.key==='zenith'||car.suv||car.imported&&car.type==='Electric'?'':row('Nitro',opts('flame',['#00ddff','#ff6309','#ab68ff'])))+
-  (car.key==='kairo'?row('Ốp vòm bánh',opts('kit',[false,true],['Tháo','Lắp'])):'')+
-  (car.credit||car.key==='m4g82'?'<a class="car-credit" href="/modern-cars.txt" target="_blank" rel="noopener">'+(car.credit??'SRT Performance')+' · CC BY 4.0 ↗</a>':
-   car.imported?'<a class="car-credit" href="/collect-cars.txt" target="_blank" rel="noopener">Collect Cars · drcollect · CC BY 4.0 ↗</a>':'')
+  const content=upgrading?upgradeList():row(tr('Màu sơn'),opts('color',car.key?[car.color,...palette.slice(1)]:palette))+row(tr('Bề mặt'),opts('finish',['metallic','matte','pearl'],[tr('Kim loại'),tr('Lì'),tr('Ngọc trai')]))+
+  row(tr('Mâm xe'),opts('wheels',[0,1,2],['01','02','03']))+row(tr('Kẹp phanh'),opts('caliper',car.key?[car.caliper,...palette.slice(1,6)]:palette.slice(0,6)))+
+  (car.imported&&!car.spoiler?'':row(tr('Cánh gió'),car.key==='p1gtr'?tr('Tự động'):car.type==='Track Racing'?tr('Cố định'):opts('spoiler',[false,true],[tr('Tắt'),tr('Bật')])))+(car.credit&&car.livery==null?'':row(tr('Tem đua'),opts('livery',[false,true],[tr('Tắt'),tr('Bật')])))+
+  (car.suv||car.imported&&car.type==='Electric'?'':row('Nitro',opts('flame',['#00ddff','#ff6309','#ab68ff'])))+
+  (car.key==='gtr20'?row(tr('Cánh gió trước'),opts('kit',[false,true],[tr('Tháo'),tr('Lắp')])):'')
   $('tuning').innerHTML=head+'<div class="garageBody">'+content+'</div></div>'
   if(keepScroll)$('tuning').querySelector('.garageDetails').scrollTop=scroll
  }
@@ -181,7 +222,7 @@ export function menu(changeCar,resize,audio,backend){
   search.value=''
   grid.innerHTML=cars.map((car,i)=>{
    const locked=carLocked(bank,i)
-   const status=locked?lockIcon+credits(prices[i]):i===s.car?'Đang chọn':'Đã sở hữu'
+   const status=locked?lockIcon+credits(prices[i]):i===s.car?tr('Đang chọn'):tr('Đã sở hữu')
    return '<button data-car="'+i+'" aria-pressed="'+(s.car===i)+'"><span>'+pad(i+1)+'</span><em class="'+(locked?'price':'')+'">'+status+'</em>'+
     '<img alt="" src="/garage/'+(car.key??'car'+i)+'.webp"><b>'+car.name+'</b></button>'
   }).join('')
@@ -225,19 +266,17 @@ export function menu(changeCar,resize,audio,backend){
  $('tracks').onclick=e=>{const b=e.target.closest('[data-map]');if(b){s.track=+b.dataset.map;tab(0)}}
  $('tuning').onclick=e=>{
   const b=e.target.closest('button');if(!b)return
-  if(b.id==='pickCar'){pickCar();return}
-  if(b.dataset.panel){upgrading=b.dataset.panel==='power';garage();return}
-  if(b.dataset.buy){
-   const key=b.dataset.buy,item=offer(bank,s.car,key)
-   if(!item||bank.balance<item.cost)return
-   const name=key==='unlock'?'Mở khóa '+cars[s.car].name:parts[key].title+' · Cấp '+item.level
-   modal('<div class="eyebrow">'+(key==='unlock'?'Xe mới':cars[s.car].name)+'</div><br><h3>'+name+'</h3><p>Chi '+credits(item.cost)+' · Còn '+credits(bank.balance-item.cost)+'</p>',[
-    ['Xác nhận',()=>{
-     if(!purchase(bank,s.car,key))return
-     garage();refresh()
-    },'primary'],['Hủy',()=>{}]])
+  if(b.classList.contains('car-credit')){
+   const car=cars[s.car],credit=modelCredit(car)
+   modal('<div class="eyebrow">'+tr('Bản quyền mô hình')+'</div><h3>'+car.name+'</h3>'+
+    '<p>'+credit.author+' · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0 ↗</a></p>'+
+    '<p><a href="'+credit.file+'" target="_blank" rel="noopener">'+tr('Nguồn và các thay đổi')+' ↗</a></p>',
+    [[tr('Đóng'),()=>b.focus({preventScroll:true}),'primary']])
    return
   }
+  if(b.id==='pickCar'){pickCar();return}
+  if(b.dataset.panel){upgrading=b.dataset.panel==='power';garage();return}
+  if(b.dataset.buy)return buy(b.dataset.buy)
   if(b.dataset.set){
    const {set:k,value:v}=b.dataset
    s.tune[k]=k==='wheels'?+v:['spoiler','livery','kit'].includes(k)?v==='true':v
@@ -249,7 +288,6 @@ export function menu(changeCar,resize,audio,backend){
  }
  $('carselect').onclick=pickCar
  $('carselect').setAttribute('aria-haspopup','dialog')
- $('carselect').title='Chọn xe (G)'
  document.querySelectorAll('nav [data-tab]').forEach((b,i)=>b.onclick=()=>tab(i))
  const next=n=>{if(page===1){$(n>0?'carNext':'carPrev').click();return}s.track=(s.track+n+8)%8;if(page===3)contracts();refresh()}
  $('prev').onclick=()=>next(-1);$('next').onclick=()=>next(1)
@@ -265,16 +303,40 @@ export function menu(changeCar,resize,audio,backend){
  function attachMixer(){
   const panel=document.createElement('div')
   panel.className='mixer'
-  panel.innerHTML='<div class="mixerTitle"><b class="eyebrow">Âm thanh</b><label><input id="sound" type="checkbox"> Tắt tiếng · M</label></div>'+
+  panel.innerHTML='<div class="mixerTitle"><b class="eyebrow">'+tr('Âm thanh')+'</b><label><input id="sound" type="checkbox"> '+tr('Tắt tiếng · M')+'</label></div>'+
    Object.entries(soundChannels).map(([key,label])=>
-    '<div class="volumeLine"><label for="'+key+'">'+label+'</label>'+
+    '<div class="volumeLine"><label for="'+key+'">'+tr(label)+'</label>'+
     '<input type="range" min="0" max="100" id="'+key+'" value="'+s[key]+'">'+
-    '<output for="'+key+'">'+s[key]+'%</output></div>').join('')
-  const dialog=$('dialog')
-  dialog.insertBefore(panel,dialog.querySelector('p,button'))
+    '<output for="'+key+'">'+s[key]+'%</output></div>').join('')+
+   '<a class="audioCredit" href="/engine-credits.txt" target="_blank" rel="noopener">'+tr('Nguồn âm thanh động cơ')+' ↗</a>'
+  const columns=$('dialog').querySelector('.settingsColumns')
+  if(columns){
+   panel.insertAdjacentHTML('beforeend',`<div class="songPicker">
+    <label for="loadingSong">${tr('Nhạc tải game')}</label>
+    <a class="audioCredit" href="/music-credits.txt" target="_blank" rel="noopener">${tr('Nguồn nhạc')} ↗</a>
+    <select id="loadingSong"><option value="auto">${tr('Luân phiên')}</option>
+     ${loadingTracks.map(song=>`<option value="${song.id}">${song.title} · ${song.artist}</option>`).join('')}
+    </select>
+    <button type="button" id="previewSong" aria-pressed="false">▶  ${tr('Nghe thử')}</button>
+   </div>`)
+   columns.append(panel)
+   const picker=$('loadingSong'),preview=$('previewSong')
+   picker.value=loadingTracks.some(song=>song.id===s.loadingSong)?s.loadingSong:'auto'
+   preview.onclick=()=>loadingScore.preview(preview)
+   picker.onchange=()=>{
+    const playing=preview.getAttribute('aria-pressed')==='true'
+    loadingScore.stop()
+    s.loadingSong=picker.value
+    if(playing)loadingScore.preview(preview)
+    save()
+   }
+   loadingScore.refreshPreview(preview)
+  }
+  else $('dialog').querySelector('button').before(panel)
   const mute=$('sound')
   mute.checked=s.muted
-  mute.onchange=toggleMute
+  const syncPreview=()=>{if(columns)loadingScore.refreshPreview($('previewSong'))}
+  mute.onchange=()=>{toggleMute();syncPreview()}
   for(const key of Object.keys(soundChannels)){
    const slider=$(key)
    slider.oninput=()=>{
@@ -282,19 +344,53 @@ export function menu(changeCar,resize,audio,backend){
     slider.nextElementSibling.textContent=s[key]+'%'
     if(key==='masterVolume'&&s[key]>0&&s.muted){mute.checked=false;toggleMute()}
     audio.setVolumes(s)
+    syncPreview()
     save()
    }
   }
  }
  $('settings').onclick=()=>{
-  const field=(label,key,values)=>row(label,'<select id="'+key+'">'+values.map((v,i)=>'<option value="'+i+'" '+(s[key]===i?'selected':'')+'>'+v+'</option>').join('')+'</select>')
-  modal('<h3>Cài đặt</h3>'+field('Đồ họa','quality',['Hiệu năng','Cân bằng','Chi tiết cao'])+field('Đối thủ','difficulty',['Dễ','Tiêu chuẩn','Khó'])+field('Số vòng','laps',['','1 vòng','2 vòng','3 vòng'])+field('Máu khi va đập','blood',['Tắt','Bật'])+'<p>'+backend+' · W A S D hoặc phím mũi tên</p><p>Space để drift · Shift để dùng nitro<br>R để cứu xe · C đổi camera · Esc tạm dừng</p>',[['Áp dụng',()=>{for(const k of ['laps','difficulty','quality','blood'])s[k]=+$(k).value;resize();refresh()},'primary']])
-  $('laps').options[0].remove()
+  const field=(label,key,values,first=0)=>`<label class="settingField" for="${key}">${tr(label)}
+    <select id="${key}">${values.map((v,i)=>`<option value="${i+first}" ${s[key]===i+first?'selected':''}>${tr(v)}</option>`).join('')}</select></label>`
+  const names={classic:'Đồng hồ kép',compact:'Đồng hồ đơn',digital:'Điện tử'}
+  const tiles=hudStyles.map(id=>`<label class="instrumentOption">
+   <input type="radio" name="hud" value="${id}" ${s.hud===id?'checked':''}>
+   <span class="instrumentSample" aria-hidden="true"></span>
+   <span>${tr(names[id])}</span>
+  </label>`).join('')
+  modal(`<div class="settingsBody">
+   <div class="settingsHead">
+    <div><h3>${tr('Cài đặt')}</h3><small>${playerStatus()} · ${soloCount(bank.races)} · ${carCount(bank.owned.filter(Boolean).length+'/'+cars.length)}</small></div>
+    <label for="language"><span>${tr('Ngôn ngữ')}</span><select id="language"><option value="vi" lang="vi">Tiếng Việt</option><option value="en" lang="en">English</option></select></label>
+   </div>
+   <fieldset class="hudChoices"><legend>${tr('Đồng hồ HUD')}</legend><div>${tiles}</div></fieldset>
+   <div class="settingsColumns">
+    <div class="raceFields">
+     ${field('Đồ họa','quality',['Hiệu năng','Cân bằng','Chi tiết cao'])}
+     ${field('Đối thủ','difficulty',['Dễ','Tiêu chuẩn','Khó'])}
+     ${field('Số vòng','laps',[1,2,3].map(lapCount),1)}
+     ${field('Máu khi va đập','blood',['Tắt','Bật'])}
+    </div>
+   </div>
+   <div class="shortcuts"><b>${backend}</b><span>WASD / ↑↓←→</span><span>Space · Drift</span><span>Shift · Nitro</span><span>R · ${tr('Cứu xe')}</span><span>C · Camera</span><span>Esc · ${tr('Tạm dừng')}</span></div>
+  </div>`,[[tr('Áp dụng'),()=>{
+   loadingScore.stop()
+   const oldQuality=s.quality // Language and HUD changes do not require a new renderer.
+   for(const key of ['laps','difficulty','quality','blood'])s[key]=+$(key).value
+   s.hud=hudStyle($('dialog').querySelector('[name="hud"]:checked').value)
+   s.language=setLanguage($('language').value)
+   if(oldQuality!==s.quality)resize()
+   tab(page)
+   $('settings').focus({preventScroll:true})
+  },'primary']])
+  $('language').value=s.language
+  $('language').onchange=()=>{$('dialog').querySelector('.primary').textContent=$('language').value==='en'?'Apply':'Áp dụng'}
   attachMixer()
-  const info=document.createElement('p')
-  info.textContent=playerStatus()+' · '+bank.races+' trận đơn · '+bank.owned.filter(Boolean).length+'/'+cars.length+' xe'
-  $('dialog').querySelector('h3').after(info)
+  $('dialog').querySelectorAll('.instrumentSample').forEach((sample,i)=>{
+   const render=instrumentsHUD(sample,hudStyles[i],true)
+   render({gear:4,speed:52,rpm:6240,throttle:.82,boost:.6},{gears:[0,1,2,3,4,5,6,7]},false)
+  })
  }
  tab(0);audio.setVolumes(s);audio.mute(s.muted)
- return {next,tab,shop,pickCar,focusCar,toggleMute,attachMixer,refreshPlayer(){tab(page);return changeCar()}}
+ return {next,tab,shop,unlock:()=>buy('unlock'),pickCar,focusCar,toggleMute,attachMixer,refreshPlayer(){tab(page);return changeCar()}}
 }

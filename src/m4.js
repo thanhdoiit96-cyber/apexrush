@@ -7,6 +7,6 @@ export const m4={
  tracks:[1.579586,1.63505],tires:[[.288936,.362922,.285959],[.295958,.371347,.292598]],
  axles:[front*2/length,rear*2/length],spokes:10,color:'#007658',rim:'#636974',caliper:'#ffbb17',
  ports:[[-.153,.295],[-.076,.35],[.076,.35],[.153,.295]],tipInset:.022,sound:4,
- speed:87,accel:90,handling:88,dynamics:[1725,.524,.489,.74,.48],
+ speed:68,accel:65,handling:70,dynamics:[1725,.524,.489,.74,.48],
  gears:[0,.181,.289,.425,.543,.687,.812,.975,1.235]
 }

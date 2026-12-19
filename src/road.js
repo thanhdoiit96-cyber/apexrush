@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {MeshStandardNodeMaterial} from 'three/webgpu'
-import {reflector,texture,normalWorld,positionWorld,cameraPosition,vec2,vec3,uv} from 'three/tsl'
+import {attribute,reflector,texture,normalWorld,positionWorld,cameraPosition,vec2,vec3,uv} from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const clamp = (x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x))
@@ -243,6 +243,10 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
   const assets=Promise.all([loader.loadAsync('/gate.glb'),loader.loadAsync('/light.glb')])
   const group=new T.Group();group.name='Raceway';scene.add(group)
   const asphalt=paving(id,quality),art=graphics(id)
+  // Block baked city reflections under the roof while retaining live reflections
+  // from the overhead fixtures. Interpolate at the portals in road coordinates.
+  const cityGlow=id===0?texture(asphalt.emissiveMap).rgb.mul(attribute('outdoor','float')):null
+  if(cityGlow)asphalt.emissiveNode=cityGlow.mul(.82)
   // A tangent-plane reflection probe follows the player's local grade.
   // Fade into the roughness atlas before distant road sections change slope.
   let mirror
@@ -254,7 +258,7 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
     const falloff=positionWorld.distance(cameraPosition).smoothstep(9,52).oneMinus()
     const fresnel=normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs().saturate().oneMinus().pow(5)
     const reflection=mirror.level(1.65).rgb.mul(pool).mul(falloff).mul(fresnel.mul(.86).add(.035)).mul(id===0?.88:.59)
-    asphalt.emissiveNode=id===0?reflection.add(texture(asphalt.emissiveMap).rgb.mul(.55)):reflection
+    asphalt.emissiveNode=cityGlow?reflection.add(cityGlow.mul(.55)):reflection
   }
   const cement=paint(512,192,(g,w,h)=>{
     let seed=173
@@ -315,11 +319,15 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
     const chunk=Math.min(chunks-1,Math.floor(d*chunks/length))
     const key=chunk+'_'+mat.id
     let data=batches.get(key)
-    if(!data)batches.set(key,data={chunk,mat,verts:[],idx:[],uv:[],rgb:[]})
+    if(!data)batches.set(key,data={chunk,mat,verts:[],idx:[],uv:[],rgb:[],outdoor:[]})
     const j=data.verts.length/3
     data.verts.push(...p0,...p1,...p2,...p3)
     data.idx.push(j,j+1,j+2,j+2,j+1,j+3)
     data.uv.push(u0,v0,u1,v0,u0,v1,u1,v1)
+    if(mat===asphalt&&cityGlow){
+      const a=1-inTunnel(d),b=1-inTunnel(d+pitch)
+      data.outdoor.push(a,a,b,b)
+    }
     if(mat.vertexColors) {
       const {r,g,b}=tint(c)
       data.rgb.push(r,g,b,r,g,b,r,g,b,r,g,b)
@@ -558,11 +566,12 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
   const renderGroups=[]
   // Plain road surface for the car probe, without the wet-road mirror pass.
   const reflectedRoad=new T.MeshBasicMaterial({color:id===0?0x161b2a:0x45484b})
-  for(const {mat,chunk,verts,idx,rgb,uv} of batches.values()){
+  for(const {mat,chunk,verts,idx,rgb,uv,outdoor} of batches.values()){
     const g=new T.BufferGeometry()
     g.setIndex(idx)
     g.setAttribute('position',new T.Float32BufferAttribute(verts,3))
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    if(outdoor.length)g.setAttribute('outdoor',new T.Float32BufferAttribute(outdoor,1))
     if(rgb.length)g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
     g.computeVertexNormals()
     const mesh=new T.Mesh(g,mat);mesh.receiveShadow=true;group.add(mesh)

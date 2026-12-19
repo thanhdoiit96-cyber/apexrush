@@ -128,7 +128,10 @@ export function createWorld(scene,track,quality=1) {
   }
   function inTunnel(d) {
     d=(d%length+length)%length
-    for(const [a,b] of tunnels)if(d>=a&&d<=b)return Math.min(1,(d-a)/7,(b-d)/7)
+    for(const [a,b] of tunnels)if(d>=a&&d<=b){
+      const u=Math.min(1,(d-a)/14,(b-d)/14)
+      return u*u*(3-2*u)
+    }
     return 0
   }
   function tower(d,side,depth,w,h,far=false){

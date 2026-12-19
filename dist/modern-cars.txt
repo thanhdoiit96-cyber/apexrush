@@ -1,5 +1,140 @@
 Apex Rush | Modern vehicles
 
+2022 Porsche 911 GT3 (992) by Ddiaz Design (https://sketchfab.com/ddiaz-design)
+https://sketchfab.com/3d-models/2022-porsche-911-gt3-992-ba01afbaf32846e598db315be3507db3
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Changes for Apex Rush include scale and orientation, materials, paint,
+LED optics, steering, brake and wheel separation, a driver, exhaust effects,
+compressed meshes, a lower detail variant and a garage preview.
+
+Tesla Model X by Abdul.Hannan (https://sketchfab.com/Abdul.Hannan)
+https://sketchfab.com/3d-models/tesla-model-x-6a5469a1b776431cb1e1e17a72a2c4f5
+GLB via Objaverse
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-104/6a5469a1b776431cb1e1e17a72a2c4f5.glb
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Changes for Apex Rush include scale, orientation, smoothed normals, paint,
+glass, lighting, wheels, brakes, plate, a five-seat V-Line cockpit, mesh
+reduction, an opponent version, compression and garage render.
+
+Vinfast VF9 model (no interior) by Giang Trần (https://sketchfab.com/giangtnh2206)
+https://sketchfab.com/3d-models/vinfast-vf9-model-no-interior-cac6cb95b9084d0abee37dccb46fa10b
+GLB via hmthanh
+https://github.com/hmthanh/vinfastcar/blob/cf4d09f8b68968726c74d1630a173d60d67e2b13/public/vinfast_origin.glb
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Changes for Apex Rush include scale, orientation, paint, glass, lights,
+wheels, brakes, plates, a seven-seat V-Line cockpit, mesh reduction, a
+traffic and opponent version, compression and garage render.
+
+VinFast LUX A2.0 by Dave Love SketchFab (https://sketchfab.com/Tyler_Dave)
+https://sketchfab.com/3d-models/vinfast-lux-a20-9089d4d7f1ea4de5a4cf924ed6e01410
+GLB via TonyLikeDev
+https://github.com/TonyLikeDev/3d_car/blob/ab3321a55e6edfdf807963fd3227d46405fe6977/public/models/luxa/vinfast_lux_a.glb
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Changes for Apex Rush include scale, orientation, mesh reduction, adjustable
+paint, glass, optics, interior and instruments, wheel and brake rigs, plate,
+exhaust effects, a simplified opponent model, compression and garage render.
+
+Vinfast VF3 Plus 2026 by Hoàng Huy (https://sketchfab.com/danghoanghuy69)
+https://sketchfab.com/3d-models/vinfast-vf3-plus-2026-aa87e1cd1fdd42ae92e5a397e3d5b125
+Optimized GLB via thanhhaikia
+https://github.com/thanhhaikia/danang-mega-drive-3d/blob/4afb81535e7db291b130e5f19664f129a5d822b8/public/models/lineup/vf3.glb
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Changes for Apex Rush include scale, orientation, wheel and brake separation,
+two-tone paint, glass, trim, door handles, panel seams, lighting, plate,
+a simplified traffic and opponent model, compression and garage render.
+
+Free McLaren P1 GTR by ALIEEEN (https://sketchfab.com/ALIEEEN)
+Original GLB author name Desiccated_Lemon (https://sketchfab.com/Desiccated_Lemon)
+https://sketchfab.com/3d-models/free-mclaren-p1-gtr-d805bec04cf5407fa7c036c20c726d39
+Retrieved via Objaverse, Allen Institute for AI
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-044/d805bec04cf5407fa7c036c20c726d39.glb
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Changes for Apex Rush include scaling, orientation, separated butterfly doors,
+glass, mirrors, animated wing, wheel and brake rig, adjustable paint and stripes,
+carbon, rear cooling screens, cockpit trim, lights, plate, exhaust effects,
+mesh compression, a simplified opponent model and a garage render.
+
+Nissan GTR 2020 by seibold1simon (https://sketchfab.com/seibold1simon)
+https://sketchfab.com/3d-models/nissan-gtr-2020-c8381102444843d49b0e8fb1c1434389
+Retrieved via Objaverse, Allen Institute for AI
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-116/c8381102444843d49b0e8fb1c1434389.glb
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Changes for Apex Rush include studio removal, scaling, orientation, wheel and
+brake rig, new paint, glass, carbon, cockpit materials, grille, lamp details,
+removable front canards, optional wing and stripes, plate, exhaust effects,
+compression, a lightweight model for opponents and traffic, and a garage render.
+
+Lamborghini Huracan STO 2020 by Raakesh.Madan (https://sketchfab.com/Raakesh.Madan_Lamboguy)
+https://sketchfab.com/3d-models/lamborghini-huracan-sto-2020-1d10481ff96246d4b67242bddd394d43
+Retrieved via Objaverse, Allen Institute for AI
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-155/1d10481ff96246d4b67242bddd394d43.glb
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Apex Rush changes include scale, orientation, wheel and brake rig, paint,
+carbon, glass, cabin, LED illumination, an optional door decal extracted
+from the source paint texture, removable engine cover, a separate Apex Rush
+V10 assembly and mounts, plate, exhaust effects, compression, simplified
+opponent mesh and garage preview.
+
+2020 Lamborghini Sian by Tiaan.Pretorius (https://sketchfab.com/Tiaan.Pretorius)
+https://sketchfab.com/3d-models/2020-lamborghini-sian-df1917d8890d454d9cb72347729efd2d
+Retrieved via Objaverse, Allen Institute for AI
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-060/df1917d8890d454d9cb72347729efd2d.glb
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Apex Rush changes include scale, orientation, separate tyres, rims, rotors
+and calipers, lighting, badge and lettering textures, body, carbon, glass and
+interior materials, plate, exhaust effects, mesh compression, simplified
+opponent mesh and garage preview.
+
+Dodge Challenger Demon (FREE MODEL) by javadbayat (https://sketchfab.com/javadbayat)
+https://sketchfab.com/3d-models/dodge-challenger-demon-free-model-c91bea8c7d114555a0d5ca400dc17db6
+Retrieved via Objaverse, Allen Institute for AI
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-070/c91bea8c7d114555a0d5ca400dc17db6.glb
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Apex Rush changes include wheel and mirror alignment, brake rig, twin front
+grilles, projector rings, glass, paint, carbon trim, lamps, plate and exhaust
+effects. Both meshes are compressed. The opponent version uses fewer faces.
+The garage thumbnail shows the modified car.
+
+Free Koenigsegg Gemera by ALIEEEN (https://sketchfab.com/ALIEEEN)
+The original GLB credits Desiccated_Lemon (https://sketchfab.com/Desiccated_Lemon).
+https://sketchfab.com/3d-models/free-koenigsegg-gemera-8bae74bd359940508717afb5c1f212a3
+Retrieved via Objaverse, Allen Institute for AI
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-148/8bae74bd359940508717afb5c1f212a3.glb
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Apex Rush changes include scale, smoother tyre profiles, wheel and brake rig,
+body, cabin, glass and engine materials, badge textures, lighting, plate and
+high exhaust effects. Includes compressed player and reduced-detail opponent
+meshes and a garage render of the modified car.
+
+Tesla Roadster 2020 by metarex.4d (https://sketchfab.com/metarex.4d)
+https://sketchfab.com/3d-models/tesla-roadster-2020-1fbf29e297bd4a17ac39a00a378441d8
+Retrieved via Objaverse, Allen Institute for AI
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-057/1fbf29e297bd4a17ac39a00a378441d8.glb
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Apex Rush changes include scale, orientation, wheel and brake rig, paint,
+glass, cabin, trim, lighting, rear plate, mesh compression, a simplified
+opponent mesh and a garage render of the modified car.
+
+McLaren Senna by LiteBeet (https://sketchfab.com/litebeet)
+https://sketchfab.com/3d-models/mclaren-senna-42a67f79f3d64ba58c7746b6d48d0ab7
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Apex Rush changes include removing the studio, scaling and reorienting the
+car, separating rims, tyres, brake discs and calipers, adding radiator cores,
+paint, lights, carbon, glass and interior materials, plate, exhaust effects,
+a garage thumbnail, mesh compression and a simplified opponent version.
+
+Toyota GR Supra by 3dmodels.cars (https://sketchfab.com/3dcarsmodels)
+The source GLB credits Rtag63 (https://sketchfab.com/Rtag63).
+https://sketchfab.com/3d-models/toyota-gr-supra-86f609515557438e93bd3c6145ef99ca
+Retrieved via Objaverse, Allen Institute for AI
+https://huggingface.co/datasets/allenai/objaverse/blob/main/glbs/000-060/86f609515557438e93bd3c6145ef99ca.glb
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Apex Rush changes include scale, orientation, tyre alignment, brake and
+wheel rig, new finishes for paint, glass, cabin and carbon, rear lamp guides,
+optional carbon lip and pillar stripes, rear plate, exhaust effects, mesh
+compression, garage preview and a simplified opponent model without the
+detailed cabin. The 2021 3.0 reference is a game configuration.
+
 Aston Martin Valkyrie by Jojoking0611 (https://sketchfab.com/Jojoking0611)
 https://sketchfab.com/3d-models/aston-martin-valkyrie-62925942d1b94097bd778c320cb0439a
 Retrieved via Objaverse, Allen Institute for AI

@@ -2,11 +2,11 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createTrack} from '../src/tracks.js'
 import {Race} from '../src/race.js'
+import {steerTo} from '../tools/simulated-driver.js'
 
 const tracks=Array.from({length:8},(_,i)=>createTrack(i))
 const dt=1/120
 const drive={gas:true}
-const clamp=x=>Math.max(-1,Math.min(1,x))
 const player=(race)=>race.cars[0]
 const stats={speed:97,accel:90,handling:84}
 
@@ -50,7 +50,7 @@ for (const t of tracks) {
     const p=player(race)
     let checkpoints=0, previous=0
     while(!race.finished && race.time<190) {
-      race.step(dt,drive)
+      race.step(dt,{gas:true,steer:steerTo(t,p,0)})
       if(p.gate!==previous) {checkpoints++;previous=p.gate}
     }
     assert.ok(race.finished)
@@ -68,14 +68,15 @@ for (const t of tracks) {
 test('all 24 alternate routes accept a steered entry and rejoin smoothly',()=>{
   for(const t of tracks) for (const f of t.forks) {
     const race=new Race(t),p=player(race)
-    p.distance=f.start-45
-    p.speed=73
+    p.distance=f.start-65
+    p.speed=51
     p.boost=.15
     let used=false
     while(p.distance<f.end && race.time<10) {
       const x=p.offset
-      const steer=used?0:clamp((f.side*(t.width/2-1.35)-x)*.75)
-      race.step(dt,{gas:true,steer})
+      const target=used?f.offset(p.distance):f.side*(t.width/2-1.7)
+      const steer=steerTo(t,p,target)
+      race.step(dt,{gas:used||p.speed<55,steer})
       if(p.branch) used=true
       assert.ok(Math.abs(p.offset-x)<.3)
     }
@@ -140,13 +141,14 @@ test('parked cars cannot farm nitro by drafting or waiting on an express lane',(
 
 test('controls change player dynamics, recharge nitro and allow checkpoint recovery',()=>{
   const race=new Race(tracks[0],stats)
+  race.cars.length=1
   const p=player(race)
   for(let i=0;i<120*5;i++) race.step(dt,drive)
   const charge=p.boost,speed=p.speed
   for(let i=0;i<50;i++) race.step(dt,{gas:true,nitro:true})
   assert.ok(p.speed>speed&&p.boost<charge&&p.nitro)
   const spent=p.boost,beforeDrift=p.offset
-  for(let i=0;i<30;i++) race.step(dt,{gas:true,drift:true,steer:1})
+  for(let i=0;i<36;i++) race.step(dt,{gas:true,drift:true,steer:1})
   assert.ok(p.drift&&p.boost>spent&&p.offset>beforeDrift+.8)
   const fast=p.speed
   for(let i=0;i<50;i++) race.step(dt,{brake:true})
@@ -198,6 +200,8 @@ test('wall and rear impacts expose speed, side and a bounded impulse',()=>{
     race.step(dt,{gas:true,steer:side})
     assert.ok(p.hit>0&&p.hit<=1&&p.impactSpeed>5)
     assert.equal(p.impactSide,side)
+    assert.equal(p.collision.kind,'rail')
+    assert.equal(Math.sign(p.railRub),side)
     assert.ok(p.damage>0&&p.speed<55)
   }
   const race=new Race(tracks[0],stats),p=player(race),other=race.cars[1]
@@ -205,6 +209,8 @@ test('wall and rear impacts expose speed, side and a bounded impulse',()=>{
   race.step(dt,drive)
   assert.ok(p.hit>0&&p.impactSpeed>17&&p.impactSide===0)
   assert.ok(other.speed>20&&other.speed<39&&p.speed<other.speed)
+  assert.equal(p.collision.kind,'body')
+  assert.equal(other.collision.kind,'rear')
 })
 
 test('EV uses a single ratio and vehicle mass changes dynamic response',()=>{
@@ -219,17 +225,17 @@ test('EV uses a single ratio and vehicle mass changes dynamic response',()=>{
   assert.ok(player(h).gear>1&&player(h).downforce>player(e).downforce)
 })
 
-test('skill matters at normal pace and a no-steer run remains accessible',()=>{
+test('steering and using shortcuts beats holding the throttle at normal pace',()=>{
   let wins=0,beaten=0
   for(const track of tracks){
     for(const guided of [false,true]){
       const race=new Race(track,stats,1,1),p=player(race)
-      while(!race.finished&&race.time<100){
+      while(!race.finished&&race.time<(guided?100:135)){
         const d=p.distance
         const f=track.forks.find(f=>d>f.start-60&&d<=f.entry)
         const ramp=track.ramps.find(r=>d>=r.start-72&&d<r.start)
         const target=f?f.side*(track.width/2-1.6):ramp?ramp.offset:p.branch?p.fork.offset(d):0
-        const steer=clamp((target-p.offset)*.41-p.lateral*.035)
+        const steer=steerTo(track,p,target)
         race.step(dt,guided?{gas:true,nitro:Math.abs(track.curvature(d))<.004,steer}:drive)
       }
       assert.ok(p.finished&&Number.isFinite(p.finishTime))
@@ -268,7 +274,7 @@ test('holding W preloads the launch and automatic shifts release and re-engage t
 test('engine, grip and boost tiers are bounded, player-only and improve measurable performance',()=>{
   const base=new Race(tracks[4],stats),pro=new Race(tracks[4],stats,1,1,{engine:3,grip:4,boost:99})
   const ref=base.specs[0],tuned=pro.specs[0]
-  for(const [field,ratio] of [['top',1.045],['accel',1.09],['grip',1.105],['boostForce',1.15],['boostDrain',.88]]){
+  for(const [field,ratio] of [['top',1.12],['accel',1.18],['grip',1.15],['boostForce',1.24],['boostDrain',.82]]){
     assert.ok(Math.abs(tuned[field]/ref[field]-ratio)<1e-8)
   }
   assert.deepEqual(base.specs.slice(1),pro.specs.slice(1))

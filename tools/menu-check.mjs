@@ -1,7 +1,8 @@
+import {prices,credits,parts} from '../src/career.js'
 import {chromium} from 'playwright-core'
 import {createServer} from 'vite'
 import assert from 'node:assert/strict'
-import {writeFile} from 'node:fs/promises'
+import {mkdir,writeFile} from 'node:fs/promises'
 
 const server=await createServer({define:{'import.meta.env.VITE_APEX_API_URL':"''"},server:{host:'127.0.0.1',port:5292,strictPort:true,hmr:false}})
 await server.listen()
@@ -61,6 +62,13 @@ try{
   return [masterVolume,musicVolume,effectsVolume,muted]
  })
  assert.deepEqual(await volumes(),[72,35,86,true])
+ await page.click('[data-tab="3"]')
+ assert.equal(await page.locator('#contracts .contract').count(),4)
+ await page.click('#honors')
+ assert.equal(await page.locator('#awards .medal').count(),12)
+ assert.equal(await page.locator('#awards .earned').count(),0)
+ await page.keyboard.press('Escape')
+ assert.ok(await page.locator('#awards').isHidden())
  await page.click('[data-tab="1"]')
  const bounds=()=>page.evaluate(()=>['#tuning','#carPrev','#carNext','#pickCar'].map(selector=>{
   const {x,y,width,height}=document.querySelector(selector).getBoundingClientRect()
@@ -68,6 +76,18 @@ try{
  }))
  await page.waitForTimeout(300)
  const anchor=await bounds()
+ for(const [slot,file] of [[16,'/modern-cars.txt'],[18,'/collect-cars.txt'],[14,'/modern-cars.txt']]){
+  await page.click('#pickCar')
+  await page.click('[data-car="'+slot+'"]')
+  assert.deepEqual(await bounds(),anchor)
+  if(!file){
+   assert.equal(await page.locator('.car-credit').count(),0)
+   continue
+  }
+  await page.click('.car-credit')
+  assert.equal(await page.locator('#dialog a').last().getAttribute('href'),file)
+  await page.click('#dialog button')
+ }
  await page.keyboard.press('g')
  await page.evaluate(()=>Promise.all([...document.querySelectorAll('#carGrid img')].map(i=>i.decode())))
  assert.equal(await page.locator('#carGrid button').count(),24)
@@ -89,23 +109,67 @@ try{
   await page.click('#carNext')
   assert.deepEqual(await bounds(),anchor)
  }
- assert.equal(await page.locator('#model').textContent(),'Vesper LM')
+ assert.equal(await page.locator('#model').textContent(),'Lamborghini Huracán STO')
  assert.equal(await page.locator('#go svg').count(),1)
- assert.equal(await page.locator('#go').textContent(),'')
+ assert.equal(await page.textContent('#go b'),credits(prices[7]))
+ assert.match(await page.textContent('#go'),/Mở khóa xe/)
+ await page.waitForFunction(()=>qa.model.root.name===document.querySelector('#model').textContent)
+ for(const [width,height] of [[320,568],[390,844],[844,390],[1024,768],[1280,720]]){
+  await page.setViewportSize({width,height})
+  const fits=await page.locator('#go').evaluate(go=>{
+   const rect=go.getBoundingClientRect(),label=go.querySelector('span').getBoundingClientRect()
+   return rect.right<=innerWidth&&rect.bottom<=innerHeight&&label.right<=rect.right&&label.bottom<=rect.bottom&&label.top>=rect.top
+  })
+  assert.ok(fits,'Unlock price clipped at '+width+'×'+height)
+  if(width===320)await capture('locked-320')
+ }
  await capture('locked')
+ await page.click('#settings')
+ await page.selectOption('#language','en')
+ await page.click('#dialog .primary')
+ assert.equal(await page.textContent('#go b'),'148,000 CR')
  await page.click('#go')
- assert.equal(await page.locator('[data-buy="unlock"]').isDisabled(),true)
- await page.locator('#go').focus()
- await page.keyboard.press('Enter')
+ assert.match(await page.textContent('#dialog'),/You need another/)
+ await page.click('#dialog .secondary')
+ await page.click('#settings')
+ await page.selectOption('#language','vi')
+ await page.click('#dialog .primary')
+ await page.click('[data-panel="power"]')
+ assert.equal(await page.locator('[data-buy="unlock"]').count(),0)
+ assert.equal(await page.locator('.buy:disabled').count(),3)
+ await page.click('[data-panel="paint"]')
+ await page.click('#go')
+ assert.match(await page.textContent('#dialog'),/Cần thêm/)
+ assert.equal(await page.textContent('.quote p:last-child b'),credits(prices[7]))
+ await capture('short')
+ await page.click('#dialog .secondary')
+ assert.equal(await page.getAttribute('[data-panel="paint"]','aria-pressed'),'true')
  assert.equal(await page.evaluate(()=>qa.mode),'home')
  for(let i=0;i<5;i++)await page.click('#carPrev')
  assert.match(await page.locator('#go').textContent(),/Bắt đầu đua/)
- await page.evaluate(()=>qa.settings.career.balance=3000)
+ await page.evaluate(n=>qa.settings.career.balance=n,prices[7]+parts.engine.prices[0])
  for(let i=0;i<5;i++)await page.click('#carNext')
+ await page.focus('#go')
+ await page.keyboard.press('Enter')
+ await page.click('#dialog .secondary')
+ assert.equal(await page.evaluate(()=>qa.settings.career.owned[7]),false)
  await page.click('#go')
- await page.click('[data-buy="unlock"]')
+ await capture('confirm')
  await page.click('#dialog .primary')
- assert.deepEqual(await page.evaluate(()=>[qa.settings.career.owned[7],qa.settings.career.balance]),[true,0])
+ assert.deepEqual(await page.evaluate(()=>[qa.settings.career.owned[7],qa.settings.career.balance]),[true,parts.engine.prices[0]])
+ await page.click('[data-panel="power"]')
+ const ratings=()=>page.locator('.ratings b').allTextContents()
+ const before=await ratings()
+ await page.click('[data-buy="engine"]')
+ await page.click('#dialog .primary')
+ const after=await ratings()
+ assert.ok(+after[0]>+before[0]&&+after[1]>+before[1]&&after[2]===before[2])
+ assert.equal(after.length,4)
+ assert.ok(await page.locator('.ratings i').evaluateAll(bars=>bars.every(b=>b.getBoundingClientRect().width>50)))
+ await page.click('#honors')
+ assert.equal(await page.locator('#awards .earned').count(),1)
+ await page.click('#awards button')
+ assert.equal(await page.evaluate(()=>qa.settings.career.balance),0)
  assert.match(await page.locator('#go').textContent(),/Bắt đầu đua/)
  await page.click('#go')
  await wait('race')
@@ -120,6 +184,7 @@ try{
  // Advance to the finish camera without driving a full lap.
  await page.evaluate(()=>Object.assign(qa.race.cars[0],{distance:qa.race.goal-.01,speed:40}))
  await wait('done')
+ assert.match(await page.innerText('#dialog .awardNotice'),/Chào đường đua/)
  await page.mouse.move(0,0)
  const next=page.locator('#dialog .primary')
  assert.equal(await next.textContent(),'Chặng tiếp theo')
@@ -145,6 +210,7 @@ try{
  await wait('count')
  assert.equal(await page.evaluate(()=>qa.race.track.id),1)
  assert.deepEqual(errors,[])
+ await mkdir('evidence',{recursive:true})
  await writeFile('evidence/career.json',JSON.stringify({errors,tests:['locked preview','purchase','pause','focus','next stage']},null,2))
  console.log('Settings, locked preview, purchase, pause, keyboard focus and next stage OK')
 }finally{

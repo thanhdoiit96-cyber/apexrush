@@ -8,5 +8,5 @@ export const valkyrie={
  spokes:10,color:'#008377',caliper:'#ff692d',rim:'#65636a',sound:5,
  ports:[[-.068,.683],[.068,.683]],tipInset:.287,
  imported:true,credit:'Jojoking0611',contactY:.46,
- speed:87,accel:86,handling:98
+ speed:87,accel:78,handling:85
 }

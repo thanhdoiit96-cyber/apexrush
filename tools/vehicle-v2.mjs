@@ -26,7 +26,7 @@ try{
     r.setSize(1280,720);r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.15
     document.body.replaceChildren(r.domElement)
     const s=studio(),cam=new T.PerspectiveCamera(32,1280/720,.03,200)
-    const current=createCar(0)
+    const current=createCar(7)
     s.add(current.root)
     const bayLight=new T.PointLight(0xffefdd,0,3)
     bayLight.position.set(.32,1.84,1.5);s.add(bayLight)

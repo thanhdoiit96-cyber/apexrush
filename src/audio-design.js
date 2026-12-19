@@ -122,7 +122,38 @@ export function materials(ctx) {
   scatter(metal, fs, rand, .07, 45, .32, 3440, .066, .31)
   scatter(metal, fs, rand, .29, 28, .55, 1840, .094, .13)
   for (let i = 0; i < metal.length; i++) metal[i] = Math.tanh(metal[i])
-  return {blast, flame, stones, rubber, crumple}
+  // Excite a bank of damped panel modes with a short contact pulse.
+  // Longer irregular bursts give sheet metal time to flex between folds.
+  const panel=mono(.82),shell=panel.getChannelData(0)
+  for(const [hz,decay,level] of [[54,9,.51],[91,13,.35],[176,17,.31],[316,21,.21],[549,16,.11],[948,28,.085]]){
+    const r=Math.exp(-decay/fs),w=tau*hz/fs,a=2*r*Math.cos(w)
+    let prev=0,older=0
+    for(let i=0;i<shell.length;i++){
+      const t=i/fs
+      const impulse=i===0?1:rand()*(.128*Math.exp(-152*t)+.024*Math.exp(-31*t))
+      const value=a*prev-r*r*older+impulse*Math.sin(w)
+      older=prev;prev=value
+      shell[i]+=level*value
+    }
+  }
+  for(let i=0;i<shell.length;i++)shell[i]=Math.tanh(shell[i])
+  const shards=mono(1.15),glass=shards.getChannelData(0)
+  for(const [at,count,span,volume] of [[.025,66,.15,.37],[.15,38,.32,.2],[.46,31,.54,.09]]){
+    scatter(glass,fs,rand,at,count,span,3970,.096,volume)
+    scatter(glass,fs,rand,at,count>>2,span,1260,.142,volume*.68)
+  }
+  const scrape=mono(1.68),edge=scrape.getChannelData(0)
+  let rough=0,resonance=0,phase=0
+  for(let i=0;i<edge.length;i++){
+    const t=i/fs,n=rand()
+    rough+=.014*(n-rough)
+    resonance+=.32*(n-resonance)
+    phase+=tau*(1230+500*rough+150*Math.sin(16*t))/fs
+    const drag=.62+.19*Math.sin(83*t+Math.sin(23*t))+rough*1.7
+    edge[i]=drag*(.47*resonance+.12*n+.11*Math.sin(phase))*clamp(t*60)*clamp((1.68-t)*60)
+  }
+  scatter(edge,fs,rand,.02,33,1.53,560,.058,.24)
+  return {blast, flame, stones, rubber, crumple, panel, shards, scrape}
 }
 
 // Sixteen bars at 128 BPM. Delayed notes wrap across the loop boundary.

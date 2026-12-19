@@ -1,3 +1,4 @@
+import {tr} from './i18n.js'
 import {api,configured} from './cloudflare.js'
 import {profile} from './profile.js'
 
@@ -19,8 +20,8 @@ function cache(state){
  return put(key(state.owner),{revision:state.revision,profile:state.current,pending:state.current!==state.synced})
 }
 export function playerStatus(){
- if(!active)return 'Khách · Lưu trên máy này'
- return active.current===active.synced?'Tài khoản · Đã đồng bộ':'Tài khoản · Chờ đồng bộ'
+ if(!active)return tr('Khách · Lưu trên máy này')
+ return active.current===active.synced?tr('Tài khoản · Đã đồng bộ'):tr('Tài khoản · Chờ đồng bộ')
 }
 export function savePlayer(settings){
  const current=profile(settings)
@@ -46,7 +47,7 @@ export function flushPlayer(){
  const state=active
  if(!state||state.current===state.synced)return Promise.resolve()
  if(!state.sending)state.sending=send(state).catch(error=>{
-  status(error.message==='conflict'?'Có bản lưu mới hơn trên máy khác · Tải lại trang':'Chưa đồng bộ · Kiểm tra kết nối trong Multiple')
+  status(error.message==='conflict'?tr('Có bản lưu mới hơn trên máy khác · Tải lại trang'):tr('Chưa đồng bộ · Kiểm tra kết nối trong Multiple'))
   throw error
  }).finally(()=>{state.sending=null})
  return state.sending
@@ -87,6 +88,6 @@ export async function restorePlayer(settings){
   const session=await api('session')
   switchPlayer(settings,session)
  }catch{
-  status('Đang chơi với bản lưu khách · Mở Multiple để kết nối lại')
+  status(tr('Đang chơi với bản lưu khách · Mở Multiple để kết nối lại'))
  }
 }

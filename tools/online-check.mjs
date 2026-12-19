@@ -1,4 +1,5 @@
 // Two isolated browser profiles use a real local Worker with ephemeral D1 and Durable Objects.
+import {prices} from '../src/career.js'
 import {chromium} from 'playwright-core'
 import {createServer} from 'vite'
 import assert from 'node:assert/strict'
@@ -41,11 +42,11 @@ try{
  const first=await player(1)
  await first.click('#exitOnline')
  await first.click('[data-tab="1"]')
- // Simulate four completed solo races in the local test database.
- await first.evaluate(()=>Object.assign(qa.settings.career,{balance:2500,races:4}))
- await first.click('#carPrev')
+ // Earn enough for the VF 9 on the local test account.
+ await first.evaluate(balance=>Object.assign(qa.settings.career,{balance,races:32}),prices[15]+300)
+ await first.click('#pickCar')
+ await first.click('[data-car="15"]')
  await first.click('#go')
- await first.click('[data-buy="unlock"]')
  await first.click('#dialog .primary')
  await first.click('#multiple')
  await first.fill('#nickname','Pilot 1')

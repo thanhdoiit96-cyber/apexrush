@@ -185,7 +185,7 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
   }))}))
   const wheels=Array.from({length:12},()=>({a:new V(),b:new V(),valid:false,credit:0}))
   const lastHit=new Float32Array(6),lastLanding=new Float32Array(6)
-  let particleHead=0,surge=0,lastTime=0,lastRace
+  let particleHead=0,surge=0,streakTime=0,lastTime=0,lastRace
   function spawn(start,forward,side,speed,kind,sign){
     const a=pool[particleHead++%pool.length]
     const spark=kind==='spark',spray=kind==='spray'
@@ -209,7 +209,45 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
     h.copy(dir).multiplyScalar(1.15)
     glare.card(point,w,h,color,alpha)
   }
-  function vehicle(car,dt,player,outlets){
+  const tailColor=new T.Color(0xff1724),toCamera=new V(),normal=new V()
+  function tailGlow(car,sample,rear,camera,exposed){
+    if(!rear?.power?.glow)return
+    toCamera.subVectors(camera.position,rear.lamps[0].position)
+    const distance=toCamera.length()
+    const facing=clamp((toCamera.normalize().dot(rear.backward)-.08)*1.35)
+    const alpha=rear.power.glow*facing*clamp((90-distance)/35)
+    if(alpha<.005)return
+    normal.crossVectors(sample.right,sample.forward).normalize()
+    const eyeHeight=toCamera.subVectors(camera.position,sample.pos).dot(normal)
+    for(const {position} of rear.lamps){
+      p.copy(position).addScaledVector(rear.backward,.042)
+      billboard(glare,p,.32,.111,0,tailColor,alpha*.65)
+      billboard(glare,p,.44,.36,0,tailColor,alpha*.26)
+      if(car.jump||car.ramp||car.height>.15||eyeHeight<.12)continue
+      // Opponents share the existing particle batch. Full local lighting
+      // on the player already reaches road geometry and nearby walls.
+      if(car.id){
+        p.copy(position).addScaledVector(dir,-.85)
+        spill(p,sample,tailColor,alpha*.42)
+      }
+      if(track.id!==0&&track.id!==2)continue
+      // Intersect the ray to the mirrored lamp with the local road plane.
+      // Keep streaks near the contact patch, even with a distant chase view.
+      const height=toCamera.subVectors(position,sample.pos).dot(normal)
+      if(height<=0)continue
+      const t=height/(height+eyeHeight)
+      p.copy(position).addScaledVector(normal,-2*height).lerp(camera.position,t)
+      const falloff=clamp((5-p.distanceTo(position))*.35)
+      if(!falloff)continue
+      p.addScaledVector(normal,.034)
+      h.subVectors(camera.position,p).projectOnPlane(normal).normalize()
+      w.crossVectors(h,normal).multiplyScalar(.29)
+      h.multiplyScalar(rain?1.23:.7)
+      glare.card(p,w,h,tailColor,alpha*falloff*(rain?.61:.32)*(.55+.45*exposed))
+    }
+  }
+  function vehicle(car,dt,player,model,camera){
+    const {outlets,rear}=model
     const i=car.id,delta=abs(car.distance-player.distance)%track.length
     if(min(delta,track.length-delta)>95){
       wheels[i*2].valid=wheels[i*2+1].valid=false
@@ -225,6 +263,8 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
     const scrub=clamp(max(car.slip||0,abs(car.slipAngle||0)*2.2))
     const locked=car.drift||car.wreck||scrub>.41||car.brake&&car.speed>25
     const loose=dust&&(car.drift||abs(car.offset-(car.fork?.offset(car.distance%track.length)??0))>(car.fork?.width??track.width)*.5-2.3)
+    const exposed=1-inTunnel(car.distance)
+    if(model.group?.visible)tailGlow(car,sample,rear,camera,exposed)
     const contact=!car.jump&&!car.ramp&&car.height<.13&&car.speed>7
     for(let j=0;j<2;j++){
       const sign=j===0?-1:1
@@ -237,10 +277,10 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
         p.y+=car.height
         for(let k=0;k<Math.ceil((14+car.hit*20)*scale);k++)spawn(p,dir,axle,car.speed,'spark',sign)
       }
-      if(contact&&(locked||landed||loose||rain||snow)){
-        const kind=rain?'spray':loose||snow?'dust':'smoke'
+      if(contact&&(locked||landed||loose||exposed>0&&(rain||snow))){
+        const kind=rain&&exposed?'spray':loose||snow&&exposed?'dust':'smoke'
         const rate=(locked||loose?83:rain?42:16)*scale*(i===0?1:.48)
-        state.credit+=rate*dt*clamp(car.speed/35)+(landed?4*scale:0)
+        state.credit+=rate*dt*(locked||loose?1:exposed)*clamp(car.speed/35)+(landed?4*scale:0)
         while(state.credit>=1){
           spawn(tread,dir,axle,car.speed,kind,sign)
           state.credit--
@@ -329,7 +369,7 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
     const angle=Math.tan(camera.fov*PI/360)
     // Needle highlights around the periphery, never across the apex.
     for(let i=0;i<60*scale;i++){
-      const phase=fract(i*.613+lastTime*(2.5+fract(i*.74)))
+      const phase=fract(i*.613+streakTime*(2.5+fract(i*.74)))
       const a=i*2.4,r=.68+.3*fract(i*.3819)+phase*.19
       const x=r*cos(a),y=r*sin(a)
       eye.copy(camera.position).addScaledVector(view,3)
@@ -339,22 +379,23 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
       glare.card(p,w,h,i%3?blue:white,speed*.48*sin(PI*phase))
     }
   }
-  return {update(dt,time,race,camera,vehicles){
+  return {update(dt,time,race,camera,vehicles,slow=0){
     const player=race.cars[0]
     if(race!==lastRace||race.time<lastTime){
       for(const a of pool)a.age=a.life
       for(const bank of marks){bank.count=0;bank.cursor=0}
       wrecks.reset();lastRace=race;particleHead=0
       for(const state of wheels){state.valid=false;state.credit=0}
-      lastHit.fill(0);lastLanding.fill(0);surge=0
+      lastHit.fill(0);lastLanding.fill(0);surge=0;streakTime=0
     }
+    streakTime+=dt*(1-.8*slow)
     lastTime=race.time
     right.set(1,0,0).applyQuaternion(camera.quaternion)
     up.set(0,1,0).applyQuaternion(camera.quaternion)
     view.set(0,0,-1).applyQuaternion(camera.quaternion)
     const step=min(.1,max(0,dt))
     weather(time,camera,player)
-    for(const car of race.cars)vehicle(car,step,player,vehicles[car.id].outlets)
+    for(const car of race.cars)vehicle(car,step,player,vehicles[car.id],camera)
     wakes(step,camera,player)
     wrecks.update(step,race,camera)
     air.commit();fog.commit();rubber.commit();glare.commit()

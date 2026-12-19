@@ -1,4 +1,4 @@
-import {career,prices,parts} from './career.js'
+import {career,prices,parts,starter} from './career.js'
 
 // Only persist fields used by gameplay. Keep graphics/audio preferences local.
 const color=(s,fallback)=>typeof s==='string'&&/^#[a-f0-9]{6}$/i.test(s)?s:fallback
@@ -10,7 +10,7 @@ function tune(v={}){
 // Saved finishes use model names, while purchases and upgrades use slot numbers.
 export function currentFinishes(saved={}){
  const result={...saved}
- for(const [previous,key] of [['car1','zproto'],['car3','supra'],['car4','valkyrie'],['e30','revuelto'],['e30stock','revuelto'],['ferron','c8']]){
+ for(const [previous,key] of [['turbo992','gt3'],['car0','senna'],['car1','zproto'],['car2','challenger'],['car5','gemera'],['car6','roadster'],['car7','sto'],['aurex','sian'],['vortex','p1gtr'],['kairo','gtr20'],['zenith','luxa'],['vf7','vf3'],['vf8','modelx'],['car3','supra'],['car4','valkyrie'],['e30','revuelto'],['e30stock','revuelto'],['ferron','c8']]){
   if(result[previous]&&!result[key])result[key]=result[previous]
   delete result[previous]
  }
@@ -26,9 +26,14 @@ export function profile(v={}){
   if(/^[a-z0-9]{1,16}$/.test(key))finishes[key]=tune(value)
  }
  const nickname=typeof v?.nickname==='string'&&/^[-\p{L}\p{N}\p{M} ._]{1,18}$/u.test(v.nickname)?v.nickname.trim():''
- const car=Number.isInteger(v?.car)&&prices[v.car]!=null?v.car:0
+ const car=Number.isInteger(v?.car)&&prices[v.car]!=null?v.car:starter
  return {nickname,car,tune:tune(v?.tune),finishes,best,career:career(v?.career)}
 }
+
+// Only the first guest import can contain purchases that predate the new
+// prices. D1 revisions always pay current prices for every new item.
+const previousPrices=[0,0,0,900,1400,1800,2100,3000,3600,4200,2800,1600,3900,1200,1700,2200,0,0,0,0,0,0,0,0]
+const previousParts={engine:[500,950,1550],grip:[400,800,1200],boost:[450,850,1400]}
 
 // Solo races run locally. Check CR accounting even when several offline
 // races and purchases arrive together. The browser still simulates the race.
@@ -36,11 +41,12 @@ export function validProgress(previous,next,importing=false){
  let spent=0
  for(const [i,price] of prices.entries()){
   if(previous.owned[i]&&!next.owned[i])return false
-  if(!previous.owned[i]&&next.owned[i])spent+=price
+  const old=importing&&next.legacy?.[i]
+  if(!previous.owned[i]&&next.owned[i])spent+=old?previousPrices[i]:price
   for(const [key,part] of Object.entries(parts)){
    const a=previous.upgrades[i][key],b=next.upgrades[i][key]
    if(b<a||(!importing&&!next.owned[i]&&b>a))return false
-   for(let j=a;j<b;j++)spent+=part.prices[j]
+   for(let j=a;j<b;j++)spent+=old&&j<old[key]?previousParts[key][j]:part.prices[j]
   }
  }
  const races=next.races-previous.races,earned=next.balance-previous.balance+spent

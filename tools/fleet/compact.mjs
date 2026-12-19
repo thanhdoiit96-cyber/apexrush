@@ -1,13 +1,13 @@
 import * as T from 'three'
 import {MeshoptSimplifier as simplifier} from 'meshoptimizer'
 await simplifier.ready
-// Compact only referenced vertices. The player keeps every source triangle.
-export function prepare(g,low,finish,sourceUV=false){
+// Compact only referenced vertices. Simplify only when requested by the importer.
+export function prepare(g,low,finish,sourceUV=false,ratio=.17,error=.004){
  const {position,normal}=g.attributes
  let ids=Uint32Array.from(g.index.array)
  if(low&&ids.length>900){
-  const target=Math.max(300,Math.floor(ids.length*.17/3)*3)
-  const [reduced]=simplifier.simplify(ids,position.array,3,target,.004,['Permissive','PreserveFolds'])
+  const target=Math.max(300,Math.floor(ids.length*ratio/3)*3)
+  const [reduced]=simplifier.simplify(ids,position.array,3,target,error,['Permissive','PreserveFolds'])
   if(reduced.length)ids=reduced
  }
  const [remap,n]=simplifier.compactMesh(ids)

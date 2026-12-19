@@ -5,8 +5,9 @@ await mkdir(out,{recursive:true})
 const labels=['Chéo sau phải','Chéo trước phải','Sau','Chéo sau trái','Chéo trước trái','Phải','Trái','Trước','Trên']
 const views=[1,7,4,5,8,6,0,2,3]
 const cards=await Promise.all(specs.map(async (s,i)=>{
- const files=[...views.map(v=>[v+'.jpg',labels[v]]),['garage.jpg','Garage'],['race.jpg','Đường đua'],['design.png','Bảng thiết kế']]
- if(s.key==='vortex')files.push(['doors.jpg','Cửa cánh bướm'])
+ const files=[...views.map(v=>[v+'.jpg',labels[v]]),['garage.jpg','Garage'],['race.jpg','Đường đua']]
+ if(!s.imported)files.push(['design.png','Bảng thiết kế'])
+ if(s.key==='p1gtr')files.push(['doors.jpg','Cửa cánh bướm'])
  const slides=await Promise.all(files.map(async ([file,label])=>{
   const data=await readFile(new URL(s.key+'-'+file,out))
   return {label,url:'data:image/'+(file.endsWith('png')?'png':'jpeg')+';base64,'+data.toString('base64')}

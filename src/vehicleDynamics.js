@@ -1,3 +1,5 @@
+import {upgradeFactors} from './career.js'
+import {tr} from './i18n.js'
 // SI units. The course-following assist rotates the frame of reference. The
 // tyre model still governs velocity relative to that frame and outward slip.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
@@ -17,14 +19,14 @@ const specs={
 export function drivetrain(stats={},id=0,difficulty=1,upgrades={}){
   const type=stats.type??'Hypercar'
   const [mass,front,cg,cd,cl]=stats.dynamics??specs[type]??specs.Hypercar
-  const level=key=>id?0:clamp(Math.trunc(Number(upgrades?.[key])||0),0,3)
-  const engine=level('engine'),tires=level('grip'),boost=level('boost')
-  const top=id?[69.8,81.4,86.2][difficulty]+1.48*id:(53+.327*(stats.speed??90))*(1+.015*engine)
-  const accel=id?10.9+difficulty*1.69+id*.46:(4.6+.112*(stats.accel??90))*(1+.03*engine)
-  const grip=id?.968+.013*id:(.637+.0044*(stats.handling??90))*(1+.035*tires)
+  const tune=upgradeFactors(id?null:upgrades)
+  const top=id?[69.8,78.4,86.2][difficulty]+1.48*id:(53+.327*(stats.speed??90))*tune.speed
+  const accel=id?10.9+difficulty*1.69+id*.46:(4.6+.112*(stats.accel??90))*tune.accel
+  const grip=id?.968+.013*id:(.637+.0044*(stats.handling??90))*tune.handling
   const base=(stats.axles?stats.axles[1]-stats.axles[0]:1.2)*(stats.length??4.6)*.5
-  return {mass,front,cg,base,gears:stats.gears??defaultGears,track:stats.tracks?(stats.tracks[0]+stats.tracks[1])/2:(stats.width??1.98)*.84,cd,cl,top,accel,grip,
-    boostForce:17.2*(1+.05*boost),boostDrain:.27*(1-.04*boost),
+  return {mass,front,cg,base,contactLength:stats.compact?stats.length:4.4,contactWidth:stats.compact?stats.width:1.95,
+    gears:stats.gears??defaultGears,track:stats.tracks?(stats.tracks[0]+stats.tracks[1])/2:(stats.width??1.98)*.84,cd,cl,top,accel,grip,
+    boostForce:15.2*tune.force,boostDrain:.30*tune.drain,
     electric:type==='Electric', spring:(type==='Track Racing'?21.8:18.4)*Math.sqrt(1430/mass)}
 }
 export function instruments(){
@@ -33,31 +35,62 @@ export function instruments(){
     tireAngle:0,stunt:false,heave:0,drag:0,downforce:0,slide:0,slipAngle:0,steerAngle:0,
     frontSlip:0,rearSlip:0,branchesTaken:0,chargeTime:0,
     passing:0,passTimer:0,passSide:0,brakePressure:0,
+    launch:null,wheelspin:0,pedal:0,matched:false,shiftDuration:.158,landingSpeed:0,
     clutch:0,shiftDirection:0,shiftFrom:1,launchGrade:0,launchPitch:0}
 }
 
 // Road speed at 8100 rpm, as a fraction of the unboosted top speed.
 const defaultGears=[0,.196,.311,.443,.58,.734,.91,1.245]
+export const launchWindow=[.52,.79]
+export const shiftStart=.79
 const ease=x=>x*x*(3-2*x)
 export function rev(c,s,dt,gas){
-  c.throttle=damp(c.throttle,gas?1:0,gas?9:14,dt)
+  c.pedal=saturate(Number(gas||0))
+  c.throttle=damp(c.throttle,c.pedal,gas?6:8,dt)
   c.clutch=0
   c.rpm=damp(c.rpm,s.electric?0:900+c.throttle*3430,gas?8:6,dt)
 }
-function shift(c,s,dt){
+// Use the same windows for instrument prompts and clutch engagement.
+function launchBand(c,s){
+  const ratio=s.electric?c.throttle:(c.rpm-900)/3430
+  return ratio<launchWindow[0]?-1:ratio>launchWindow[1]?1:0
+}
+function canLift(c,s){
+  return !s.electric&&!c.shift&&!c.brake&&!c.jump&&c.gear<s.gears.length-1&&
+    c.throttle>.7&&c.speed>=s.top*s.gears[c.gear]*shiftStart
+}
+export function shiftCue(c,s,countdown){
+  if(countdown){
+    const zone=launchBand(c,s)
+    return zone<0?tr('NHẤP GA  •  W / ↑'):zone>0?tr('NHẢ BỚT GA'):tr('GIỮ NHỊP  •  SẴN SÀNG')
+  }
+  if(c.jump||c.wreck||c.brake)return ''
+  if(c.wheelspin>.18)return tr('TRƯỢT BÁNH  •  GIẢM GA')
+  if(c.matched&&c.shift)return tr('VÀO GA')
+  return canLift(c,s)?tr('NHẢ GA  •  SỐ')+' '+(c.gear+1):''
+}
+function shift(c,s,dt,pedal){
+  const manual=c.id===0
+  const lift=manual&&canLift(c,s)&&c.pedal>.65&&pedal<.35
+  c.pedal=pedal
+  if(manual&&c.launch===null){
+    c.launch=launchBand(c,s)
+  }
   const speed=c.speed,gears=s.gears
-  c.shift=Math.max(0,c.shift-dt/(c.shiftDirection===1?.158:.134))
+  c.shift=Math.max(0,c.shift-dt/c.shiftDuration)
   if(!s.electric&&!c.jump&&c.shift===0){
     const old=c.gear
     // Load-dependent shift points with downshift hysteresis. Only one
     // ratio can engage per shift, even under hard downhill braking.
     const point=.69+.27*c.throttle+(c.nitro?.035:0)
     const down=.52+.25*c.throttle+.13*c.brakePressure
-    if(!c.brake&&c.gear<gears.length-1&&speed>gears[c.gear]*s.top*point)c.gear++
+    if(!c.brake&&c.gear<gears.length-1&&(lift||speed>gears[c.gear]*s.top*point))c.gear++
     else if(c.gear>1&&speed<gears[c.gear-1]*s.top*down)c.gear--
     if(c.gear!==old){
       c.shiftFrom=old
       c.shiftDirection=Math.sign(c.gear-old)
+      c.matched=lift&&c.shiftDirection>0
+      c.shiftDuration=c.shiftDirection<0?.134:c.matched?.154:manual&&c.throttle>.9?.174:.158
       c.shift=1
     }
   }
@@ -71,7 +104,16 @@ function shift(c,s,dt){
   const target=s.electric?rpm:c.jump?900+c.throttle*7500:Math.max(idle,rpm+blip)
   c.rpm=clamp(damp(c.rpm,target,c.jump?4:23,dt),s.electric?0:900,8500)
   const grab=s.electric?1:.55+.45*ease(saturate((speed+.0017*(c.rpm-900))/6))
-  c.clutch=grab*(1-.63*cut)
+  c.clutch=grab*(1-(c.matched?.21:manual&&c.shiftDirection>0?.79:.63)*cut)
+  if(manual){
+    // Resolve excess torque as tyre slip until the wheels catch up.
+    const low=1-ease(saturate(speed/10))
+    const excess=saturate((c.throttle-.75)*4)
+    const spin=c.launch===0?0:excess*low*(c.launch===1?.41:.32)
+    c.wheelspin=damp(c.wheelspin,c.jump?0:spin,spin>c.wheelspin?14:9,dt)
+    c.clutch*=1-c.wheelspin
+    if(speed>10||c.brake||!pedal&&c.throttle<.1)c.launch=-1
+  }
 }
 
 // Independent damped corner springs. The left wheels bear more weight on a
@@ -102,11 +144,16 @@ export function suspension(c,s,track,d,dt){
 
 export function integrate(c,s,track,cmd,d,bend,dt){
   const v=c.speed,turn=clamp(cmd.steer||0,-1,1)
-  const roadGrip=track.grip*s.grip
+  const manual=c.id===0
+  const roadGrip=track.grip*s.grip*(manual?.86:1)
   c.steer=damp(c.steer,turn,(turn?10.8:8.9)*Math.sqrt(s.grip),dt)
   c.brake=!!cmd.brake
   const pedal=c.brake?0:saturate(Number(cmd.gas||0))
-  c.throttle=damp(c.throttle,pedal,pedal>c.throttle?10:16,dt)
+  // During a matched handoff the transmission carries torque across the
+  // clutch overlap. A longer lift still closes the throttle normally.
+  const handoff=!c.brake&&!c.jump&&c.matched&&c.shift>0
+  const target=handoff?Math.max(pedal,c.throttle):pedal
+  c.throttle=damp(c.throttle,target,target>c.throttle?(handoff?32:10):16,dt)
   c.brakePressure=damp(c.brakePressure,c.brake?1:0,20,dt)
   c.drift=!!cmd.drift&&v>16&&!c.jump&&(Math.abs(c.steer)>.12||Math.abs(bend)>.003)
   c.driftTime=c.drift?c.driftTime+dt:0
@@ -116,7 +163,7 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   const gain=(c.drift?.19:c.jump?.12:c.draft?.1:.008*saturate(v/12))+(charging?.215:0)
   c.boost=clamp(c.boost+dt*(gain-(c.nitro?s.boostDrain:0)),0,1)
   if(charging)c.chargeTime+=dt
-  shift(c,s,dt)
+  shift(c,s,dt,pedal)
 
   // Aerodynamic drag and downforce use the same dynamic pressure. Engine
   // output tapers at speed, with shift cuts and a short traction-limited launch.
@@ -138,11 +185,9 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   c.loadZ=damp(c.loadZ,clamp((c.speed-v)/(dt*G),-2.4,1.65),12,dt)
 
   const center=c.fork?.offset(d)??0
-  // Keep AI behaviour intact. A released steering key now holds a line for
-  // longer, especially on the main road. Narrow forks still offer some help.
-  const manual=c.id===0
-  const narrow=c.branch||track.forks?.some(f=>d>=f.start-50&&d<=f.entry)
-  const centering=manual?(c.branch?1.45:.025):(c.branch?1.7:.48)
+  // A fork still carries the car along its path, but the driver chooses
+  // where to run across its width. No lane magnet at the split.
+  const centering=manual?(c.branch?.24:0):(c.branch?1.7:.48)
   const assist=turn?0:clamp((center-c.offset)*centering,-2.95,2.95)*Math.min(1,v/7)
   const commanded=c.steer*Math.min(v*.47,13.5*s.grip)*(1+.14*c.slide)*(c.branch?.52:1)
   const steerAngle=Math.atan2(commanded+assist,Math.max(v,9))
@@ -150,22 +195,28 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   c.steerAngle=steerAngle
   // Combined-slip friction ellipse. The assist carries a portion of the
   // centripetal demand, leaving the driver control over corner exit lines.
-  const fraction=clamp(thrust/(traction*1.75),-.91,.85)
+  const fraction=clamp(thrust/(traction*(manual?1.38:1.75)),-.91,.85)
   const available=gripLoad*Math.sqrt(1-fraction*fraction)
   const demand=v*v*bend
-  const over=Math.max(0,Math.abs(demand)-(manual?narrow?1.74:1.23:2.1)*available)
+  const over=Math.max(0,Math.abs(demand)-(manual?c.branch?.9:.54:2.1)*available)
+  const saturation=manual?saturate(over/(available*3.2)):0
   const slideDirection=Math.sign(c.steer||bend)
   const oversteer=c.slide*slideDirection*.35
   c.frontSlip=steerAngle-bodyAngle
-  c.rearSlip=oversteer-bodyAngle*.24+Math.sign(bend)*Math.min(.23,over*.0028)
+  c.rearSlip=oversteer-bodyAngle*(manual?.38:.24)+Math.sign(bend)*Math.min(.28,over*(manual?.0042:.0028))
   c.slipAngle=damp(c.slipAngle,c.rearSlip,8,dt)
-  const scrub=clamp(Math.abs(c.slipAngle)*2.56+Math.abs(c.frontSlip)*.64+Math.max(0,drive/traction-1),0,1)
+  const scrub=clamp(c.wheelspin*1.38+Math.abs(c.slipAngle)*2.56+Math.abs(c.frontSlip)*.64+Math.max(0,drive/traction-1),0,1)
   c.slip=damp(c.slip,c.jump?0:scrub,10,dt)
   c.traction=c.jump?0:clamp(1-c.slip*.48-Math.abs(fraction)*.16,.25,1)
-  const driftOut=Math.sign(bend)*Math.min(11.5,over*(manual?narrow?.132:.164:.116))*(1-c.slide*.66)*(c.branch?.24:1)
+  // Cornering load continues to push the car out even when steering is
+  // released. Weaker tyres take longer to arrest that motion. A drift
+  // also costs lateral grip, so holding the handbrake cannot auto-turn.
+  const push=manual?.287/Math.max(.55,roadGrip**1.45):.116
+  const driftOut=Math.sign(bend)*Math.min(manual?11:11.5,over*push)*(1-c.slide*(manual?.27:.66))*(c.branch?.24:1)
   const desired=commanded+assist-driftOut
   const steerForce=Math.max(8,available*3.6)*(1-.2*c.slide)
-  const response=(desired-c.lateral)*(c.jump?1.2:(manual&&!turn&&!narrow?4.9:8.7)*roadGrip*(1-.43*c.slide))
+  const responseRate=manual?(turn?9.1:2.55)*(1-.14*saturation):8.7
+  const response=(desired-c.lateral)*(c.jump?1.2:responseRate*roadGrip*(1-.43*c.slide))
   const lateralForce=clamp(response,-steerForce,steerForce)
   c.lateral+=lateralForce*dt
   if(v<.01)c.lateral=0

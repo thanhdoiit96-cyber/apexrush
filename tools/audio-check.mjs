@@ -1,7 +1,7 @@
 // Run against a locally served ApexRush build with source modules (npm run dev).
 // The probe observes every rendered stereo frame after the dynamics compressor.
 import { chromium } from 'playwright-core'
-import { writeFile } from 'node:fs/promises'
+import { mkdir,writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 
 const url = process.env.APEX_URL || 'http://127.0.0.1:5188'
@@ -81,6 +81,10 @@ try {
     const report = {sampleRate:ctx.sampleRate, context:ctx.state, results}
     const mixer = [meter(a.output), meter(a.music), meter(a.effects)]
     a.beep(0)
+    // The theme is prepared asynchronously. Wait for actual playback even
+    // when a browser shader compilation competes for the CPU.
+    for(let i=0;i<160&&!a.themePlaying;i++)await wait(50)
+    if(!a.themePlaying)throw Error('Race theme was not scheduled')
     await wait(1200)
     report.channels = []
     for(const [masterVolume,musicVolume,effectsVolume] of [[100,100,0],[100,0,100],[0,100,100]]){
@@ -98,6 +102,7 @@ try {
       const car = id % cars.length
       if (id) a.start(id,car)
       pools.push(a.sources)
+      await a.sampleReady
       const race = new Race(createTrack(id), cars[car])
       const {track} = race
       // Build the same geometry-placement tables the race uses, no GPU draw.
@@ -125,12 +130,14 @@ try {
       const first = track.audioSites[0]?.distance ?? 88
       Object.assign(player,{distance:first-32,jump:true,stunt:true,height:2,vertical:-12,roll:1.8,hit:0,landing:0,nitro:false})
       a.update(.016,race,.5)
-      await wait(70)
+      await wait(335)
+      const flight={motor:a.powertrain.gain.value,wind:a.wake.map(w=>w.level.value)}
       Object.assign(player,{distance:first,jump:false,height:0,stunt:false,hit:1,landing:1,nitro:true,
         offset:track.width*.5-1,frontSlip:.34,rearSlip:.52,speed:69,clutch:.42,throttle:1,brake:false,brakePressure:0,
         steer:.97,impactSpeed:24,impactSide:-1,drift:true,slip:1,springSpeed:[1.9,1.7,1,1.1]})
       a.update(.016,race,1)
       await wait(310)
+      flight.resumed=a.powertrain.gain.value
       const stress = await m.read()
       a.update(.016,race,0)
       await wait(205)
@@ -146,7 +153,7 @@ try {
       await wait(170)
       const resumed = await m.read()
       m.close()
-      results.push({id,car:cars[car].name, sites, maxRPM:Math.round(maxRPM), gridRPM, shifts, topGear, tires, driving, stress, muted, resumed})
+      results.push({id,car:cars[car].name, family:a.design.family,recording:a.recorded?.rate.value??0, impacts:a.impactCount,sites, maxRPM:Math.round(maxRPM), gridRPM, shifts, topGear, flight, tires, driving, stress, muted, resumed})
     }
     a.start(0,0)
     pools.push(a.sources)
@@ -256,7 +263,10 @@ try {
   report.errors = errors
   report.edge = browser.version()
   report.notes = 'Real Race inputs advance at accelerated time. Stress uses injected telemetry. Direction is measured directly at one HRTF emitter. Output is digital, with no loudspeaker or headphone assessment.'
-  if(!process.argv.includes('--no-write'))await writeFile('evidence/audio-v21.json',JSON.stringify(report,null,2)+'\n')
+  if(!process.argv.includes('--no-write')){
+    await mkdir('evidence',{recursive:true})
+    await writeFile('evidence/audio-v21.json',JSON.stringify(report,null,2)+'\n')
+  }
   console.log(JSON.stringify({sampleRate:report.sampleRate, peaks:report.results.map(r=>[r.driving.peak,r.stress.peak]),
     meters:report.direction, wrecks:report.wrecks,finish:report.finish,remaining:report.remaining,errors}))
   assert.deepEqual(errors,[])
@@ -268,6 +278,9 @@ try {
   assert.ok(masterOff[0]<.0002 && masterOff[1]>.001 && masterOff[2]>.001)
   assert.equal(report.results.length,8)
   for(const r of report.results) {
+    assert.ok(r.flight.motor<.18&&r.flight.wind.every(v=>v>.04)&&r.flight.resumed>.9)
+    assert.ok(r.id===6?r.recording===0:r.recording>0,'Engine layer for '+r.car)
+    assert.ok(r.impacts>0,'Collision sound for '+r.car)
     assert.ok(r.sites.length>0, 'Missing sound sources on course '+r.id)
     assert.ok(r.maxRPM>2000 && r.topGear>=(r.id===6?1:2))
     for(const s of [r.driving,r.stress,r.resumed,r.muted]) {

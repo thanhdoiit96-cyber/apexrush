@@ -1,3 +1,4 @@
+import {vinfast} from './vinfast.js'
 import {wrap} from './tracks.js'
 
 // An online match uses the same sequence on every client. No car is spawned
@@ -16,8 +17,9 @@ export function createTraffic(track,key){
  return fleet
 }
 
-// Curb masses in trafficView model order (Kairo, VF 7, VF 9).
-const masses=[1320,2040,2790]
+// Curb masses in trafficView model order (GT-R, VF 3, VF 9).
+const trafficSpecs=[null,vinfast[0],vinfast[2]]
+const masses=[1320,vinfast[0].dynamics[0],vinfast[2].dynamics[0]]
 const ease=t=>t*t*(3-2*t)
 export function trafficLane(track,car,d){
  // Cross to the clear half well ahead of the raised end of a launch ramp.
@@ -87,16 +89,21 @@ export function meetTraffic(race,c){
  for(const other of race.traffic){
   if(other.contact||other===c.contact)continue
   const gap=gapTo(c,other,t.length)
-  if(Math.abs(gap)>4.55)continue
+  const driver=race.specs[c.id],vehicle=trafficSpecs[other.model]
+  // Retain the existing contact envelope for full-size traffic. Short
+  // bodies use their actual dimensions on either side of the collision.
+  const length=(driver.contactLength+(vehicle?.compact?vehicle.length:4.7))*.5
+  if(Math.abs(gap)>length)continue
   const dx=c.offset-other.offset
-  if(Math.abs(dx)>=1.97)continue
+  const width=(driver.contactWidth+(vehicle?.compact?vehicle.width:1.99))*.5
+  if(Math.abs(dx)>=width)continue
   const side=Math.sign(dx)||-Math.sign(other.offset)||1
   const closing=c.speed+other.speed
   // Project relative velocity onto a rounded nose. Only its normal
   // component transfers momentum, so a sideswipe preserves forward speed.
-  const tangent=dx/1.97,normal=Math.sqrt(1-tangent*tangent)
+  const tangent=dx/width,normal=Math.sqrt(1-tangent*tangent)
   const approach=Math.max(0,closing*normal-c.lateral*tangent)
-  const mass=race.specs[c.id].mass,target=masses[other.model]??1600
+  const mass=driver.mass,target=masses[other.model]??1600
   const impulse=1.09*approach/(1/mass+1/target)
   const loss=impulse*normal/mass,kick=Math.min(13,impulse/mass*(.16+Math.abs(tangent)))
   const severity=Math.min(1,loss/44),fatal=closing>=73&&loss>=33&&Math.abs(dx)<.96
@@ -106,7 +113,7 @@ export function meetTraffic(race,c){
   if(fatal){
    race.wreckCar(c,-side,severity,null,approach)
   }else{
-   race.impact(c,severity,-side,approach,false)
+   race.impact(c,severity,-side,approach,false,'traffic')
    c.lateral=side*kick+.3*c.lateral
    c.yaw+=side*kick*.023
   }

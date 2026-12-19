@@ -40,7 +40,7 @@ for(const index of cars.keys())for(const low of [false,true]){
   const neutral=skin.array.slice()
   const hubs=root.children.filter(o=>/knuckle|carrier/.test(o.name))
   assert.equal(hubs.length,4)
-  assert.equal(!!root.getObjectByName('Inspection canopy'),(index===0||index===7)&&!low)
+  assert.equal(!!root.getObjectByName('Inspection canopy'),index===7&&!low)
   if(spec.key){
     assert.equal(outlets.length,spec.ports.length)
     assert.ok(Math.abs(hubs[1].position.z-hubs[0].position.z-spec.base)<1e-6)
@@ -48,7 +48,7 @@ for(const index of cars.keys())for(const low of [false,true]){
       assert.ok(Math.abs(h.position.y-spec.tires[j%2][1])<1e-6)
       assert.ok(Math.abs(Math.abs(h.position.x)*2-spec.tracks[j%2])<1e-6)
     })
-    if(spec.key==='vortex'){
+    if(spec.key==='p1gtr'){
       openDoors(1)
       assert.ok(root.getObjectByName('Butterfly R').rotation.x<-.9)
       openDoors(0)

@@ -4,7 +4,7 @@ import * as T from 'three'
 // lamp recesses and splitter stay seated against the paint.
 export function finishPanels(body,spec,paint,red,white,low){
  const {length,width,axles}=spec,L=length/2,W=width/2
- const sweep=spec.suv?.069:spec.key==='kairo'||spec.type==='Muscle'?.058:spec.type==='Concept'?.156:.116
+ const sweep=spec.suv?.069:spec.type==='Muscle'?.058:spec.type==='Concept'?.156:.116
  const smooth=T.MathUtils.smoothstep
  body.traverse(mesh=>{
   if(!mesh.isMesh)return
@@ -45,7 +45,7 @@ export function finishPanels(body,spec,paint,red,white,low){
    g.setAttribute('color',new T.BufferAttribute(rgb,3,true))
    m.vertexColors=true
   }
-  if(!low&&(m===red||m===white)){
+  if(!low&&!m.map&&(m===red||m===white)){
    // Continuous lens pattern across individually modelled LED segments.
    const uv=new T.BufferAttribute(new Float32Array(p.count*2),2)
    for(let i=0;i<p.count;i++){

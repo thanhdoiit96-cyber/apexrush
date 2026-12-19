@@ -1,8 +1,10 @@
-// Web Audio synthesis. All buffers are generated locally from oscillators
-// and seeded noise. No external recordings, impulses or music tracks.
+// Web Audio. RPM-locked synthesis plus local recording layers on the player bus.
+import {engineSound,recording} from './engineSound.js'
 import fleet from './fleet.json' with {type:'json'}
-import {turbo} from './turbo.js'
+import {gt3} from './gt3.js'
 import {revuelto} from './revuelto.js'
+import {challenger,gemera,roadster,sto} from './performanceCars.js'
+import {senna} from './senna.js'
 import {supra} from './supra.js'
 import {valkyrie} from './valkyrie.js'
 import {zproto} from './zproto.js'
@@ -12,8 +14,8 @@ import {vinfast} from './vinfast.js'
 import {gapTo} from './traffic.js'
 import {materials, podium, raceTheme, exhaustBuffer, cylinders} from './audio-design.js'
 // Match the original eight slots followed by the imported collections.
-const voices=[null,zproto,null,supra,valkyrie,null,null,null,...fleet,...vinfast,turbo,revuelto,...collectCars,m4]
-const voiceIndex=index=>voices[index]?.sound??index%7
+const voices=[senna,zproto,challenger,supra,valkyrie,gemera,roadster,sto,...fleet,...vinfast,gt3,revuelto,...collectCars,m4]
+const voiceAt=index=>engineSound(voices[index]??voices[0])
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v))
 const gain = (ctx, value, output) => {
   const node = ctx.createGain()
@@ -156,14 +158,18 @@ export class AudioEngine {
     this.launched = false
     this.paused = false
     this.track = trackId
-    const sound=voiceIndex(carIndex)
-    this.electric = sound === 6
+    const design=this.design=voiceAt(carIndex)
+    const sound=design.wave
+    this.electric=design.electric
+    this.spool=0
+    this.recorded=null
     this.sources = new Set()
     this.active = true
     this.offset = 0
     this.last = {gear: 0, nitro: false, landing: 0, hit: 0, speed: 0, distance: 0,
       throttle: 0, slip: 0, jump: false, suspension: [0, 0, 0, 0]}
-    this.nextTransient = this.nextBump = this.nextDebris = 0
+    this.nextTransient = this.nextBump = this.nextCollision = 0
+    this.impactCount=0
     this.ignitions = []
     this.dropSpeed = 0
     this.landmark = -1
@@ -218,33 +224,51 @@ export class AudioEngine {
     this.diffuse = gain(ctx, 0, this.effects)
     this.bus.connect(absorption).connect(reverb).connect(this.diffuse)
 
-    this.motor = this.voice(engineWave(ctx, sound??0), 9, .13, 'lowpass', 700)
-    this.exhaust = this.electric ? null : this.loop(exhaustBuffer(ctx, sound), this.bus, -.18)
+    this.powertrain = gain(ctx, 1, this.bus)
+    const engineVoice = (type, hz, level, filter, cutoff, q) =>
+      this.voice(type, hz, level, filter, cutoff, q, undefined, this.powertrain)
+    this.motor = engineVoice(engineWave(ctx, sound??0), 9, .13, 'lowpass', 700)
+    this.exhaust = this.electric ? null : this.loop(exhaustBuffer(ctx, sound), this.powertrain, -.18)
+    // Keep recording downloads out of the race loading path. A completed
+    // request from a previous race must never attach to the current mixer.
+    const pool=this.sources
+    this.sampleReady=design.sample?recording(ctx,design.sample).then(buffer=>{
+      if(!buffer||!this.active||this.sources!==pool)return
+      const filter=ctx.createBiquadFilter()
+      filter.type='lowpass'
+      filter.frequency.value=design.cutoff
+      filter.Q.value=.6
+      filter.connect(this.powertrain)
+      const layer=this.loop(buffer,filter,.095)
+      this.recorded={...layer,cutoff:filter.frequency}
+    }):Promise.resolve()
     this.passing = this.voice(null, 0, 0, 'bandpass', 730, .76, 0)
-    this.bass = this.voice('sine', 38, .05)
-    this.whine = this.voice('sine', 180, 0)
-    this.intake = this.voice(null, 0, 0, 'bandpass', 400, 2)
-    this.compressor = this.voice('sine', 1200, 0)
+    this.bass = engineVoice('sine', 38, .05)
+    this.whine = engineVoice('sine', 180, 0)
+    this.intake = engineVoice(null, 0, 0, 'bandpass', 400, 2)
+    this.compressor = engineVoice('sine', 1200, 0)
+    this.wake = [-1, 1].map(side => this.voice(null, 0, 0, 'bandpass', 800, .78, side * .92, this.dry))
     this.air = this.voice(null, 0, 0, 'lowpass', 450, .65, 0, this.dry)
     this.road = this.voice(null, 0, 0, 'bandpass', 750)
     this.spray = this.voice(null, 0, 0, 'bandpass', this.surface[1], .78, 0)
     this.springs = this.voice(null, 0, 0, 'bandpass', 112, 1.6, 0)
     this.skid = this.voice(null, 0, 0, 'bandpass', 1340, 4.5, 0)
+    this.rail=this.loop(this.materials.scrape,this.bus,0)
     this.rubber = this.loop(this.materials.rubber, this.bus, 0)
     this.gravel = this.loop(this.materials.stones, this.bus, 0)
     this.frontScrub = this.voice(null, 0, 0, 'bandpass', 2000, 7, 0)
-    this.clutch = this.voice(null, 0, 0, 'bandpass', 194, 1.6)
-    this.jet = this.voice(null, 0, 0, 'bandpass', 1500, .7)
+    this.clutch = engineVoice(null, 0, 0, 'bandpass', 194, 1.6)
+    this.jet = engineVoice(null, 0, 0, 'bandpass', 1500, .7)
     this.ambience = [-1, 1].map(side => [
       this.voice(null, 0, .09, 'bandpass', this.space[0], .63, side * .69, this.dry),
       this.voice(null, 0, .043, 'bandpass', this.space[1], .75, side * .83, this.dry)
     ])
     this.rivals = Array.from({length: 5}, (_, i) => {
-      const model = voiceIndex(rivals[i]??((carIndex+i+1)%7))
+      const model = voiceAt(rivals[i]??((carIndex+i+1)%voices.length))
       const panner = spatial(ctx, this.bus, 4)
-      const engine = this.voice(engineWave(ctx, model), 9, 0, 'lowpass', 800, .6, undefined, panner)
+      const engine = this.voice(engineWave(ctx, model.wave), 9, 0, 'lowpass', 800, .6, undefined, panner)
       const tires = this.voice(null, 0, 0, 'bandpass', 1560, 1, undefined, panner)
-      return {engine, tires, panner, gear: 0, electric: model === 6, distance: null}
+      return {engine, tires, panner, gear: 0, electric:model.electric, pitch:model.electric?model.pitch:1, distance:null}
     })
     this.site = spatial(ctx, this.dry, [47, 44, 36, 33, 36, 50, 48, 20][trackId])
     this.siteBed = this.voice(null, 0, 0, 'bandpass', 250, 1, undefined, this.site)
@@ -259,7 +283,7 @@ export class AudioEngine {
     this.mute(this.muted)
   }
 
-  bufferSource(buffer, output, loop = false, rate = 1) {
+  bufferSource(buffer, output, loop = false, rate = 1, delay = 0) {
     const source = this.ctx.createBufferSource()
     const pool = this.sources
     pool.add(source)
@@ -268,7 +292,7 @@ export class AudioEngine {
     source.loop = loop
     source.playbackRate.value = rate
     source.connect(output)
-    source.start(this.ctx.currentTime, loop && buffer !== this.theme ? (this.offset += .179) % buffer.duration : 0)
+    source.start(this.ctx.currentTime + delay, loop && buffer !== this.theme ? (this.offset += .179) % buffer.duration : 0)
     return source
   }
 
@@ -447,6 +471,8 @@ export class AudioEngine {
 
   drivetrain(dt, p, t) {
     const last = this.last, v = p.speed, speed = clamp(v / 100)
+    const design=this.design
+    set(this.powertrain.gain, p.jump ? .012 : 1, t, p.jump ? .118 : .072)
     const push = clamp((v - last.speed) / dt / 12, -.5, 1)
     const load = p.brake ? .025 : p.throttle ?? (v < .1 ? .04 : clamp(.48 + push, .08, 1))
     const gear = p.gear ? clamp(p.gear - 1, 0, 7) : gearAt(v, last.gear)
@@ -460,18 +486,22 @@ export class AudioEngine {
         this.shot('triangle', 172, 66, .066, .155, -.23, .073)
       } else this.shot('triangle', 92, 183, .078, .25, 0, 0, .075)
     }
-    if (t > this.nextTransient && !this.electric && !p.wreck) {
+    if (!p.jump && t > this.nextTransient && !this.electric && !p.wreck) {
       if (load > .5 && last.throttle <= .5) {
         this.shot(null, 265, 1300, .16, .27, -.24, 0, .048)
         this.nextTransient = t + .15
       } else if (v > 21 && load < .32 && last.throttle >= .32) {
-        this.shot(null, 3670, 783, .104, .32, .22)
-        this.shot('triangle', 184, 59, .068, .16, -.15, .07)
+        if(this.spool>.15)this.shot(null,4200,890,.21*this.spool,.38,.25,0,.014,this.powertrain)
+        // Uneven overrun pops only after lifting a hot engine.
+        if(p.rpm>4100){
+          this.shot(null,780,110,.17*design.bark,.145,-.18,.048,.002,this.powertrain)
+          if(p.rpm>5600)this.shot(null,450,120,.112,.14,-.22,.137,.003,this.powertrain)
+        }
         this.nextTransient = t + .2
       }
     }
     this.gearCut = Math.max(0, this.gearCut - dt)
-    const rev = firingRate(p, gear, this.electric) + .15 * Math.sin(22 * t)
+    const rev = firingRate(p, gear, this.electric)*(this.electric?design.pitch:1) + .15 * Math.sin(22 * t)
     const power = p.wreck ? 0 : this.electric ? 1 :
       (1 - .46 * Math.max(this.gearCut / .095, p.shift || 0)) * (.77 + .23 * coupled)
     const clutchSlip = this.electric || p.wreck ? 0 : (1 - coupled) * load
@@ -482,25 +512,40 @@ export class AudioEngine {
       this.shot('sine', 105, 56, .098 * load, .15)
     }
     last.coupled = coupled
-    if (this.exhaust) {
-      const limiter = rev > 68 && load > .9 && Math.sin(93 * t) < 0 ? .36 : 1
-      set(this.exhaust.rate, rev / 20, t, .023)
-      set(this.exhaust.level, (.085 + load * (.17 + rev * .0017)) * power * limiter, t, .012)
+    const rpm=clamp(rev/69),firing=rev*cylinders[design.wave]
+    const drive=load*(.52+.48*coupled)
+    const limiter=rev>68&&load>.9&&Math.sin(93*t)<0?.36:1
+    const pressure=power*limiter
+    if(this.exhaust){
+      set(this.exhaust.rate,rev/20,t,.019)
+      set(this.exhaust.level,(.064+drive*(.12+.096*rpm))*pressure*design.bark,t,.012)
+      if(this.recorded){
+        // The two source excerpts have strong firing bands near 105 and
+        // 120 Hz. Retain order tracking across acceleration and upshifts.
+        const base=design.sample==='i6'?17.5:20
+        set(this.recorded.rate,clamp(rev/base*design.pitch,.39,3.85),t,.024)
+        set(this.recorded.cutoff,430+design.cutoff*(.22+.43*rpm+.58*drive),t,.043)
+        set(this.recorded.level,(.14+.26*drive+.09*rpm)*pressure,t,.024)
+      }
     }
-    set(this.motor.pitch, rev, t, .023)
-    set(this.motor.level, (.102 + .074 * load + .067 * speed) * power * (this.electric ? .22 + .52 * speed : .71), t, .018)
-    set(this.motor.cutoff, 520 + 2200 * load + 1340 * speed, t)
-    set(this.bass.pitch, this.electric ? 38 + speed * 60 : rev * 2, t)
-    set(this.bass.level, (.028 + .064 * load) * power, t)
-    set(this.whine.pitch, this.electric ? 320 + v * 13 : 130 + rev * 24, t)
-    set(this.whine.level, power * (speed * (this.electric ? .042 : .012) + (p.nitro ? .025 : 0)), t)
-    set(this.intake.cutoff, 250 + (10 + 7 * load) * rev, t)
-    set(this.intake.level, this.electric ? 0 : (.07 + .18 * load) * power, t)
-    set(this.compressor.pitch, 484 + (this.electric ? speed * 1300 : rev * 20) + 250 * load, t, .2)
-    set(this.compressor.level, .013 * load * speed * power, t, .095)
+    set(this.motor.pitch,rev,t,.021)
+    set(this.motor.level,(.09+.062*drive+.045*speed)*pressure*
+      (this.electric?.12+.45*speed:this.recorded?.46:.78),t,.018)
+    set(this.motor.cutoff,420+design.cutoff*(.25+drive)+750*speed,t)
+    set(this.bass.pitch,this.electric?38+speed*60:Math.max(29,rev*2),t)
+    set(this.bass.level,(.023+.052*drive)*pressure*design.body,t)
+    const electricLoad=this.electric?clamp(.25*speed+.75*load+.28*(p.brakePressure||0)):0
+    set(this.whine.pitch,this.electric?rev*3.17:design.blower?rev*32:130+rev*23,t)
+    set(this.whine.level,power*(this.electric?.034*speed*electricLoad:design.blower?.032*drive:.006*speed),t)
+    set(this.intake.cutoff,this.electric?250+rev*2:design.intake*(252+firing*(1.15+.89*load)),t)
+    set(this.intake.level,this.electric?.048*electricLoad*speed*power:(.047+.19*drive)*pressure,t)
+    const boost=design.turbo*drive*clamp((rpm-.21)*1.65)
+    this.spool+=(boost-this.spool)*(1-Math.exp(-dt/(boost>this.spool?.22:.13)))
+    set(this.compressor.pitch,this.electric?rev*6.45:680+this.spool*1940,t,.085)
+    set(this.compressor.level,power*(this.electric?.016*speed*electricLoad:.012*this.spool),t,.04)
     set(this.jet.level, p.nitro && !p.wreck ? (.12 + .2 * load) * (.55 + .45 * coupled) : 0, t, .085)
     set(this.jet.cutoff, 770 + speed * 1150, t)
-    if (p.nitro && !last.nitro) {
+    if (p.nitro && !last.nitro && !p.jump) {
       this.shot('sine', 138, 38, .26, .53)
       this.shot(null, 310, 4530, .58, .9, 0, 0, .11)
     }
@@ -508,7 +553,34 @@ export class AudioEngine {
     last.throttle = load
   }
 
-  chassis(dt, p, t, track, tunnel) {
+  collisionSound({kind,speed,side},t){
+    const rail=kind==='rail',rear=kind==='rear',headOn=kind==='traffic'
+    const energy=clamp(speed/(rail?13:rear?12:headOn?54:25))
+    if(t<this.nextCollision&&energy<.8)return
+    this.nextCollision=t+.11
+    const hit=.09+.91*energy
+    const pan=clamp(side*.68,-.8,.8)
+    const variation=Math.sin(++this.impactCount*2.4)
+    const rate=(rail?1.31:rear?.86:headOn?.79:1.02)+.08*variation+.1*(1-energy)
+    const layer=(buffer,level,rate,position,delay)=>{
+      const output=this.ctx.createStereoPanner()
+      output.pan.value=position
+      output.connect(this.bus)
+      this.bufferSource(buffer,gain(this.ctx,level*hit,output),false,rate,delay)
+    }
+    // A short local strike precedes the low chassis resonance. The second
+    // fold and fragments arrive later and spread away from the contact.
+    this.shot(null,rail?2900:1260,210,.23*hit,.108,pan,0,.001)
+    layer(this.materials.panel,rail?.38:.72,rate,pan*.48,.004)
+    layer(this.materials.crumple,rail?.19:.54,rate,pan,.012)
+    if(energy>.32){
+      this.shot('sine',rear?87:104,34,.21*hit,.38,pan*.25,.013,.004)
+      layer(this.materials.panel,.27,rate*1.28,-pan*.3,.061+.021*variation)
+    }
+    if(!rail&&energy>.59)layer(this.materials.shards,.58*energy,1+.14*variation,-pan*.64,.062)
+  }
+
+  chassis(dt, p, t, track, tunnel, wheelbase = 2.68) {
     const {last} = this, v = p.speed, speed = clamp(v / 100)
     const spinning = p.jump && (p.stunt || p.rotation)
     const rolling = p.jump || p.wreck ? 0 : clamp(v / 17)
@@ -525,6 +597,13 @@ export class AudioEngine {
     const braking = clamp(-(p.loadZ || 0) * .5)
     const squeal = this.surface[2] * (760 + v * 3 + 57 * Math.sin(t * 18) + 32 * Math.cos(t * 43) - 108 * slip)
     const scrub = Math.pow(slip, 1.28) * (1 - wet * .52) * (1 - gravel * .44)
+    const phase = p.jump && p.flight ? Math.min(1, p.airTime / p.flight) : 0
+    const apex = Math.sin(phase * Math.PI) ** 2
+    this.wake.forEach((wind, i) => {
+      const gust = Math.sin(t * 7 + i * 3 + p.roll)
+      set(wind.level, p.jump ? (.12 + speed * .37) * (.82 + .16 * gust) : 0, t, p.jump ? .09 : .045)
+      set(wind.cutoff, (560 + speed * 1040 + 130 * gust) * (1 - .64 * apex), t)
+    })
     const air = speed * (.34 + (p.jump ? .24 : 0)) * (p.draft ? .71 : 1)
     set(this.air.level, air, t)
     set(this.air.cutoff, 290 + speed * 640 + (spinning ? 570 * (1 - Math.cos(p.roll)) : 0), t)
@@ -549,23 +628,17 @@ export class AudioEngine {
     if (slip > .58 && last.slip <= .58) this.shot(null, 3020, 920, .124, .19, -stress)
     if (slip < .26 && last.slip >= .26 && !p.wreck && !p.jump) this.shot(null, 1070, 340, .091, .17, stress)
     last.slip = slip
-    if (!p.wreck && p.hit > last.hit + .14) {
-      const side = (Math.sign(p.impactSide) || Math.sign(p.offset) || Math.sign(p.steer)) * .63
-      const hit = clamp(Math.max(p.hit, (p.impactSpeed || 0) / 22))
-      this.shot('sine', 160, 34, .38 * hit, .37, side)
-      const pan = this.ctx.createStereoPanner()
-      pan.pan.value = side
-      pan.connect(this.bus)
-      const rate = (p.contact ? .88 : 1.19) + .16 * (1 - hit)
-      this.bufferSource(this.materials.crumple, gain(this.ctx, .76 * hit, pan), false, rate)
-      if (hit > .54 && t >= this.nextDebris) {
-        this.nextDebris = t + .32
-        for (let i = 0; i < 5; i++) {
-          const tone = 1440 + ((i * 1739) % 2830)
-          this.shot('sine', tone, tone * .91, .04 * hit / (i + 1), .18, side, .05 + i * i * .012)
-        }
-      }
+    const rub=p.railRub||0
+    set(this.rail.level,rolling*Math.abs(rub)*(.27+.59*speed),t,.028)
+    set(this.rail.rate,.62+.91*speed,t,.041)
+    if(Math.abs(rub)>.02)set(this.rail.pan,Math.sign(rub)*.8,t,.031)
+    if(!p.wreck){
+      if(p.collision&&p.collision!==last.collision)this.collisionSound(p.collision,t)
+      else if(!p.collision&&p.hit>last.hit+.14)this.collisionSound({
+        kind:p.contact?'traffic':'body',speed:p.impactSpeed||p.hit*20,side:p.impactSide||0
+      },t)
     }
+    last.collision=p.collision
     let compression = 0, corner = 0
     for (let w = 0; w < 4; w++) {
       const now = p.suspension?.[w] ?? 0
@@ -584,11 +657,13 @@ export class AudioEngine {
       this.dropSpeed = Math.max(this.dropSpeed, -p.vertical)
       if (!last.jump) this.shot(null, 1240, 210, .14, .38, stress)
     }
-    if (p.landing > last.landing + .22) {
-      const impact = clamp(.48 + this.dropSpeed / 25)
+    if (p.landing > last.landing + .22 && !p.wreck) {
+      const impact = clamp(.29 + (p.landingSpeed || this.dropSpeed) / 19)
       this.shot('sine', 108, 37, .34 * impact, .32)
       this.shot(null, 1450, 133, .46 * impact, .45, side, .027)
-      this.shot(null, 342, 91, .23 * impact, .24, -side, 2.68 / Math.max(14, v))
+      this.shot(null, 342, 91, .23 * impact, .24, -side, wheelbase / Math.max(14, v))
+      this.shot(null, 3800, 820, (.13 + wet * .21) * impact, .19, -side, .009)
+      this.shot('sine', 74, 31, .19 * impact, .27, side, wheelbase / Math.max(14, v))
       this.dropSpeed = 0
     }
   }
@@ -614,8 +689,10 @@ export class AudioEngine {
       // The blast, crumple and individual rattles share the car's spatial
       // emitter. Distance attenuation applies to the entire event.
       const out = gain(this.ctx, (index ? .42 : .65) * force, emitter.panner)
-      this.bufferSource(this.materials.crumple, out, false, .82 + .03 * index)
-      emitter.explosion = this.bufferSource(this.materials.blast, out, false, .89 + index * .039)
+      this.bufferSource(this.materials.panel,out,false,.76+.033*index)
+      this.bufferSource(this.materials.crumple,out,false,.82+.03*index,.014)
+      this.bufferSource(this.materials.shards,gain(this.ctx,.58,out),false,1.15-.04*index,.122)
+      emitter.explosion = this.bufferSource(this.materials.blast,out,false,.89+index*.039,.069)
     }
     emitter.count = count
     emitter.active = true
@@ -665,7 +742,7 @@ export class AudioEngine {
       const fade = bot.wreck ? 0 : clamp((118 - d) / 42)
       voice.gear = bot.gear ? clamp(bot.gear - 1, 0, 7) : gearAt(bot.speed, voice.gear)
       set(engine.level, fade * (.122 + .034 * (bot.throttle ?? 1)), t)
-      set(engine.pitch, firingRate(bot, voice.gear, voice.electric) * doppler, t)
+      set(engine.pitch, firingRate(bot, voice.gear, voice.electric) * doppler * voice.pitch, t)
       set(engine.cutoff, (ahead < 0 ? 1850 : 3100) / (1 + d / 30), t)
       set(tires.level, bot.jump ? 0 : fade * clamp(bot.speed / 70) * (.13 + .12 * (bot.slip || 0)), t)
       set(tires.cutoff, (bot.nitro ? 1950 : 1110) * doppler, t)
@@ -746,7 +823,7 @@ export class AudioEngine {
     const t = this.ctx.currentTime, p = race.cars[0]
     const listener = race.track.sample(p.distance, p.offset)
     this.drivetrain(dt, p, t)
-    this.chassis(dt, p, t, race.track, tunnel)
+    this.chassis(dt, p, t, race.track, tunnel, race.specs?.[0]?.base)
     this.wreckAudio(p, 0, t, true)
     this.traffic(dt, race, listener, t)
     this.acoustics(race.track, p, tunnel, t)

@@ -77,7 +77,8 @@ export function suspension(root,body,wheels,R,low,finish,spokes){
     body.rotation.x=clamp((rl+rr-fl-fr)*.5/wheelbase,-.055,.055)
     body.rotation.z=clamp((fl+rl-fr-rr)*.25/halfTrack,-.057,.057)
     body.updateMatrix()
-    const wheelBlur=clamp((speed-4)/18,0,1)
+    const wheelSpeed=speed*(state.wheelRate??1)
+    const wheelBlur=clamp((wheelSpeed-4)/18,0,1)
     if(blurMat)blurMat.opacity=wheelBlur*.9
     wheels.forEach((w,i)=>{
       const {hub,spin,frontWheel:front,side:s}=w
@@ -86,7 +87,7 @@ export function suspension(root,body,wheels,R,low,finish,spokes){
       const angle=state.tireAngle??steer*(drift?-.27:.31)
       const rotating=front?-angle/(1-.24*s*angle):0
       const axleRate=(1+s*rotating*.092)*(front?1:1+slip*.22)
-      spin.rotation.x=(spin.rotation.x-speed*dt*axleRate/radius)%(2*PI)
+      spin.rotation.x=(spin.rotation.x-wheelSpeed*dt*axleRate/radius)%(2*PI)
       if(w.blur)w.blur.visible=wheelBlur>.005
       // Inboard rear wheels on the Streamliner use short concealed arms.
       const pivot=track<.55?track*.4:.335,offset=track<.55?track*.24:.19

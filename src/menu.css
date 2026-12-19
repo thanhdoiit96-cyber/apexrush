@@ -1,8 +1,7 @@
 /* Garage framing is shared by the four menu pages. Leave the car draggable. */
 #home{
- --edge:4vw;--bar:clamp(64px,10vh,112px);--base:clamp(82px,14vh,156px);
- --glass:linear-gradient(120deg,#102737f5,#081621ef 68%);
- --label:clamp(10px,.78vw,15px);
+ --edge:clamp(24px,4vw,94px);--bar:clamp(72px,10vh,106px);--base:clamp(88px,13vh,146px);
+ --label:clamp(11px,.8vw,16px);
  background:linear-gradient(90deg,#02070df2 0%,#050c15d6 15%,transparent 43%),
  linear-gradient(#04070dc9,transparent 31%,transparent 73%,#030811e8);
 }
@@ -12,21 +11,21 @@
  display:flex;align-items:center
 }
 #home header,#home footer{position:absolute;inset-inline:0;padding-inline:var(--edge);gap:1.4vw}
-#home header{top:0;height:var(--bar);background:linear-gradient(105deg,#061720f7,#091926d9);border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}
+#home header{top:0;height:var(--bar);background:#08121ef5;border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}
 .logo{font:italic 900 clamp(16px,1.85vw,37px) var(--display);letter-spacing:-.065em}
 .logo i,.logo svg{color:var(--acid)}
 .logo svg{width:1.7em;height:1.05em;stroke:none;margin-right:.29em}
-#home nav{margin:auto;height:100%;gap:.48vw}
-#home nav button{position:relative;justify-content:center;gap:.56em;isolation:isolate;padding:0 1vw;height:100%;color:#c2c8d0;letter-spacing:.028em;font-size:clamp(10px,.83vw,16px)}
-#home nav button:before{content:"";position:absolute;inset:0;z-index:-1;transition:background .16s}
+#home nav{margin:auto;height:100%;gap:.32vw}
+#home nav button{position:relative;justify-content:center;gap:.56em;isolation:isolate;padding:0 1vw;height:58%;color:#b6c4d3;letter-spacing:.035em;font-size:clamp(11px,.86vw,16px)}
+#home nav button:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:var(--radius);transition:background .16s}
 #home nav button:hover{color:white}
 #home nav button:hover:before{background:#ffffff18}
 #home nav button[aria-pressed=true]{color:var(--acid)}
-#home nav button[aria-pressed=true]:before{background:linear-gradient(transparent,#45ffdc19);box-shadow:inset 0 -3px var(--acid)}
+#home nav button[aria-pressed=true]:before{background:#58f3cc19;box-shadow:inset 0 0 0 1px #58f3cc45}
 #home nav svg{width:1.45em;height:1.45em;stroke-linejoin:round}
 #wallet{gap:.63em;white-space:nowrap;font:bold italic clamp(13px,1.08vw,22px) var(--display);padding:0}
 #wallet:before{content:"";width:1.27em;height:1.27em;border:1px solid #f8d660;box-shadow:inset 0 0 0 2px #191608;border-radius:50%;background:linear-gradient(115deg,#fffa98,#ffa928)}
-#settings,#focusCar{width:clamp(34px,3vw,54px);height:clamp(34px,3vw,54px);border:1px solid var(--line);border-radius:4px;display:grid;place-items:center;background:#0c121daa}
+#settings,#focusCar{width:clamp(34px,3vw,54px);height:clamp(34px,3vw,54px);border:1px solid var(--line);display:grid;place-items:center;background:#162634}
 #settings svg,#focusCar svg{width:60%;height:60%}
 #focusCar{position:absolute;top:calc(var(--bar) + 3vh);right:var(--edge)}
 #home.show-car{background:none}
@@ -38,13 +37,13 @@
  width:min(32vw,590px);max-height:calc(98vh - var(--bar) - var(--base));overflow:auto;
  pointer-events:auto;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#b1c0cd64 transparent
 }
-#home #quick{width:min(25vw,45vh,480px);overflow:visible}
+#home #quick{width:min(28vw,52vh,510px);overflow:visible}
 .series{font-size:var(--label);letter-spacing:.2em;color:#e6ebef}
 .series b{width:2.25em;height:1em;background:repeating-linear-gradient(90deg,var(--acid) 0 20%,transparent 20% 35%);transform:skewX(-24deg);margin-left:.25em}
 .series em{margin-left:auto;font:italic 800 1.18em var(--display);letter-spacing:.065em;white-space:nowrap}
 #city{font-size:min(5.7vw,10vh,114px);line-height:1.12;letter-spacing:-.06em;margin:.095em 0 .19em -.038em}
 .tour,.circuit{position:relative;isolation:isolate;text-align:left;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;overflow:hidden;background:#111a23}
-.tour{width:100%;aspect-ratio:2.06;padding:5%;border:1px solid #ffffff59;clip-path:polygon(0 0,94% 0,100% 12%,100% 100%,0 100%)}
+.tour{width:100%;aspect-ratio:1.94;padding:5%;border:1px solid #b5cee44d}
 .tour img,.circuit img,.tour:before,.circuit:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .4s}
 .tour:before,.circuit:before{content:"";z-index:-1;background:linear-gradient(0deg,#030916fa,transparent 76%),linear-gradient(-90deg,#030915a1,transparent 50%)}
 .tour:hover img,.circuit:hover img{transform:scale(1.07)}
@@ -64,7 +63,7 @@
 #dots button{flex:1;transform:skewX(-21deg);padding:13px 0}
 #dots button:after{display:block;content:"";height:4px;background:#ffffff40}
 #dots button[aria-pressed=true]:after,#dots button:hover:after{background:var(--acid)}
-#home footer{bottom:0;height:var(--base);background:linear-gradient(0deg,#060910ed,#06091077);border-top:1px solid var(--line)}
+#home footer{bottom:0;height:var(--base);background:#08121eef;backdrop-filter:blur(14px);border-top:1px solid var(--line)}
 #carselect{display:grid;align-items:center;grid-template-columns:auto 1fr auto;gap:.23em 1.22vw;text-align:left;padding:0}
 #carselect svg{width:3.3vw;height:auto;grid-row:1/3;stroke:var(--acid);stroke-linejoin:round}
 #carselect .eyebrow{color:#bcc4ce;font-size:var(--label);letter-spacing:.16em}
@@ -72,19 +71,25 @@
 #carselect i{font:28px var(--ui);grid-area:1/3/3/4}
 #hint{color:#ced5de;font-size:var(--label);gap:8px;margin-left:auto;margin-right:1.1vw}
 #hint svg{width:2.1em;height:1.58em}
-#inspect{border:1px solid #a3b3c190;background:#0b111b95;padding:1.17em 1.34em;font-size:var(--label);text-transform:uppercase;letter-spacing:.06em;font-weight:750;white-space:nowrap;transform:skewX(-9deg)}
-#go{width:23vw;min-width:0;min-height:0;height:61%;padding:0 2.1vw 0 3vw;gap:1vw;font:italic 900 clamp(15px,1.47vw,32px) var(--display);letter-spacing:-.035em;clip-path:polygon(0 0,100% 0,100% 76%,95% 100%,0 100%);isolation:isolate}
-#go:not(.locked){background:var(--start);color:#140f12}
-#go:not(.locked):hover{background:#ffa784}
+#inspect{border:1px solid #a3b3c190;background:#0b111b95;padding:1.17em 1.34em;font-size:var(--label);text-transform:uppercase;letter-spacing:.06em;font-weight:750;white-space:nowrap}
+#go{width:23vw;min-width:0;min-height:0;height:61%;padding:0 2.1vw 0 3vw;gap:1vw;font:italic 900 clamp(15px,1.47vw,32px) var(--display);letter-spacing:-.035em;isolation:isolate}
+#go:not(.locked){background:var(--start);color:#031c1d;box-shadow:0 4px 26px #25efb91c,inset 0 1px #ddfff9}
+#go:not(.locked):hover{background:#a5ffe6}
 #go:not(.locked):after{position:absolute;content:"";inset:0 3% 0 auto;width:35%;z-index:-1;background:repeating-conic-gradient(#19210026 0 25%,transparent 0 50%) 0 0/1.25em 1.25em;mask-image:linear-gradient(90deg,transparent,#000);transform:skew(-13deg)}
 #go svg{width:1.5em;height:1.2em;stroke-width:4;stroke-linecap:butt}
 #go{position:relative;white-space:nowrap}
-#go.locked:after{content:"Mở khóa xe";font-size:.94em}
+#go.locked{padding:0 .65em;gap:.7em}
+#go.locked span{display:grid;gap:.2em;text-align:left;font:750 clamp(9px,.82vw,16px)/1 var(--ui);letter-spacing:.06em}
+#go.locked b{color:#fff;font:italic 900 clamp(15px,1.45vw,30px)/1 var(--display);letter-spacing:0;font-variant-numeric:tabular-nums}
+@media(max-height:550px){
+ #go.locked b{font-size:14px}
+ #go.locked span{font-size:9px}
+}
 #views{display:flex;position:absolute;left:68%;transform:translateX(-50%);top:calc(var(--bar) + 3vh);background:#050a11db;border:1px solid var(--line)}
 #views button,.garageTabs button{font:700 var(--label) var(--ui);letter-spacing:.06em;text-transform:uppercase;padding:1em 1.42em;white-space:nowrap}
 #views button[aria-pressed=true],.garageTabs button[aria-pressed=true]{color:var(--acid);background:#50efd81c;box-shadow:inset 0 -2px var(--acid)}
 #tuning[hidden]~#views,#home.in-cabin :is(section,#views){display:none}
-#home section:not(#quick),#dialog,#online{background:var(--glass);backdrop-filter:blur(18px);box-shadow:0 16px 52px #0004;border:1px solid #c9d6e238;border-top:2px solid var(--acid)}
+#home section:not(#quick),#dialog,#online{background:var(--glass);backdrop-filter:blur(18px);box-shadow:0 16px 52px #0004;border:1px solid #c9d6e236;border-radius:14px}
 #home section:not(#quick){padding:clamp(14px,1.52vw,30px)}
 .ratings{margin:2vh 0}
 .ratings div{flex:1}
@@ -95,8 +100,13 @@
 #tuning .row{padding:.93vh 0;border-top-color:#f1f5ff17}
 #tuning .options button:not(.chip){background:#ffffff05;border-color:#ffffff2e;padding:.5em .68em}
 #tuning .options button.on:not(.chip){background:#50efd81a;border-color:#50efd881;color:var(--acid)}
-#tuning .car-credit{display:block;color:#c1cad7;font:600 clamp(10px,.79vw,14px) var(--ui);margin-top:9px;text-decoration:none}
-#tuning .car-credit:is(:hover,:focus-visible){color:var(--acid);text-decoration:underline}
+#tuning .car-credit{
+ display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;
+ border:1px solid var(--line);border-radius:50%;color:#c1cad7;background:transparent;
+ font:italic 700 17px/1 Georgia,serif;text-transform:none;letter-spacing:0
+}
+#tuning .car-credit:is(:hover,:focus-visible){color:var(--acid);border-color:currentColor}
+#dialog a{color:var(--acid);text-underline-offset:.2em}
 #tuning .chip{width:clamp(18px,1.65vw,32px);background:linear-gradient(160deg,#ffffffb3,transparent 47%,#0006),var(--swatch);box-shadow:inset 0 -1px 2px #0006}
 #tracks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1vh}
 #tracks .series{grid-column:1/-1;margin-bottom:1.25vh}
@@ -109,7 +119,7 @@
 #contracts .contract{padding:1.4vh 0}
 @media(prefers-reduced-motion:no-preference){
  #home section:not([hidden]){animation:open-panel .22s ease-out}
- @keyframes open-panel{from{opacity:0;translate:-1.2vw}}
+ @keyframes open-panel{from{opacity:.25}}
 }
 @media(max-width:1100px),(max-height:600px){
  #home{--edge:3vw;--bar:clamp(48px,10vh,66px);--base:clamp(58px,14vh,92px)}
@@ -151,7 +161,7 @@
  #home{--bar:84px;--base:92px;--edge:4vw}
  #home header{align-items:center;padding-bottom:40px;gap:12px}
  #home nav{position:absolute;bottom:0;left:var(--edge);right:var(--edge);height:37px;justify-content:space-between}
- #home nav button{padding:0 .4vw;font-size:clamp(7px,2.18vw,12px);letter-spacing:0}
+ #home nav button{height:88%;padding:0 .8vw;font-size:clamp(7px,2.18vw,12px);letter-spacing:0}
  #home nav button svg,#hint,#carselect svg{display:none}
  #settings{width:30px;height:30px}
  #home header .logo{font-size:17px;margin-right:auto}

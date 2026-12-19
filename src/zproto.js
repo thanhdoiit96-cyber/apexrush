@@ -8,5 +8,5 @@ export const zproto={
  tires:[[.271601,.37253,.282221],[.271601,.37253,.282221]],
  color:'#ffce00',caliper:'#eb2432',rim:'#514c47',spokes:10,sound:4,
  ports:[[-.485,.323],[.485,.323]],tipInset:.01,
- speed:78,accel:82,handling:94,gears:[0,.205,.338,.485,.674,.9,1.226]
+ speed:54,accel:53,handling:67,gears:[0,.205,.338,.485,.674,.9,1.226]
 }

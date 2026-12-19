@@ -1,0 +1,171 @@
+/* Shared alignment and control states for the showroom and dialogs. */
+:root{--inset:clamp(16px,1.65vw,30px);--raised:#172938;--well:#07121e;--muted:#b3c4d4}
+#home .series{color:#cedae5}
+#home section:not(#quick),#home #tuning,#collection,#dialog,#online{border-radius:14px}
+#collection{background:var(--glass)}
+#home #quick{padding:var(--inset);background:linear-gradient(140deg,#142737ed,#07131fe6);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 48px #02091144}
+#city{margin:.16em 0 .24em;line-height:1;font-size:min(5.15vw,9.5vh,94px)}
+#quick .facts{margin:0;padding-block:clamp(14px,2.6vh,28px)}
+#quick .facts small{display:block;letter-spacing:.055em;margin-bottom:.32em}
+#quick .switch{gap:12px;border-top:1px solid var(--line);padding-top:clamp(10px,1.8vh,22px)}
+#dots button{transform:none}
+#dots button:after{border-radius:2px}
+#home .switch>button,#home .choose button,#inspect,.secondary{background:var(--raised);border-color:#bbd8f036}
+#home .switch>button:hover,#home .choose button:hover,#inspect:hover,.secondary:hover{background:#1a3643;border-color:var(--acid)}
+#home #views,.garageTabs,.filters{padding:4px;gap:4px;background:var(--well);border-radius:10px;border:1px solid var(--line)}
+#views button,.garageTabs button,.filters button{color:var(--muted);border-radius:6px}
+#views button[aria-pressed=true],.garageTabs button[aria-pressed=true],.filters button[aria-pressed=true]{background:#193c41;box-shadow:inset 0 0 0 1px #59f7d247;color:var(--acid)}
+#home .choose strong{line-height:1.22}
+#home :is(#pickCar,.choose button),#tuning .options button:not(.chip),#findCar,#online :is(select,input,.openRoom){border-radius:6px}
+#tuning .row label{color:#c3d2df}
+#home #tuning .options :is(button:not(.chip)){min-width:2.65em}
+#home .ratings i{border-radius:2px;mask:none}
+#home .ratings{font-variant-numeric:tabular-nums}
+#carselect{min-width:0}
+#carselect .eyebrow{font-size:var(--label);opacity:1}
+#carselect i{color:var(--acid)}
+#hint{font-weight:600;letter-spacing:.055em;color:var(--muted)}
+#go{overflow:hidden}
+#settings{border-radius:var(--radius)}
+#home.show-car #focusCar{right:var(--edge);top:4vh}
+#go.locked{color:var(--acid);background:#122b36;box-shadow:inset 0 0 0 1px #58f3cc80}
+#dialog,#online{touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#5b778b transparent}
+#dialog>.mixer{background:var(--well);border:1px solid var(--line);padding:14px;border-radius:10px;margin:14px 0 4px}
+#dialog:has(>.mixer){width:min(510px,95vw);padding:clamp(16px,3vh,30px)}
+#dialog>p{font-size:14px;line-height:1.5;color:var(--muted)}
+#dialog .secondary,#online .secondary{letter-spacing:.04em;font-size:13px}
+#dialog button,#online button{touch-action:manipulation}
+#overlay{background:#030811aa;backdrop-filter:blur(9px)}
+#dialog :focus-visible,#collection :focus-visible{outline:2px solid var(--acid);outline-offset:2px}
+#dialog .primary:focus-visible{outline:none}
+
+/* Settings use the actual instruments, frozen at the same telemetry sample. */
+#dialog:has(.settingsBody){width:min(770px,94vw);max-height:94dvh;padding:0;display:flex;flex-direction:column;overflow:hidden}
+.settingsBody{padding:var(--inset) var(--inset) 0;min-height:0;overflow:auto;scrollbar-width:thin;touch-action:pan-y}
+.settingsHead,.settingsColumns,.shortcuts,.hudChoices>div,.settingsHead label,.settingField{display:flex;align-items:center;gap:12px}
+.settingsHead{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:16px}
+.settingsHead h3{font-size:clamp(24px,2.25vw,35px);margin:0 0 5px}
+.settingsHead small,.shortcuts{font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;white-space:normal;font-weight:600}
+.settingsHead label,.settingField{font-size:13px;color:#d9e6ef;justify-content:space-between}
+.settingsHead select,.settingField select{background:var(--well);border:1px solid #b5daff42;border-radius:7px;min-width:130px;color:white;font-size:13px;padding:8px 10px}
+.settingsHead select{color:var(--acid)}
+.hudChoices{border:none;padding:0;min-width:0;margin:16px 0}
+.hudChoices legend,.mixerTitle b{font-size:12px;color:#d7e5f4;font-weight:700;letter-spacing:.09em;text-transform:uppercase}
+.hudChoices legend{padding:0;margin-bottom:10px}
+.instrumentOption{display:grid;position:relative;justify-items:center;flex:1;min-width:0;gap:6px;padding:10px;cursor:pointer;background:radial-gradient(ellipse at 50% 35%,#1b3245,#081523 88%);border:1px solid var(--line);border-radius:10px;font-size:13px}
+.instrumentOption input{position:absolute;top:10px;right:10px;accent-color:var(--acid);margin:0;width:16px;height:16px;cursor:pointer}
+.instrumentOption:has(:checked){border-color:var(--acid);color:var(--acid);background:radial-gradient(ellipse at 50% 30%,#16494c,#0c242e 88%)}
+.instrumentOption:has(:focus-visible){outline:2px solid white;outline-offset:2px}
+.instrumentOption:hover{border-color:#d9f7ff}
+.instrumentSample{display:grid;place-items:center;width:100%;height:clamp(76px,13.4vh,128px)}
+.instrumentSample svg{stroke:none;fill:initial;width:100%;height:100%;min-height:0;max-width:90%}
+.instrumentSample text{stroke:none}
+.instrumentSample :is([id$="-speed"],[id$="-gear"]){font-family:"Barlow Condensed",sans-serif;font-weight:800}
+.settingsColumns{align-items:stretch}
+.settingsColumns>*{flex:1;min-width:0;background:#081522a3;border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.raceFields,.mixer{display:flex;flex-direction:column;justify-content:space-between;gap:7px}
+.settingField select{width:51%;min-width:0}
+.settingsColumns .volumeLine{font-size:13px;gap:9px;min-height:30px}
+.volumeLine label{width:7.6em}
+.mixerTitle{margin:0 0 4px}
+.audioCredit{font-size:11px;align-self:flex-start}
+.songPicker{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;border-top:1px solid var(--line);padding-top:10px;font-size:13px}
+.songPicker a{justify-self:end}
+.songPicker select,.songPicker button{font-size:12px;border:1px solid #b5daff42;border-radius:7px;min-width:0;min-height:34px;padding:5px 7px;background:var(--well);color:white}
+#previewSong{color:var(--acid);min-width:82px;margin:0}
+.songPicker button[aria-pressed=true]{background:#153c3c;border-color:var(--acid)}
+.songPicker button:disabled{opacity:.45;cursor:default}
+@media(max-width:450px){
+ .songPicker select{grid-column:1/-1}
+ .songPicker a{grid-row:3;justify-self:start;align-self:center}
+}
+.shortcuts{padding:15px 0;flex-wrap:wrap;justify-content:space-between;gap:6px 10px;font-size:11px;line-height:1.5}
+.shortcuts b{color:var(--acid)}
+#dialog:has(.settingsBody)>.primary{width:auto;box-shadow:0 -8px 0 #091521;position:relative;flex:none;min-height:46px;margin:0 var(--inset) var(--inset);font-size:17px}
+#hud:not(.wrecked) #message:not(:empty):not(.hazard){
+ color:#f0fffc;background:#061522df;border-bottom:2px solid var(--acid);
+ border-radius:6px;padding:.22em .85em .28em;text-shadow:0 2px 5px #0008
+}
+#guide{background:#06111fbc;color:#e8f4ff;padding:.55em 1em;border-radius:6px}
+@media(min-width:851px) and (max-width:1160px){#guide{white-space:normal;width:40vw;line-height:1.6;bottom:0}}
+#meter[data-hud="compact"]{width:clamp(175px,min(19vw,31vh),400px)}
+#meter[data-hud="digital"]{width:clamp(238px,min(26vw,48vh),520px)}
+
+@media(max-width:1100px),(max-height:600px){
+ #home #quick{padding:13px;width:min(31vw,59vh)}
+ #quick .facts{padding-block:12px}
+ #quick .switch{padding-top:9px;gap:8px}
+ #home nav button{font-size:clamp(9px,1vw,11px)}
+ #home .series{letter-spacing:.1em}
+ #home #tuning .ratings{font-size:9px}
+}
+@media(max-width:930px) and (orientation:landscape),(max-height:500px){
+ #home #quick{padding:10px;width:min(32vw,65vh)}
+ #home .series{font-size:9px}
+ #quick .facts{padding-block:8px}
+ #quick .switch{padding-top:6px}
+ #home .tour{max-height:25vh}
+ #city{font-size:min(6vw,8.3vh)}
+ #home nav button{height:73%}
+ #home #tuning .options :is(button:not(.chip)){min-width:0}
+ #home .ratings{gap:5px}
+ #home .ratings div{font-size:8px}
+ #home #views,.garageTabs{padding:2px;gap:2px}
+ #meter[data-hud="compact"]{width:min(22vw,37vh)}
+ #meter[data-hud="digital"]{width:min(34vw,60vh)}
+}
+@media(max-width:720px){
+ .settingsHead{gap:8px;align-items:flex-start}
+ .settingsHead label{align-items:flex-start;flex-direction:column;gap:4px;font-size:11px}
+ .settingsHead select{min-width:0;width:114px}
+ .settingsHead small{display:block;font-size:10px;line-height:1.55;text-wrap:balance}
+ .settingsColumns{flex-direction:column}
+ .settingsColumns>*{padding:10px 12px}
+ .instrumentOption{font-size:clamp(9px,2.6vw,13px);padding:6px 2px;gap:2px}
+ .instrumentOption input{top:5px;right:5px;width:12px;height:12px}
+ .instrumentSample{height:clamp(60px,17vw,88px);margin-top:9px}
+ .hudChoices>div{gap:6px}
+ .shortcuts{justify-content:flex-start}
+ .settingField select{width:55%}
+}
+@media(orientation:portrait),(max-width:690px){
+ #home nav button{font-size:clamp(7.5px,2.16vw,12px);height:88%;padding:0 .82vw}
+ #home #quick{width:92vw}
+ #home .series{letter-spacing:.07em}
+}
+@media(orientation:portrait){
+ #home #quick{padding:12px;grid-template-columns:48% 48%}
+ #home:has(#quick:not([hidden])):not(.show-car) #focusCar{top:calc(var(--bar) + 24px);right:calc(var(--edge) + 10px)}
+ #city{font-size:min(8.5vw,5.2vh);margin:.1em 0}
+ #quick .facts{gap:9px 4px;padding:0}
+ #quick .facts small{margin-bottom:0}
+ #quick .switch{margin-top:3px;padding-top:7px}
+ #home .tour{min-height:0}
+ #meter[data-hud="compact"]{width:min(38vw,25vh)}
+ #meter[data-hud="digital"]{width:55vw}
+}
+@media(orientation:portrait) and (max-height:680px){
+ #home #quick{padding:8px}
+ #home:has(#quick:not([hidden])):not(.show-car) #focusCar{top:calc(var(--bar) + 13px)}
+ #city{font-size:7vw}
+ #quick .facts{gap:4px}
+}
+@media(orientation:landscape) and (max-width:690px){
+ #home #quick{width:36vw;max-height:calc(100vh - var(--bar) - var(--base) - 10px);overflow:auto}
+ #home nav button{font-size:10px}
+ #home .tour{max-height:20vh}
+}
+@media(max-height:540px) and (orientation:landscape){
+ .settingsHead{padding-bottom:8px}
+ .settingsHead h3{font-size:21px;margin-bottom:0}
+ .hudChoices{margin-block:10px}
+ .hudChoices legend{margin-bottom:6px}
+ .instrumentOption{padding:6px;gap:3px}
+ .instrumentSample{height:clamp(58px,16vh,84px)}
+ #dialog:has(.settingsBody)>.primary{min-height:38px;margin-block:8px}
+ .settingsColumns>*{padding:10px}
+ .settingsHead select,.settingField select{padding-block:6px}
+}
+@media(pointer:coarse) and (orientation:landscape){
+ #hud #meter,#hud #radar{bottom:calc(8vw + 5vh)}
+}

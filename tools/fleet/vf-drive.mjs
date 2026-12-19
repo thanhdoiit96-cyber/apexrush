@@ -19,14 +19,22 @@ try{
  const wait=(fn,arg)=>p.waitForFunction(fn,arg,{timeout:120000})
  await wait(()=>window.qa?.mode==='home')
  await p.evaluate(()=>{qa.settings.career.owned.fill(true);qa.settings.muted=true})
- for(const i of [15,14,13]){
+ for(const i of [15,14]){
   const spec=cars[i],track=[0,3,1][i-13]
   const shot=label=>p.screenshot({path:out+'/'+spec.key+'-'+label+(gl?'-gl':'')+'.jpg',quality:94})
   await p.click('[data-tab="1"]')
-  await p.click('#carPrev')
+  await p.keyboard.press('g')
+  await p.click('[data-car="'+i+'"]')
   await wait(name=>qa.model.root.name===name,spec.name)
   await p.waitForTimeout(450)
   await shot('garage')
+  await p.click('.car-credit')
+  assert.ok((await p.innerText('#dialog')).includes(spec.credit))
+  assert.deepEqual(await p.locator('#dialog a').evaluateAll(links=>links.map(a=>a.getAttribute('href'))),
+   ['https://creativecommons.org/licenses/by/4.0/','/modern-cars.txt'])
+  await shot('credits')
+  await p.click('#dialog button')
+  assert.ok(await p.locator('.car-credit:focus').count())
   await p.click('#inspect')
   await p.waitForTimeout(500)
   assert.equal(await p.innerText('#inspect').then(s=>s.toLowerCase()),'xem ngoại thất')

@@ -52,19 +52,24 @@ export async function prepareCar(spec,low=false,read){
 export function assemble(template,spec,root,body,low,options,materials){
   const wheels=[]
   const wing=new T.Group()
-  const hinge=spec.key==='zenith'?.84:spec.key==='kairo'?1.185:1.014
-  wing.position.set(0,hinge,spec.length/2-.19)
+  const hinge=spec.key==='p1gtr'?.965:1.014
+  wing.position.set(0,hinge,spec.key==='p1gtr'?1.987:spec.length/2-.19)
   wing.name='Rear aerofoil'
   const {key,tires,tracks,axles}=spec
-  const active=key==='vortex'||key==='zenith'
+  const active=key==='p1gtr'
   wing.visible=active||!!options.spoiler
   body.add(wing)
   const supports=new T.Group()
   supports.visible=wing.visible
   supports.position.y=.79
   body.add(supports)
+  const cover=new T.Group()
+  if(key==='sto'&&!low){
+    cover.name='Inspection canopy'
+    body.add(cover)
+  }
   const doors={}
-  if(key==='vortex')for(const side of [-1,1]){
+  if(key==='p1gtr')for(const side of [-1,1]){
     const door=new T.Group()
     door.position.set(.684*side,.729,-.819)
     door.name=side<0?'Butterfly L':'Butterfly R'
@@ -75,6 +80,8 @@ export function assemble(template,spec,root,body,low,options,materials){
   const cabin=new T.Group(),handwheel=new T.Group()
   if(spec.suv&&!low){
     cabin.name='Passenger cell'
+    // Move the driver, instruments and seats together to clear the VF 9's high cowl.
+    if(key==='vf9')cabin.position.y=.127
     handwheel.name='Steering wheel'
     handwheel.position.set(-.405,.949,-.443)
     handwheel.rotation.order='XYZ'
@@ -103,7 +110,7 @@ export function assemble(template,spec,root,body,low,options,materials){
     if(finish.startsWith('Stripe')&&!options.livery&&!solid)return
     if(part==='Flares'&&options.kit===false)return
     const geo=mesh.geometry.clone()
-    let parent=body
+    let parent=part==='Cover'&&!low?cover:body
     const wheel=hubs[part.slice(-2)]
     if(wheel){
       parent=part.startsWith('Wheel')?wheel.spin:wheel.hub
@@ -128,12 +135,13 @@ export function assemble(template,spec,root,body,low,options,materials){
         uv.setXY(i,x+.63*z,y-.59*z+.17*x)
       }
     }else if(mesh.userData.texture&&mesh.material.map)mat.map=mesh.material.map
+    if(mesh.userData.texture&&(finish==='White'||finish==='Red'))mat.emissiveMap=mat.map
     const lens=finish==='Lens'||finish==='TailLens'
     if(lens){
       mat.depthWrite=false
       mat.forceSinglePass=true
     }
-    if(spec.imported||spec.suv||spec.key==='turbo992')mat.side=T.DoubleSide
+    if(spec.imported||spec.suv)mat.side=T.DoubleSide
     const piece=new T.Mesh(geo,mat)
     piece.name=part==='Wing'?'Aerofoil '+finish:part==='Support'||part.startsWith('Door')?part+' '+finish:mat.name
     piece.castShadow=finish!=='Glass'&&!lens
@@ -147,17 +155,17 @@ export function assemble(template,spec,root,body,low,options,materials){
       door.position.x=sign*(.684+.115*amount)
     }
   }
-  return {wheels,openDoors:key==='vortex'?openDoors:null,actuate(dt,state){
+  return {wheels,openDoors:key==='p1gtr'?openDoors:null,actuate(dt,state){
     if(handwheel.parent){
       const angle=state.tireAngle??(state.steer||0)*(state.drift?-.27:.31)
       handwheel.rotation.z=-angle*7.5
     }
-    if(!active&&key!=='kairo')return
+    if(!active)return
     const lift=T.MathUtils.smoothstep(state.speed||0,28,62)
-    const deploy=active?Math.max(lift,state.brake?1:0):0
-    wing.position.y=T.MathUtils.damp(wing.position.y,hinge+deploy*.053,9,dt)
+    const deploy=Math.max(lift,state.brake?1:0)
+    wing.position.y=T.MathUtils.damp(wing.position.y,hinge+(key==='p1gtr'?0:deploy*.053),9,dt)
     supports.scale.y=1+(wing.position.y-hinge)/.238
-    wing.rotation.x=T.MathUtils.damp(wing.rotation.x,key==='kairo'?-.11:-deploy*(state.brake?.36:.13),9,dt)
+    wing.rotation.x=T.MathUtils.damp(wing.rotation.x,-deploy*(state.brake?.36:.13),9,dt)
   }}
 }
 

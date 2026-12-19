@@ -1,6 +1,7 @@
 // Build-time loading only. The game uses the existing Meshopt decoder.
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import draco from 'draco3dgltf'
 import {readFile,writeFile,mkdir} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
@@ -38,8 +39,8 @@ async function dracoLoader(){
   }
  }
 }
-export async function readModel({file,url,sha256}){
- const path=new URL(file+'.glb',dir)
+export async function readModel({file,url,sha256,local}){
+ const path=local??new URL(file+'.glb',dir)
  const data=await readFile(path).catch(async err=>{
   if(err.code!=='ENOENT'||!url)throw err
   const res=await fetch(url)
@@ -62,9 +63,22 @@ export async function readModel({file,url,sha256}){
  const blob=URL.createObjectURL(new Blob([data.subarray(end+8)]))
  doc.buffers[0].uri=blob
  try{
-  const loader=new GLTFLoader()
+  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   if(doc.extensionsUsed?.includes('KHR_draco_mesh_compression'))loader.setDRACOLoader(await dracoLoader())
   const {scene}=await loader.parseAsync(doc,'')
+  // Expand quantized attributes before applying world transforms. Writing
+  // metre coordinates back into normalized shorts clips them to [-1,1].
+  if(doc.extensionsUsed?.includes('KHR_mesh_quantization'))scene.traverse(o=>{
+   if(!o.isMesh)return
+   const g=o.geometry
+   for(const key of ['position','normal','uv']){
+    const a=g.attributes[key]
+    if(!a||a.array instanceof Float32Array&&!a.isInterleavedBufferAttribute)continue
+    const data=new Float32Array(a.count*a.itemSize)
+    for(let i=0;i<a.count;i++)for(let j=0;j<a.itemSize;j++)data[i*a.itemSize+j]=a.getComponent(i,j)
+    g.setAttribute(key,new T.BufferAttribute(data,a.itemSize))
+   }
+  })
   scene.updateMatrixWorld(true)
   return {scene,materials,image,credit:doc.asset.extras}
  }finally{URL.revokeObjectURL(blob)}

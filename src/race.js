@@ -18,7 +18,7 @@ function cutFactor(fork,d,bend) {
 function newCar(i,track) {
   return {
     ...instruments(),id:i, name:names[i], rank:6-i, distance:i*5.5, offset:lanes[i]*track.width*.5,
-    speed:0, steer:0, brake:false, nitro:false, drift:false, damage:0, landing:0,
+    speed:0, steer:0, railRub:0, collision:null, brake:false, nitro:false, drift:false, damage:0, landing:0,
     height:0, roll:0, yaw:0, pitch:0, boost:.68, finishTime:null, finished:false,
     lap:1, checkpoint:0, hit:0, jump:false, branch:false, airTime:0, driftTime:0,
     lateral:0, vertical:0, rotation:0, flight:0, recovery:0, gate:0, ramp:null,
@@ -196,8 +196,9 @@ export class Race {
       nitro:c.boost>.13&&peak<.0046&&c.speed>47&&!c.branch&&(attack||Math.sin(d*.022+id)>.51)}
   }
 
-  impact(c,amount,side=0,speed=amount*20,applyDrag=true) {
+  impact(c,amount,side=0,speed=amount*20,applyDrag=true,kind='body') {
     if(c.recovery>0||c.hit>=.28)return
+    c.collision={kind,side,speed,time:this.time}
     c.hit=clamp(amount,.36,1)
     c.impactSide=side
     c.impactSpeed=Math.max(0,speed)
@@ -213,6 +214,8 @@ export class Race {
     const human=c.id===0
     const cmd=human?input:this.driveAI(c,d,bend,fork,dt)
     c.hit=Math.max(0,c.hit-dt*1.9)
+    c.railRub=damp(c.railRub,0,14,dt)
+    if(c.collision&&this.time-c.collision.time>.2)c.collision=null
     c.landing=Math.max(0,c.landing-dt*3.6)
     c.recovery=Math.max(0,c.recovery-dt)
     if(!c.hit)c.impactSpeed=0
@@ -237,7 +240,7 @@ export class Race {
       }
       if (c.branch) {
         if(center!==0) c.offset+=shift-center
-        if (next>=(fork.start+fork.end)/2 && Math.abs(shift)<t.width*.37) {
+        if (next>=(fork.start+fork.end)/2 && Math.abs(shift)<t.width*.37 && (Math.abs(c.offset)<=t.width/2-.99 || next>=fork.end)) {
           c.branch=false
           c.fork=null
           c.score+=fork.type==='charge'?375:250
@@ -259,7 +262,8 @@ export class Race {
         this.wreckCar(c,side,(normal+c.speed*.12)/27,pushed?c.shove.source:null,normal)
         return
       }
-      if(normal>1.5)this.impact(c,.30+normal*.055,side,normal)
+      if(!c.jump)c.railRub=side*clamp(.36+normal*.11+c.steer*side*.38,0,1)
+      if(normal>1.5)this.impact(c,.30+normal*.055,side,normal,true,'rail')
       c.lateral=-side*Math.abs(c.lateral)*.38
       c.speed=Math.max(0,c.speed-dt*(c.speed*.58))
     }
@@ -334,6 +338,7 @@ export class Race {
       c.jump=false
       c.stunt=false
       c.height=c.roll=c.pitch=c.vertical=0
+      c.landingSpeed=Math.max(0,-c.vertical-relativeGrade*c.speed)
       c.landing=1
       if(!coasting){
         c.boost=Math.min(1,c.boost+(c.rotation?.25:.09))
@@ -411,10 +416,12 @@ export class Race {
         if(b.finished || b.wreck || b.recovery>0 || Math.abs(a.height-b.height)>1.2) continue
         const ahead=wrap(a.distance-b.distance+t.length*.5,t.length)-t.length*.5
         const dx=a.offset-b.offset
-        if(Math.abs(ahead)>4.4 || Math.abs(dx)>1.95) continue
+        const sa=this.specs[a.id],sb=this.specs[b.id]
+        const length=(sa.contactLength+sb.contactLength)*.5,width=(sa.contactWidth+sb.contactWidth)*.5
+        if(Math.abs(ahead)>length || Math.abs(dx)>width) continue
         const side=dx>0?1:-1
         const back=ahead>0?b:a, front=back===b?a:b
-        if (Math.abs(ahead)>3.15 && Math.abs(dx)<1.45) {
+        if (Math.abs(ahead)>length-1.25 && Math.abs(dx)<width-.5) {
           const impact=back.speed-front.speed
           if (impact>0) {
             const ma=this.specs[back.id].mass,mb=this.specs[front.id].mass
@@ -427,13 +434,17 @@ export class Race {
               else this.impact(back,.39,0,impact)
               continue
             }
-            if(impact>5)this.impact(back,impact*.025,0,impact)
+            if(impact>5){
+              this.impact(back,impact*.025,0,impact)
+              // The struck driver hears the rear panel without a second impulse.
+              front.collision={kind:'rear',side:0,speed:transfer,time:this.time}
+            }
             front.speed=Math.min(102,front.speed+transfer)
             back.speed=Math.max(0,front.speed-.6)
           }
-          back.distance=Math.max(back.gate,back.distance-(4.4-Math.abs(ahead)))
+          back.distance=Math.max(back.gate,back.distance-(length-Math.abs(ahead)))
         } else {
-          const push=(1.95-Math.abs(dx))*.51
+          const push=(width-Math.abs(dx))*.51
           const relative=(b.lateral-a.lateral)*side
           const attacker=-a.lateral*side+(a.nitro?4:0)>b.lateral*side+(b.nitro?4:0)?a:b
           const victim=attacker===a?b:a

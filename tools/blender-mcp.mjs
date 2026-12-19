@@ -1,6 +1,6 @@
 import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
-import {readFileSync,writeFileSync} from 'node:fs'
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 const child=spawn(process.env.UVX||'uvx',['mcp-for-blender'],{env:{...process.env,DISABLE_TELEMETRY:'true'},stdio:['pipe','pipe','inherit'],windowsHide:true})
 const pending=new Map()
@@ -31,5 +31,6 @@ try {
  const result=await call(execute.name,{code})
  console.log(JSON.stringify(result).slice(-1400))
  if(!JSON.stringify(result).includes('APEX_GATE'))throw Error('Gate export failed')
+ mkdirSync('evidence',{recursive:true})
  writeFileSync('evidence/blender.json',JSON.stringify({server:init.result.serverInfo,tool:execute.name,result:result.result.content},null,2))
 }finally{clearTimeout(watchdog);child.stdin.end()}

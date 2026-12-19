@@ -2,6 +2,9 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {cars} from '../src/cars.js'
+import {engineSound} from '../src/engineSound.js'
+import {cylinders} from '../src/audio-design.js'
+import {readFile} from 'node:fs/promises'
 import {exhaustJets} from '../src/nitro.js'
 import {Race} from '../src/race.js'
 import {createTrack} from '../src/tracks.js'
@@ -24,8 +27,29 @@ test('all combustion cars progress through the ratios, EVs have a single reducti
    if(p.gear===2)firstShift??=p.speed*3.6
    assert.ok(p.rpm>=0&&p.rpm<=8500)
   }
-  assert.deepEqual([...gears],electric?[1]:stats.key==='zproto'?[1,2,3,4,5,6]:['turbo992','m4g82','revuelto','c8','supra'].includes(stats.key)?[1,2,3,4,5,6,7,8]:[1,2,3,4,5,6,7],stats.name)
+  assert.deepEqual([...gears],electric?[1]:['zproto','gtr20'].includes(stats.key)?[1,2,3,4,5,6]:['m4g82','revuelto','c8','supra','challenger','luxa'].includes(stats.key)?[1,2,3,4,5,6,7,8]:[1,2,3,4,5,6,7],stats.name)
   if(!electric)assert.ok(firstShift>45&&firstShift<65)
+ }
+})
+
+test('all garage engines have a matching voice and both recording loops ship locally',async()=>{
+ const counts={i4:4,i6:6,flat6:6,v6:6,muscle:8,v8:8,v10:10,v12:12,ev:0}
+ const voices=cars.map(engineSound)
+ assert.deepEqual(new Set(voices.map(s=>s.family)),new Set(Object.keys(counts)))
+ for(const [i,s] of voices.entries()){
+  assert.equal(cylinders[s.wave],counts[s.family],cars[i].name)
+  assert.equal(s.electric,cars[i].type==='Electric')
+  assert.equal(!!s.sample,!s.electric)
+ }
+ assert.equal(voices[2].blower,true)
+ assert.equal(voices[16].family,'flat6')
+ assert.equal(voices[23].family,'i6')
+ for(const sample of new Set(voices.map(s=>s.sample).filter(Boolean))){
+  const wav=await readFile(new URL('../public/audio/'+sample+'.wav',import.meta.url))
+  assert.equal(wav.toString('ascii',0,4),'RIFF')
+  assert.equal(wav.readUInt32LE(24),24000)
+  assert.equal(wav.readUInt32LE(40),wav.length-44)
+  assert.ok(wav.length>28000)
  }
 })
 

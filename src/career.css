@@ -9,8 +9,12 @@
 .buy:disabled{cursor:default;color:#c0cdda;background:#0c1522d9}
 .buy:disabled em{color:#98a9be}
 .buy:not(:disabled):hover,.buy:not(:disabled):focus-visible{border-color:var(--acid);background:#293333}
-.buy.prize{border-left:3px solid #efa24c;background:linear-gradient(95deg,#452919e8,#16181eeb)}
-.buy.prize b{color:#ffc472}
+.buy em{white-space:nowrap;font-variant-numeric:tabular-nums}
+.quote{padding:0 16px;background:var(--well);border-radius:8px;margin:14px 0}
+.quote p{display:flex;align-items:center;justify-content:space-between;gap:.5em;padding:12px 0;margin:0;color:var(--muted)}
+.quote p+p{border-top:1px solid var(--line)}
+.quote b{font-variant-numeric:tabular-nums;white-space:nowrap;color:white}
+.quote p:last-child b{color:var(--acid)}
 #goals{top:14.5%;right:4vw;min-width:clamp(148px,13vw,234px);text-align:right;background:linear-gradient(90deg,transparent,#010917a6);padding:.35em .65em .35em 1.65em;border-right:2px solid #ffffff57;font-size:clamp(11px,.89vw,16px);line-height:1.62;font-variant-numeric:tabular-nums}
 #goals div{display:flex;justify-content:space-between;gap:1.12em}
 #goals span{text-transform:uppercase;font-weight:bold;font-size:.86em;opacity:.87}

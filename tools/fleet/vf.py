@@ -41,7 +41,7 @@ def material(name,code,metal,rough,coat=0,glow=0):
     return mat
 
 def make(n,low=False):
-    spec=json.loads((ROOT/'src/vinfast.json').read_text(encoding='utf8'))[n-7]
+    spec=json.loads((ROOT/'tools/fleet/sources/v-line/vinfast.json').read_text(encoding='utf8'))[n-8]
     sc=bpy.data.scenes.new('Apex • VF '+str(n)+(' • LOD' if low else ' • Studio'))
     bpy.context.window.scene=sc
     sc.unit_settings.system=enum(sc.unit_settings,'system','METRIC')
@@ -677,7 +677,7 @@ def save(n,low=False,glb=True):
     folder=OUT/('VF'+str(n))
     folder.mkdir(parents=True,exist_ok=True)
     if glb:
-        path=ROOT/'public/fleet'/('vf'+str(n)+('-low' if low else '')+'.glb')
+        path=ROOT/'tools/fleet/sources/v-line'/('vf'+str(n)+('-low' if low else '')+'.glb')
         result=bpy.ops.export_scene.gltf(filepath=str(path),use_active_scene=True,
             export_animations=False,export_extras=True,export_cameras=False,export_lights=False)
         if 'FINISHED' not in result:raise RuntimeError(result)
@@ -703,7 +703,7 @@ def render(sc,ids,size=1440,samples=18):
 
 if __name__=='__main__':
     args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
-    for n in [7,8,9]:
+    for n in [8,9]:
         if 'build' in args:save(n,True)
         scene=save(n,False,'build' in args)
         if 'render' in args:render(scene,range(len(NAMES)))

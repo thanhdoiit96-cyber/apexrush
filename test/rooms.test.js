@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {profile} from '../src/profile.js'
-import {purchase} from '../src/career.js'
+import {purchase,prices} from '../src/career.js'
 import {localBackend} from '../tools/cloudflare-local.mjs'
 
 test('D1 login, rooms, socket tickets and race results on workerd',async t=>{
@@ -35,7 +35,7 @@ test('D1 login, rooms, socket tickets and race results on workerd',async t=>{
   }
  }
  assert.equal((await call(1,'create',options)).error,'car_locked')
- const data=profile({nickname:'Hải Đăng',car:15,career:{balance:2200,races:4}})
+ const data=profile({nickname:'Hải Đăng',car:15,career:{balance:prices[15],races:32}})
  for(let n=1;n<=5;n++){
   const owner=users[n]
   const save=(revision,profile)=>call(n,'saveProfile',{owner,revision,profile})

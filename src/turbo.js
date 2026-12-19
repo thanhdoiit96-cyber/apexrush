@@ -8,6 +8,6 @@ export const turbo={
  tires:[[.255,.343,.254],[.315,.361,.267]],spokes:10,
  color:'#68704f',caliper:'#ffbb13',rim:'#e0e1e4',spoiler:true,
  ports:[[-.093,.212],[.093,.212]],sound:4,
- speed:94,accel:98,handling:92,dynamics:[1640,.39,.46,.68,1.03],
+ speed:75,accel:79,handling:75,dynamics:[1640,.39,.46,.68,1.03],
  gears:[0,.188,.284,.395,.51,.634,.77,.92,1.24]
 }

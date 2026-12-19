@@ -19,8 +19,8 @@ export function lineTunnels(group,track,tunnels){
   g.fillStyle='#151b22bc';g.fillRect(x,y,64,1.6);g.fillRect(x,y,1.75,32)
   g.fillStyle='#c8e9ee44';g.fillRect(x,y+2,64,1)
  }
- for(const x of [256,768]){
-  const spill=g.createRadialGradient(x,116,4,x,116,230)
+ for(const x of [0,256,512,768,1024]){
+  const spill=g.createRadialGradient(x,116,4,x,116,181)
   spill.addColorStop(0,'#ffffffbd');spill.addColorStop(.52,'#b1d4e633');spill.addColorStop(1,'#90b1c100')
   g.fillStyle=spill;g.fillRect(0,0,1024,512)
  }
@@ -42,7 +42,7 @@ export function lineTunnels(group,track,tunnels){
  }
  const tex=new T.CanvasTexture(c)
  tex.colorSpace=T.SRGBColorSpace;tex.wrapS=T.RepeatWrapping;tex.anisotropy=8
- const tiles=new T.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:0xffffff,emissiveIntensity:.41,bumpMap:tex,bumpScale:.009,roughness:.39,metalness:.19,side:T.DoubleSide})
+ const tiles=new T.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:0xffffff,emissiveIntensity:.145,bumpMap:tex,bumpScale:.009,roughness:.39,metalness:.19,side:T.DoubleSide})
  const roof=new T.MeshStandardMaterial({color:0x434c54,roughness:.54,metalness:.57,side:T.DoubleSide})
  const light=new T.MeshBasicMaterial({color:new T.Color(japan?.17:2.1,1.65,japan?2.7:.4),side:T.DoubleSide})
  const rows=new Map(),w=track.width/2+.78

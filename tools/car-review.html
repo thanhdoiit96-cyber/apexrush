@@ -59,7 +59,7 @@ window.review=async(i,v)=>{
   current.root.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
  }
  await prepareCar(cars[i])
- current=createCar(i,cars[i].key?{spoiler:cars[i].spoiler??(i===9||i===11||i===12),livery:cars[i].livery??(i===11)}:{color:['#ff5708','#2877ff','#005fc7','#f74','#7dea44','#d1dbdf','#cc3016','#ff5708'][i]})
+ current=createCar(i,cars[i].key?{spoiler:cars[i].spoiler??false,livery:cars[i].livery??false}:{color:['#ff5708','#2877ff','#005fc7','#f74','#7dea44','#d1dbdf','#cc3016','#ff5708'][i]})
  s.add(current.root)
  if(thumbnail){
   const h=cars[i].roof*.49

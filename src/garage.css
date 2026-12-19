@@ -12,6 +12,8 @@
  border:1px solid #50efd85e;border-radius:4px;color:var(--acid);font-size:inherit;text-transform:uppercase;
  font-weight:700;letter-spacing:.035em;background:#50efd810
 }
+/* Keep the picker anchored on cars without third-party credits. */
+#tuning .series:has(#pickCar:last-child)::after{content:"";flex:0 0 28px}
 #pickCar svg{width:1.35em;height:1.35em}
 #pickCar:hover{background:#50efd82e}
 #tuning .choose{height:clamp(42px,5.8vh,70px);margin:1.2vh 0}

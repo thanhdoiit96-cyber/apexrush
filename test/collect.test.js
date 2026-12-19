@@ -10,15 +10,15 @@ import {profile} from '../src/profile.js'
 const asset=async path=>new Uint8Array(await readFile(new URL('../public'+path,import.meta.url))).buffer
 const triangles=scene=>scene.children.reduce((n,m)=>n+m.geometry.index.count/3,0)
 
-test('Collect Cars appends five free vehicles to 18-slot saves',()=>{
- const before=profile({car:17,career:{balance:218,upgrades:{17:{grip:2}}}})
+test('Collect Cars appends five locked vehicles to 18-slot saves',()=>{
+ const before=profile({car:17,career:{balance:218,owned:{17:true},upgrades:{17:{grip:2}}}})
  before.career.upgrades.length=before.career.owned.length=18
  const saved=profile(before)
  assert.equal(saved.car,17)
  assert.equal(saved.career.upgrades[17].grip,2)
  assert.equal(saved.career.balance,218)
  assert.deepEqual(cars.slice(18,23),collectCars)
- assert.deepEqual(saved.career.owned.slice(18,23),[true,true,true,true,true])
+ assert.deepEqual(saved.career.owned.slice(18,23),[false,false,false,false,false])
 })
 
 test('full imports retain the original shell, axle centres and working lamps',async()=>{

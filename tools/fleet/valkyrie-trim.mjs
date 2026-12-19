@@ -1,37 +1,12 @@
+import {components} from './components.mjs'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 // Several separate body panels, exhausts and lamps share one material in
 // the source. Weld positions for classification only, keeping split normals.
 export function splitValkyrie(g,add){
- const p=g.attributes.position,idx=g.index.array,owner=new Map()
- const parents=Int32Array.from({length:p.count},(_,i)=>i)
- function root(i){
-  while(i!==parents[i]){parents[i]=parents[parents[i]];i=parents[i]}
-  return i
- }
- for(let i=0;i<p.count;i++){
-  const key=[p.getX(i),p.getY(i),p.getZ(i)].map(n=>Math.round(n*1e5)).join()
-  if(owner.has(key))parents[i]=owner.get(key)
-  else owner.set(key,i)
- }
- for(let j=0;j<idx.length;j+=3){
-  const a=root(idx[j])
-  parents[root(idx[j+1])]=a
-  parents[root(idx[j+2])]=a
- }
- const groups=new Map(),v=new T.Vector3()
- for(let j=0;j<idx.length;j+=3){
-  const a=root(idx[j])
-  if(!groups.has(a))groups.set(a,{box:new T.Box3,indices:[]})
-  const group=groups.get(a)
-  for(let t=j;t<j+3;t++){
-   group.indices.push(idx[t])
-   group.box.expandByPoint(v.fromBufferAttribute(p,idx[t]))
-  }
- }
  const bins=new Map()
- for(const {box,indices} of groups.values()){
+ for(const {box,indices} of components(g)){
   const c=box.getCenter(new T.Vector3()),s=box.getSize(new T.Vector3())
   const x=Math.abs(c.x)
   let mat='Graphite'

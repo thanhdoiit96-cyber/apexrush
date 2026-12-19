@@ -1,16 +1,17 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {cars} from '../src/cars.js'
-import {prices,career,carLocked,offer,purchase} from '../src/career.js'
+import {prices,career,carLocked,offer,purchase,parts,upgradeFactors,starter} from '../src/career.js'
 import {profile,validProgress} from '../src/profile.js'
 import {drivetrain,instruments,integrate} from '../src/vehicleDynamics.js'
 
-test('all cars remain selectable, starters and new imports free, charge once per unlock',()=>{
+test('two starter cars and 22 unlocks, each charged once',()=>{
  assert.equal(cars.length,24)
  assert.equal(prices.length,cars.length)
  for(const i of cars.keys()){
   const bank=career()
-  const free=i<3||i>=16
+  const free=i===1||i===2
+  if(!free)assert.ok(prices[i]>=18000&&prices[i]<=300000)
   assert.equal(carLocked(bank,i),!free)
   if(free){assert.equal(offer(bank,i,'unlock'),null);continue}
   bank.balance=prices[i]-1
@@ -25,6 +26,46 @@ test('all cars remain selectable, starters and new imports free, charge once per
   assert.equal(carLocked(career(JSON.parse(JSON.stringify(bank))),i),false)
  }
 })
+test('stock ratings leave space for all upgrades and each purchase matches the race',()=>{
+ assert.equal(profile().car,starter)
+ assert.equal(cars[starter].key,'zproto')
+ assert.equal(Math.max(...prices),300000)
+ for(const [i,car] of cars.entries()){
+  const bank=career({balance:1000000})
+  if(carLocked(bank,i))purchase(bank,i,'unlock')
+  const base=drivetrain(car)
+  for(let level=1;level<=3;level++){
+   for(const [key,part] of Object.entries(parts)){
+    const before=structuredClone(bank)
+    assert.ok(purchase(bank,i,key))
+    assert.equal(before.balance-bank.balance,part.prices[level-1])
+    assert.ok(validProgress(before,bank))
+   }
+   const mods=bank.upgrades[i],factor=upgradeFactors(mods),race=drivetrain(car,0,1,mods)
+   for(const [stat,field] of [['speed','top'],['accel','accel'],['handling','grip']]){
+    assert.ok(car[stat]*factor[stat]<=100,car.name+' '+stat)
+    assert.ok(Math.abs(race[field]/base[field]-factor[stat])<1e-8)
+   }
+  }
+  for(const key of Object.keys(parts))assert.equal(purchase(bank,i,key),false)
+ }
+})
+test('a guest can import the old garage once and new items always cost the current price',()=>{
+ const owned=prices.map((_,i)=>i<3||i>=16||i===3)
+ const old=career({owned,balance:2000,races:2,upgrades:{3:{engine:1}}})
+ assert.deepEqual(old.owned,owned)
+ assert.deepEqual(career(old),old)
+ assert.ok(validProgress(career(),old,true))
+ assert.ok(!validProgress(career(),old))
+ const mixed=career(old)
+ assert.ok(purchase(mixed,3,'grip'))
+ assert.ok(validProgress(career(),mixed,true))
+ assert.ok(validProgress(old,mixed))
+ const invalid=career(old)
+ invalid.owned[9]=true
+ assert.equal(validProgress(old,invalid),false)
+ assert.equal(validProgress(career(),invalid,true),false)
+})
 test('older Vesper LM purchases, credits, lap times and upgrades survive',()=>{
  const p=profile({career:{balance:475,races:10,lm:true,upgrades:{7:{grip:2}}},best:{2:44.5}})
  assert.equal(p.career.balance,475)
@@ -37,11 +78,27 @@ test('older Vesper LM purchases, credits, lap times and upgrades survive',()=>{
  assert.equal(validProgress(career(),upgraded),false)
 })
 test('SUVs use their own wheelbases, electric drivetrain and increasing weight',()=>{
- const specs=cars.filter(c=>c.suv).map(c=>drivetrain(c))
+ const specs=cars.slice(13,16).map(c=>drivetrain(c))
  assert.ok(specs.every(s=>s.electric))
- assert.deepEqual(specs.map(s=>Math.round(s.base*1000)),[2840,2950,3150])
+ assert.deepEqual(specs.map(s=>Math.round(s.base*1000)),[2051,2951,3226])
  assert.ok(specs[0].mass<specs[1].mass&&specs[1].mass<specs[2].mass)
  assert.ok(specs[0].grip>specs[1].grip&&specs[1].grip>specs[2].grip)
+})
+test('lifting the throttle and better tyres reduce corner washout on slippery surfaces',()=>{
+ const run=(grip,level=0,gas=true,speed=65)=>{
+  const c={...instruments(),id:0,offset:0,lateral:0,steer:0,speed,boost:0}
+  const spec=drivetrain(cars[1],0,1,{grip:level}),road={grip,grade:()=>0}
+  for(let i=0;i<120;i++){
+   integrate(c,spec,road,{gas},0,.006,1/120)
+   c.offset+=c.lateral/120
+  }
+  return -c.offset
+ }
+ const dry=run(1)
+ assert.ok(dry>4&&dry<6)
+ assert.ok(run(.76)>dry)
+ assert.ok(run(1,3)<dry&&run(1,0,false)<dry)
+ assert.ok(run(1,0,true,38)<dry*.4)
 })
 test('releasing the wheel preserves more lateral offset for a player than for AI',()=>{
  const straight={grip:1,grade:()=>0}

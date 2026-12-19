@@ -1,7 +1,8 @@
 import {chromium} from 'playwright-core'
 import {readFile,writeFile,copyFile,mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
-import models from '../../src/vinfast.json' with {type:'json'}
+import roster from './sources/v-line/vinfast.json' with {type:'json'}
+const models=roster.filter(s=>s.suv)
 const dir=new URL('../../evidence/V-Line/',import.meta.url)
 const out=path=>new URL(path,dir)
 const names=['front','front-left','left','rear-left','rear','rear-right','right','front-right','top','cockpit']
@@ -10,11 +11,10 @@ const order=[1,0,7,2,8,6,3,4,5]
 const pad=n=>String(n).padStart(2,'0')
 const image=(n,i)=>'VF'+n+'/'+pad(i+1)+'-'+names[i]+'.png'
 const tones=['GARNET','FJORD','PORCELAIN']
-await mkdir(out('source/src/'),{recursive:true})
-await mkdir(out('source/tools/fleet/'),{recursive:true})
+await mkdir(out('source/tools/fleet/sources/v-line/'),{recursive:true})
 await mkdir(out('GLB/'),{recursive:true})
 await copyFile(new URL('V-Line.md',import.meta.url),out('Prompts.md'))
-for(const f of ['src/vinfast.json','tools/fleet/vf.py','tools/fleet/vf-gallery.mjs','tools/fleet/V-Line.md']){
+for(const f of ['tools/fleet/sources/v-line/vinfast.json','tools/fleet/vf.py','tools/fleet/vf-gallery.mjs','tools/fleet/V-Line.md']){
  await copyFile(new URL('../../'+f,import.meta.url),out('source/'+f))
 }
 // Include a matched before/after viewer when earlier studio frames are available.
@@ -25,14 +25,14 @@ const previous=await Promise.all(models.map(({key})=>readFile(out('../vf-before/
 const compare=previous.every(Boolean)
 if(compare){
  await mkdir(out('before/'),{recursive:true})
- for(const {suv:n,key} of models)await writeFile(out('before/'+key+'.png'),previous[n-7])
+ for(const {suv:n,key} of models)await writeFile(out('before/'+key+'.png'),previous[n-8])
 }
 const panels=[]
 for(const s of models){
  const n=s.suv
  for(const suffix of ['','-low']){
   const name=s.key+suffix+'.glb'
-  const source=await readFile(new URL('../../public/fleet/'+name,import.meta.url))
+  const source=await readFile(new URL('./sources/v-line/'+name,import.meta.url))
   // For general viewers, hide optional racing stripes and the accessory wing
   // on the default scene. Preserve the nodes for the game's customization UI.
   const offset=20+source.readUInt32LE(12)
@@ -87,7 +87,7 @@ dialog::backdrop{background:#060b11ee}dialog img{max-height:80vh;object-fit:cont
 #comparison input{width:100%;margin:12px 0;accent-color:#ddff31}
 #comparison label{display:flex;gap:16px;align-items:center;padding:6px}
 </style>
-<nav><button>VF 7</button><button>VF 8</button><button>VF 9</button><a href="Prompts.md">Prompt</a><a id="blend">Blender</a><a id="glb">GLB</a><a id="sheet">Bảng 9 góc</a><a id="cabin">Khoang lái</a><a id="drive">Trên đường đua</a></nav>
+<nav><button>VF 8</button><button>VF 9</button><a href="Prompts.md">Prompt</a><a id="blend">Blender</a><a id="glb">GLB</a><a id="sheet">Bảng 9 góc</a><a id="cabin">Khoang lái</a><a id="drive">Trên đường đua</a></nav>
 ${panels.join('')}
 ${compare?'<details id="comparison"><summary>So sánh trước và sau ở cùng góc máy</summary><figure><img alt="Bản mới" id="after"><img class="old" alt="Bản cũ" id="before"></figure><label>Trước<input type="range" aria-label="Tỉ lệ ảnh cũ" value="48" min="0" max="100">Sau</label></details>':''}
 <dialog><img alt=""><footer><button id="prev">←</button><a download id="original"></a><button id="next">→</button><button id="close">Đóng ×</button></footer></dialog>
@@ -95,8 +95,8 @@ ${compare?'<details id="comparison"><summary>So sánh trước và sau ở cùng
 const q=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)],modal=q('dialog')
 let current=0
 function show(n){
- all('section').forEach((s,i)=>s.hidden=i+7!==n)
- all('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i+7===n)))
+ all('section').forEach((s,i)=>s.hidden=i+8!==n)
+ all('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i+8===n)))
  q('#blend').href='VF'+n+'/VF'+n+'.blend'
  q('#glb').href='GLB/vf'+n+'.glb'
  q('#sheet').href='VF'+n+'-sheet.jpg'
@@ -115,13 +115,13 @@ function view(i){
  q('#original').textContent=src.alt+'  ↓ PNG'
  if(!modal.open)modal.showModal()
 }
-all('nav button').forEach((b,i)=>b.onclick=()=>show(7+i))
+all('nav button').forEach((b,i)=>b.onclick=()=>show(8+i))
 all('.tile').forEach(b=>b.onclick=()=>view(+b.dataset.id))
 q('#prev').onclick=()=>view(current-1)
 q('#next').onclick=()=>view(current+1)
 q('#close').onclick=()=>modal.close()
 document.onkeydown=e=>{if(modal.open&&['ArrowLeft','ArrowRight'].includes(e.key))view(current+(e.key==='ArrowLeft'?-1:1))}
-show(7)
+show(8)
 </script></html>`
 await writeFile(out('index.html'),html)
 const b=await chromium.launch({channel:'msedge',headless:true})

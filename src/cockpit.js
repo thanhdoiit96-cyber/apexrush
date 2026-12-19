@@ -1,4 +1,51 @@
+import {tr} from './i18n.js'
 import * as T from 'three/webgpu'
+
+// In the Senna the instrument binnacle and the sloping centre stack share
+// a material. Project each half of one atlas onto its original glass panel.
+export function showSennaDisplays(root){
+ const panel=root.getObjectByName('Display')
+ if(!panel)return
+ const {position,uv}=panel.geometry.attributes
+ for(let i=0;i<position.count;i++){
+  const x=position.getX(i),y=position.getY(i)
+  const dash=x<-.15
+  // Separate the active display from the coplanar dashboard backing.
+  if(dash)position.setZ(i,position.getZ(i)+.0015)
+  uv.setXY(i,dash?(x+.38175)/.2186:.5+(x+.05566)/.2101,dash?(y-.7538)/.10061:(y-.6227)/.12035)
+ }
+ const atlas=document.createElement('canvas')
+ atlas.width=768;atlas.height=384
+ const ctx=atlas.getContext('2d')
+ ctx.fillStyle='#040912';ctx.fillRect(0,0,768,384)
+ ctx.translate(192,192)
+ ctx.textAlign='center'
+ for(let i=0;i<=45;i++){
+  ctx.save()
+  ctx.rotate(2.37+4.68*i/45)
+  ctx.fillStyle=i<6?'#55f6da':i>36?'#ff5421':'#627583'
+  ctx.fillRect(133,-3,i%5?12:25,6)
+  ctx.restore()
+ }
+ function label(text,x,y,size,color='#e5faff'){
+  ctx.font='italic 800 '+size+'px "Barlow Condensed", sans-serif'
+  ctx.fillStyle=color;ctx.fillText(text,x,y)
+ }
+ label('P',0,-41,62,'#ffa143')
+ label('0',0,58,118)
+ label('KM/H',0,92,28)
+ ctx.translate(384,0)
+ label('APEX RUSH',0,-118,39,'#50e1d8')
+ for(const [i,text] of ['SENNA','V8   /   7 DCT','TRACK'].entries()){
+  ctx.fillStyle=i===2?'#94340d':'#0e2132'
+  ctx.fillRect(-143,-88+i*76,286,63)
+  label(text,0,-44+i*76,34)
+ }
+ const map=new T.CanvasTexture(atlas)
+ map.colorSpace=T.SRGBColorSpace
+ panel.material.dispose()
+ panel.material=new T.MeshBasicMaterial({map,toneMapped:false,side:T.DoubleSide})
+}
 
 // Eye and display are mounted to the sprung chassis. Use the existing HUD map
 // so race positions and shortcut colours are identical on the centre screen.
@@ -24,9 +71,9 @@ export function cockpit(root,radar){
   if(!active)return
   cabin.updateWorldMatrix(true,false)
   const world=cabin.matrixWorld
-  camera.position.set(-.355,1.302+shake*.23,-.098).applyMatrix4(world)
+  camera.position.set(-.371,1.302+shake*.23,-.041).applyMatrix4(world)
   camera.up.set(0,1,0).transformDirection(world)
-  forward.set(.07+T.MathUtils.clamp(driver.steer*.12,-.12,.12),-.133,-1).transformDirection(world)
+  forward.set(.07+T.MathUtils.clamp(driver.steer*.12,-.12,.12),-.202,-1).transformDirection(world)
   camera.lookAt(forward.add(camera.position))
   if(time-last<.066&&time>=last)return
   last=time
@@ -54,7 +101,7 @@ export function cockpit(root,radar){
    ctx.restore()
   }
   gauge(86,75,driver.speed*3.6/400,'#deff38',Math.round(driver.speed*3.6),'KM/H',driver.boost,'#62dcff','NITRO')
-  gauge(221,55,driver.rpm/9000,'#ff5438','D','EV · RPM',driver.throttle,'#deff38','GA')
+  gauge(221,55,driver.rpm/9000,'#ff5438','D','EV · RPM',driver.throttle,'#deff38',tr('GA'))
   map.needsUpdate=true
  }
 }

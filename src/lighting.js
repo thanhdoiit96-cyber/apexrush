@@ -75,7 +75,9 @@ export function probe(id,bearing){
  const t=new T.DataTexture(buf,W,H,T.RGBAFormat,T.HalfFloatType)
  t.mapping=T.EquirectangularReflectionMapping;t.needsUpdate=true;return t
 }
-export function shadow(scene,root){
+export function shadow(scene,root,spec){
+ const width=spec?.compact?spec.width+1.28:3.25
+ const length=spec?.compact?spec.length+1.55:6.1
  const m=canvasMap(256,512,(g,w,h)=>{
   // Bake the chassis penumbra and four contact patches into one draw per car.
   for(let j=0;j<48;j++){
@@ -84,14 +86,14 @@ export function shadow(scene,root){
   }
   for(const wheel of root.children.filter(o=>/knuckle|carrier/.test(o.name))){
    g.save()
-   g.translate(w*(.5+wheel.position.x/3.25),h*(.5+wheel.position.z/6.1))
+   g.translate(w*(.5+wheel.position.x/width),h*(.5+wheel.position.z/length))
    g.scale(24,39)
    const contact=g.createRadialGradient(0,0,0,0,0,1)
    contact.addColorStop(0,'#000');contact.addColorStop(.33,'#000e');contact.addColorStop(1,'#0000')
    g.fillStyle=contact;g.fillRect(-1,-1,2,2);g.restore()
   }
  })
- const o=new T.Mesh(new T.PlaneGeometry(3.25,6.1),new T.MeshBasicMaterial({map:m,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
+ const o=new T.Mesh(new T.PlaneGeometry(width,length),new T.MeshBasicMaterial({map:m,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
  o.rotation.x=-Math.PI/2;scene.add(o);return o
 }
 export function studio(quality){

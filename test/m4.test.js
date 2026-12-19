@@ -14,7 +14,8 @@ test('M4 keeps both quarter panels when the original M graphics are disabled',as
  const saved=profile({car:22,career:{balance:250,owned:Array(23).fill(true)}})
  assert.equal(saved.car,22)
  assert.equal(saved.career.balance,250)
- assert.equal(saved.career.owned[index],true)
+ assert.equal(saved.career.owned[index],false)
+ assert.ok(profile({career:{owned:Array(24).fill(true)}}).career.owned[index])
  for(const low of [false,true]){
   const src=await prepareCar(m4,low,read)
   const triangles=src.children.reduce((n,m)=>n+m.geometry.index.count/3,0)

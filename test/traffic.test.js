@@ -1,7 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createTrack,wrap} from '../src/tracks.js'
+import {vinfast} from '../src/vinfast.js'
 import {Race} from '../src/race.js'
+import {steerTo} from '../tools/simulated-driver.js'
 import {approaching,createTraffic,gapTo,meetTraffic,moveTraffic,trafficLane} from '../src/traffic.js'
 
 const circuits=Array.from({length:8},(_,id)=>createTrack(id))
@@ -70,6 +72,7 @@ test('a head-on impact across the lap line slows the driver once and keeps them 
  }
  meetTraffic(race,driver)
  assert.ok(driver.speed<60&&driver.damage>0&&!driver.nitro)
+ assert.ok(driver.wreck&&driver.impactSpeed>80)
  assert.ok(Math.abs(driver.offset)<track.width/2-1)
  const damage=driver.damage
  driver.offset=4;driver.hit=0
@@ -85,7 +88,7 @@ test('traffic does not prevent finishing or enter the standings on any circuit',
  for(const t of circuits){
   const race=new Race(t)
   race.traffic=createTraffic(t,'finish')
-  while(!race.finished&&race.time<125)race.step(1/30,{gas:true})
+  while(!race.finished&&race.time<125)race.step(1/30,{gas:true,steer:steerTo(t,race.cars[0],0)})
   assert.ok(race.finished,'circuit '+t.id)
   assert.deepEqual(race.cars.map(c=>c.rank).sort(),[1,2,3,4,5,6])
   assert.ok(race.cars.every(c=>Number.isFinite(c.distance)&&c.distance>.65*t.length))
@@ -103,6 +106,7 @@ test('oncoming hits transfer momentum by mass and overlap without reapplying dam
   r.traffic=[o]
   meetTraffic(r,p)
   assert.ok(!p.wreck&&!p.nitro&&p.damage>0)
+  assert.equal(p.collision.kind,'traffic')
   assert.equal(approaching(r.track,p,o,1),null)
   const after=p.speed
   meetTraffic(r,p)
@@ -114,6 +118,24 @@ test('oncoming hits transfer momentum by mass and overlap without reapplying dam
  const direct=collision(.2,0),heavy=collision(.2,2),graze=collision(1.83,0)
  assert.ok(heavy.speed<direct.speed&&direct.speed<graze.speed)
  assert.ok(graze.speed>35&&graze.damage<direct.damage)
+})
+
+test('two VF 3s only collide when their compact body footprints overlap',()=>{
+ const spec=vinfast[0]
+ const r=new Race(circuits[0],spec),p=r.cars[0]
+ Object.assign(p,{offset:0,speed:33})
+ const o={distance:spec.length+.05,offset:0,speed:18,model:1}
+ r.traffic=[o]
+ meetTraffic(r,p)
+ assert.equal(p.contact,null)
+ o.distance=spec.length-.05
+ o.offset=spec.width+.05
+ meetTraffic(r,p)
+ assert.equal(p.contact,null)
+ o.offset=0
+ meetTraffic(r,p)
+ assert.equal(p.contact,o)
+ assert.ok(p.speed<33)
 })
 
 test('severe traffic impacts spin both cars, then recover without takedown credit',()=>{

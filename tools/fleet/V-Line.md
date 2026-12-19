@@ -44,11 +44,14 @@ The nose points along Blender +Y, the left flank lies at −X and Z is up. Frame
 
 Mở tệp .blend của xe, chọn cảnh Studio rồi chuyển khung hình từ 1 đến 9 để đổi góc ngoại thất. Khung 10 đặt máy 18,5 mm giữa hai ghế trước. Trong mỗi thư mục ảnh, thứ tự tên tệp trùng với khung hình. Khi chồng các bản chiếu trong Blender, dùng 3,84 m cho ảnh đầu và đuôi xe, 6,14 m cho ảnh ngang và nhìn từ trên. Bốn ảnh chéo có phối cảnh nên chỉ dùng để đối chiếu hình khối.
 
-Trong dự án, chạy các lệnh sau từ thư mục gốc. Lệnh Blender ghi lại các tệp xuất cùng tên. Dùng thư mục riêng nếu cần giữ bản chỉnh tay.
+Các xe concept được lưu riêng trong `tools/fleet/sources/v-line`. Blender sẽ ghi đè bản concept tại đây. Chỉ khoang lái được dùng lại cho [Model X và VF 9 trong game](../../MODERN-CARS.md). Chạy các lệnh sau từ thư mục gốc để dựng lại cả bộ ảnh concept và hai mẫu xe trong game.
 
 ```powershell
 & 'D:\Blender Foundation\Blender 5.3\blender.exe' -b --factory-startup --python-exit-code 1 -P tools/fleet/vf.py -- build render
-node tools/fleet/compress.mjs
+node tools/fleet/compress.mjs tools/fleet/sources/v-line
+node tools/fleet/import-supercars.mjs modelx
+node tools/fleet/import-supercars.mjs vf9
+node tools/fleet/thumbnails.mjs 14 15
 node tools/vehicle-v2-check.mjs
 node tools/fleet/vf-drive.mjs
 node tools/fleet/vf-gallery.mjs
