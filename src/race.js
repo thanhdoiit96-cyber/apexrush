@@ -1,3 +1,4 @@
+import {strikeProps,tumble} from './roadImpact.js'
 import { wrap } from './tracks.js'
 import {approaching,gapTo,moveTraffic,meetTraffic} from './traffic.js'
 import {drivetrain,instruments,integrate,suspension,rev} from './vehicleDynamics.js'
@@ -18,7 +19,7 @@ function cutFactor(fork,d,bend) {
 function newCar(i,track) {
   return {
     ...instruments(),id:i, name:names[i], rank:6-i, distance:i*5.5, offset:lanes[i]*track.width*.5,
-    speed:0, steer:0, railRub:0, collision:null, brake:false, nitro:false, drift:false, damage:0, landing:0,
+    speed:0, water:0, steer:0, railRub:0, collision:null, brake:false, nitro:false, drift:false, damage:0, landing:0,
     height:0, roll:0, yaw:0, pitch:0, boost:.68, finishTime:null, finished:false,
     lap:1, checkpoint:0, hit:0, jump:false, branch:false, airTime:0, driftTime:0,
     lateral:0, vertical:0, rotation:0, flight:0, recovery:0, gate:0, ramp:null,
@@ -29,11 +30,13 @@ function newCar(i,track) {
 }
 
 export class Race {
-  constructor(track,carStats = {},laps = 1,difficulty = 1,upgrades = {},rivals = []) {
+  constructor(track,carStats = {},laps = 2,difficulty = 1,upgrades = {},rivals = []) {
     this.track = track
     this.laps = Math.max(1,Math.floor(laps))
     this.time = 0
     this.traffic=[]
+    this.props=track.props.map(site=>({...site,hit:null}))
+    this.rails=track.rails.map(site=>({...site,hit:null}))
     this.trafficOffset=0
     this.difficulty = Math.round(clamp(difficulty,0,2))
     this.cars = Array.from({length:6},(_,i)=>newCar(i,track))
@@ -43,6 +46,14 @@ export class Race {
       const stats=c.id?rivals[c.id-1]??{type:types[(index+c.id)%types.length]}:carStats
       return drivetrain(stats,c.id,this.difficulty,upgrades)
     })
+    // Match the field to the stock car. Upgrades only benefit the player.
+    if(this.difficulty<2){
+      const easy=this.difficulty===0,player=drivetrain(carStats)
+      for(const [i,s] of this.specs.entries())if(i){
+        s.top=Math.min(s.top, (71+(player.top-71)*.78)*(easy?.865:.968)+.94*i)
+        s.accel=Math.min(s.accel,(10.5+(player.accel-10.5)*.65)*(easy?.84:.94)+.23*i)
+      }
+    }
     this.top=this.specs[0].top
     this.accel=this.specs[0].accel
     this.control=this.specs[0].grip
@@ -89,6 +100,7 @@ export class Race {
     c.wreckCount++
     if(source!==null&&source!==c.id&&this.cars[source])this.cars[source].kills++
     c.impactSide=side;c.impactSpeed=impactSpeed;c.hit=1;c.damage=1
+    c.flash=0
     c.jump=c.stunt=c.nitro=c.drift=c.draft=false
     c.throttle=c.clutch=c.shift=c.lateral=c.airTime=c.driftTime=0
     c.brake=true;c.shove=null;c.ramp=null
@@ -103,10 +115,21 @@ export class Race {
     const d=wrap(c.distance,this.track.length)
     const advance=Math.min((old+c.speed)*.5*dt,Math.max(0,this.track.length-d-.001))
     c.distance+=advance
-    this.followLane(c,d,d+advance,dt,-w.side*6*decay)
+    if(w.exit){
+      const landing=tumble(w.exit,dt)
+      if(landing){
+        c.landingSpeed=landing
+        c.landing=1
+      }else c.landing=Math.max(0,c.landing-3.6*dt)
+      c.offset=w.side*(this.track.width*.5-.99+w.exit.travel)
+    }else this.followLane(c,d,d+advance,dt,-w.side*6*decay)
     c.spin=w.side*twoPi*(.72+w.severity*.67)*(1-(1-u)**3)
     c.wreckRoll=w.side*.39*Math.sin(u*Math.PI*3)*decay
     c.height=w.initialHeight*Math.max(0,1-u*3)+Math.abs(c.wreckRoll)*.9
+    if(w.exit){
+      c.wreckRoll=w.exit.roll
+      c.height=w.exit.height+Math.abs(Math.sin(c.wreckRoll))*.52
+    }
     c.yaw*=Math.exp(-8*dt);c.roll*=Math.exp(-9*dt);c.pitch*=Math.exp(-9*dt)
     c.steer=damp(c.steer,0,9,dt);c.hit=Math.max(0,c.hit-1.8*dt)
     c.rpm=damp(c.rpm,0,5,dt);c.slip=decay
@@ -129,11 +152,17 @@ export class Race {
   driveAI(c,d,bend,fork,dt) {
     const {track:t,difficulty:level}=this,id=c.id
     const max=t.width/2-1.55
-    const pace=[.84,.939,.992][level]+id*.014
+    const player=this.cars[0],gap=c.distance-player.distance
+    // Ease off gradually when out of drafting range. No position or
+    // velocity corrections, no waiting at the line for a stopped driver.
+    const leading=clamp((gap-10)/105,0,1)
+    const chasing=clamp((-gap-12)/100,0,1)
+    const pace=level===2?.992+id*.014:
+      (level===0?.902:.956)+id*.008-.155*leading+.082*chasing
     const ahead=clamp(1.18*c.speed,20,110)
     const next=t.curvature(d+ahead*.55),far=t.curvature(d+ahead)
     const peak=Math.max(Math.abs(bend),Math.abs(next),Math.abs(far))
-    const limit=Math.sqrt([42,68,78][level]*t.grip/Math.max(.001,peak))
+    const limit=Math.sqrt([42,57,78][level]*t.grip/Math.max(.001,peak))
     let goal=Math.min(this.specs[id].top*pace,Math.max(42,limit*pace+15))
     const apex=clamp(next*32,-.59,.59)
     let x=max*(lanes[id]*.54+apex+.11*Math.sin(.011*d+id))
@@ -188,12 +217,20 @@ export class Race {
         if(gap<21&&Math.abs(c.offset-lane)<2.15)goal=Math.min(goal,38)
       }
     }
+    // Hold a lane through the overlap instead of cutting immediately
+    // back to the apex as soon as the front bumper clears the player.
+    if(level<2&&!c.branch&&!player.branch&&!player.wreck&&!player.recovery&&Math.abs(gap)<6&&urgent>28){
+      const side=Math.sign(c.offset-player.offset)||Math.sign(lanes[id])
+      x=side*Math.max(x*side,player.offset*side+2.6)
+    }
     const error=clamp(x,-max,max)+lane-c.offset
     const steer=clamp(error*.25-c.lateral*.032+bend*c.speed*(c.branch?.09:.31),-1,1)
     const attack=leader&&nearest<32&&nearest>9&&c.speed>leader.speed-4
     return {steer,gas:c.speed<goal,brake:c.speed>goal+4,
       drift:peak>.0125&&c.speed>47&&Math.abs(bend)>.006,
-      nitro:c.boost>.13&&peak<.0046&&c.speed>47&&!c.branch&&(attack||Math.sin(d*.022+id)>.51)}
+      nitro:c.boost>.13&&peak<.0046&&c.speed>47&&!c.branch&&
+        (level===2?(attack||Math.sin(d*.022+id)>.51):
+          gap<17&&c.speed<goal+1&&(attack||Math.sin(d*.022+id)>(level===0?.93:.81)-chasing*.55))}
   }
 
   impact(c,amount,side=0,speed=amount*20,applyDrag=true,kind='body') {
@@ -247,6 +284,7 @@ export class Race {
         }
       }
     }
+    strikeProps(this,c,spec,d,next)
     const target=(c.fork?.offset(next)??0)
     const half=(c.fork?.width??t.width)/2-.99
     if (Math.abs(c.offset-target)>half) {
@@ -257,6 +295,25 @@ export class Race {
       // A glancing scrape remains controllable. A hard lateral hit at race
       // speed, or impact following another car's shove, starts a spin.
       const committed=c.steer*side>.7
+      const rail=!c.branch&&!c.recovery&&this.rails.find(r=>r.side===side&&next>=r.start&&next<r.end)
+      const vault=c.jump&&c.height>1.08&&normal>1
+      const energy=.5*spec.mass*normal**2
+      if(rail&&normal>0&&(rail.hit||vault||energy>117000&&c.speed>32)){
+        const breaking=!vault&&!rail.hit
+        if(breaking){
+          rail.hit={time:this.time,d:next,speed:normal}
+          this.impact(c,1,side,normal,false,'rail')
+        }
+        const vy=vault?c.vertical:Math.min(7.2,normal*.37)
+        const vx=breaking?Math.sqrt(2*(energy-100000)/spec.mass):normal
+        this.wreckCar(c,side,Math.max(.72,normal/18),pushed?c.shove.source:null,normal)
+        c.wreck.exit={travel:0,vx:clamp(vx,4,13),vy,height:c.height,roll:c.roll,
+          omega:-side*Math.min(10.5,3+normal*.47)}
+        c.roll=0
+        c.wreck.speed*=breaking?.51:.69
+        c.speed=c.wreck.speed
+        return
+      }
       if(!c.jump&&!c.recovery&&(committed&&normal>=12.7&&c.speed>=53||committed&&normal>=9.8&&c.speed>=87||
         normal>=15.5&&c.speed>=33||pushed&&c.speed>=33&&normal>1)){
         this.wreckCar(c,side,(normal+c.speed*.12)/27,pushed?c.shove.source:null,normal)
@@ -337,8 +394,8 @@ export class Race {
     if(c.height<=0) {
       c.jump=false
       c.stunt=false
-      c.height=c.roll=c.pitch=c.vertical=0
       c.landingSpeed=Math.max(0,-c.vertical-relativeGrade*c.speed)
+      c.height=c.roll=c.pitch=c.vertical=0
       c.landing=1
       if(!coasting){
         c.boost=Math.min(1,c.boost+(c.rotation?.25:.09))
@@ -370,6 +427,7 @@ export class Race {
         c.distance+=advance
         this.followLane(c,d,d+advance,step)
         if(c.finished)c.offset=damp(c.offset,0,2.8,step)
+        c.flash=0
         c.nitro=c.drift=c.draft=false
         c.steer=damp(c.steer,0,5,step);c.yaw=damp(c.yaw,0,5,step)
         c.throttle=damp(c.throttle,0,7,step);c.rpm=damp(c.rpm,900,.85,step)
@@ -446,14 +504,22 @@ export class Race {
         } else {
           const push=(width-Math.abs(dx))*.51
           const relative=(b.lateral-a.lateral)*side
-          const attacker=-a.lateral*side+(a.nitro?4:0)>b.lateral*side+(b.nitro?4:0)?a:b
+          // Attribute a side strike to the driver moving into the other
+          // car. Boost alone cannot turn a parallel rub into a takedown.
+          const attacker=-a.lateral*side*sa.mass>b.lateral*side*sb.mass?a:b
           const victim=attacker===a?b:a
           const shoveSide=attacker===a?-side:side
-          const impulse=relative+(attacker.nitro?3.5:0)
+          const massRatio=attacker===a?sa.mass/sb.mass:sb.mass/sa.mass
+          const impulse=relative*clamp(Math.sqrt(massRatio),.86,1.16)+(attacker.nitro&&relative>4?2.6:0)
           if(impulse>5&&attacker.speed>29){
             victim.shove={side:shoveSide,source:attacker.id,until:this.time+.74,force:impulse}
-            if(impulse>17&&attacker.speed>49){
-              this.wreckCar(victim,-shoveSide,impulse/24,attacker.id,relative)
+            const edge=(victim.fork?.width??t.width)*.5-.99
+            const clearance=edge-shoveSide*(victim.offset-(victim.fork?.offset(wrap(victim.distance,t.length))??0))
+            // Leave room for the wall impact to play out near a barrier.
+            const threshold=!victim.id&&this.difficulty<2?16:13.7-clamp((attacker.speed-48)*.14,0,4)-victim.damage*1.6
+            if(attacker.speed>44&&relative>6&&impulse>=threshold&&(clearance>1.25||impulse>17)){
+              this.wreckCar(victim,-shoveSide,impulse/17,attacker.id,relative)
+              attacker.lateral=-shoveSide*Math.min(4,impulse*.19)
               this.impact(attacker,.38,shoveSide,relative)
               continue
             }

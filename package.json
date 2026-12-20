@@ -14,9 +14,6 @@
     "preview": "vite preview --host 127.0.0.1 --port 5188"
   },
   "dependencies": {
-    "@fontsource/barlow": "^5.3.1",
-    "@fontsource/barlow-condensed": "^5.3.1",
-    "@fontsource/be-vietnam-pro": "^5.3.1",
     "three": "^0.187.0"
   },
   "devDependencies": {

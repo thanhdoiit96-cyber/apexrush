@@ -45,10 +45,10 @@ export function workshop(scene,canvasMap){
   const grad=g.createLinearGradient(0,0,0,h)
   grad.addColorStop(0,'#161d23');grad.addColorStop(.22,'#39444c');grad.addColorStop(1,'#0f1418')
   g.fillStyle=grad;g.fillRect(0,0,w,h)
-  g.fillStyle='#abb6bd';g.font='italic 800 264px "Barlow Condensed",sans-serif';g.fillText('07',125,302)
+  g.fillStyle='#abb6bd';g.font='italic 800 264px Fz Montserrat,sans-serif';g.fillText('07',105,302,305)
   g.fillStyle='#c8e32e';g.fillRect(441,116,8,178)
-  g.fillStyle='#c1cbd2';g.font='italic 800 91px "Barlow Condensed",sans-serif';g.fillText('APEX RUSH',488,188)
-  g.font='bold 34px Barlow,sans-serif';g.fillText('M O T O R S P O R T',491,276)
+  g.fillStyle='#c1cbd2';g.font='italic 800 91px Fz Montserrat,sans-serif';g.fillText('APEX RUSH',488,188,505)
+  g.font='bold 34px Fz Montserrat,sans-serif';g.fillText('M O T O R S P O R T',491,276)
   for(let i=0;i<26;i++){
    g.fillStyle='#050812aa';g.fillRect(0,i*20,w,3);g.fillStyle='#d1faff22';g.fillRect(0,i*20+3,w,1)
   }

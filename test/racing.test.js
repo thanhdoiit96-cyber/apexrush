@@ -14,8 +14,10 @@ test('eight distinct closed circuits, no discontinuities or overlapping race fea
   assert.equal(new Set(tracks.map(t=>Math.round(t.length))).size,8)
   for(const track of tracks) {
     const {sample,length,width,ramps,forks,checkpoints}=track
-    assert.equal(ramps.length,2)
-    assert.deepEqual(forks.map(f=>f.type),['cut','charge','cut'])
+    assert.ok(track.id===0?Math.abs(length-7000)<150:length>=5000&&length<=9000)
+    assert.equal(ramps.length,4)
+    assert.deepEqual(forks.map(f=>f.type),['cut','charge','cut','cut','cut','charge','cut','cut'])
+    for(let i=1;i<forks.length;i++)assert.ok(forks[i-1].end+90<forks[i].start)
     assert.ok(sample(0).pos.distanceTo(sample(length).pos)<1e-8)
     assert.ok(sample(-11).pos.distanceTo(sample(length-11).pos)<1e-8)
     for(let d=0;d<length;d+=3) {
@@ -44,12 +46,47 @@ test('eight distinct closed circuits, no discontinuities or overlapping race fea
   }
 })
 
+test('Ba Son deck and Thu Thiem tunnel keep clear approaches on both laps',()=>{
+  const t=tracks[0],{start,end}=t.underpass
+  assert.ok(t.sample(280).pos.y>8)
+  assert.ok(t.sample((start+end)/2).pos.y < -17)
+  for(let d=start;d<=end;d+=4)assert.ok(Math.abs(t.curvature(d))<.0015)
+  for(const f of [...t.forks,...t.ramps]){
+    assert.ok(f.start>=467)
+    assert.ok(f.end<start-55||f.start>end+48)
+  }
+})
+
+test('two laps by default, with shallow water drag on each pass through Da Lat',()=>{
+  const t=tracks[7]
+  assert.equal(new Race(t).goal,t.length*2)
+  assert.equal(t.fords.length,3)
+  for(const {start,end} of t.fords){
+    assert.ok([...t.forks,...t.ramps].every(f=>f.end+140<start||end+40<f.start))
+    for(const lap of [0,1]){
+      const d=lap*t.length
+      assert.equal(t.waterAt(start+d-1),0)
+      assert.equal(t.waterAt(end+d+1),0)
+      assert.ok(Math.abs(t.waterAt(start+d+2)-.5)<1e-9)
+      const coast=track=>{
+        const r=new Race(track,stats),car=player(r)
+        Object.assign(car,{distance:d+start+5,speed:40,gear:3})
+        r.step(dt,{})
+        return car
+      }
+      const wet=coast(t),dry=coast({...t,waterAt:()=>0})
+      assert.equal(wet.water,1)
+      assert.ok(wet.speed<dry.speed)
+    }
+  }
+})
+
 for (const t of tracks) {
   test('circuit '+t.id+' reaches the finish with bots on two laps',()=>{
     const race=new Race(t,stats,2,1)
     const p=player(race)
     let checkpoints=0, previous=0
-    while(!race.finished && race.time<190) {
+    while(!race.finished && race.time<race.goal/23) {
       race.step(dt,{gas:true,steer:steerTo(t,p,0)})
       if(p.gate!==previous) {checkpoints++;previous=p.gate}
     }
@@ -65,7 +102,7 @@ for (const t of tracks) {
   })
 }
 
-test('all 24 alternate routes accept a steered entry and rejoin smoothly',()=>{
+test('all 64 alternate routes accept a steered entry and rejoin smoothly',()=>{
   for(const t of tracks) for (const f of t.forks) {
     const race=new Race(t),p=player(race)
     p.distance=f.start-65
@@ -230,7 +267,7 @@ test('steering and using shortcuts beats holding the throttle at normal pace',()
   for(const track of tracks){
     for(const guided of [false,true]){
       const race=new Race(track,stats,1,1),p=player(race)
-      while(!race.finished&&race.time<(guided?100:135)){
+      while(!race.finished&&race.time<track.length/(guided?24:14)){
         const d=p.distance
         const f=track.forks.find(f=>d>f.start-60&&d<=f.entry)
         const ramp=track.ramps.find(r=>d>=r.start-72&&d<r.start)

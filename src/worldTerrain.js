@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {texture, positionWorld, normalWorldGeometry, cameraPosition, triplanarTexture, bumpMap, float, vec2, vec3, mix as blend, uniform, reflector} from 'three/tsl'
+import {texture, positionWorld, normalWorldGeometry, cameraPosition, triplanarTexture, bumpMap, float, vec2, vec3, vec4, output, mix as blend, uniform, reflector} from 'three/tsl'
 import {waterMaterial} from './worldArt.js'
 
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v))
@@ -78,6 +78,15 @@ function landMaterial(q,id,atlas,distant){
   const slope=normalWorldGeometry.y.abs().oneMinus()
   const cliff=slope.add(broad.r.sub(.55).mul(.34)).smoothstep(.07,.47)
   mat.colorNode=broad.rgb.mul(1.19).add(.13)
+  if(distant&&id===7){
+    // A bank of valley mist envelops the foot of the Prenn ridge.
+    // Above it the wooded slopes should still read through the rain.
+    const height=positionWorld.y.sub(cameraPosition.y).add(broad.g.sub(.5).mul(21))
+    const exposed=height.smoothstep(4,108)
+    const mist=blend(uniform(new T.Color(0x90a8b7)),uniform(new T.Color(0x708599)),exposed)
+    mat.fog=false
+    mat.outputNode=vec4(blend(output.rgb,mist,exposed.mul(-.29).add(.988)),output.a)
+  }
   if(q>0){
     const stone=vec3(.83,.805,.765)
     const tint=[0x9dacbf,0xffc398,0xb6d7ee,0xf2d9b2,0x9fa993,0xefd1ac,0xa1a783,0x9ba884][id]
@@ -164,18 +173,18 @@ export function terrain(scene,track,q,rng){
   const center=box.getCenter(new T.Vector3())
   let water
   if(sea){
-    water=new T.Mesh(new T.PlaneGeometry(3800,3800),waterMaterial(id,rng))
+    water=new T.Mesh(new T.PlaneGeometry(box.max.x-box.min.x+2400,box.max.z-box.min.z+2400),waterMaterial(id,rng))
     water.rotation.x=-Math.PI/2
     water.position.copy(center);water.position.y=waterLine
     scene.add(water)
   }
   const colors=palettes[id].map(n=>new T.Color(n))
   const snow=new T.Color(0xe0f2fa),sand=new T.Color(0xd4b681)
-  const cell=[9,6,5][q],pad=220
+  const cell=[11,8,6][q],pad=240
   const x0=box.min.x-pad,z0=box.min.z-pad
   const nx=Math.ceil((box.max.x-x0+pad)/cell)+1,nz=Math.ceil((box.max.z-z0+pad)/cell)+1
   const heights=new Float32Array(nx*nz),gaps=new Float32Array(nx*nz)
-  const pos=[],col=[],idx=[],best={dist:0,y:0}
+  const col=new Float32Array(nx*nz*3),best={dist:0,y:0}
   const atlas=rockMap(q,id),clock=uniform(0)
   for(let z=0;z<nz;z++)for(let x=0;x<nx;x++){
     const X=x0+x*cell,Z=z0+z*cell,i=z*nx+x
@@ -192,13 +201,32 @@ export function terrain(scene,track,q,rng){
         const amount=noise((X+183)*.006,(Z+26)*.006)
         const shore=fade(.01,.62,amount+.22*noise(X*.018,Z*.018))
         const hill=(id===6?64:93)*(.09+.91*ridge(X,Z))
-        y+=hill*shore*land
+        if(id===6){
+          // Above the beach the hills join into a broad ridge under the pass.
+          const ridgeLand=level+land*(hill*(.56+shore*.64)-12)
+          const bay=fade(4,40,X)*(1-fade(360,630,Math.abs(Z+255)))
+          y=mix(y+hill*shore*land*(1-bay),ridgeLand,fade(6,44,level))
+        }else y+=hill*shore*land
       }
     }else if(land>0&&id!==0){
       const detail=ridge(X,Z)
-      const strength=[0,26,0,0,10,12,0,87][id]
+      const strength=[0,26,0,0,10,12,0,43][id]
       const section=noise(X*.004+1.57,Z*.004)
       y+=land*strength*(detail*.97+section*.55-(id===7?.09:.27))
+    }
+    if(id===6){
+      const river=(1-fade(119,145,Math.abs(Z+226)))*(1-fade(135,185,Math.abs(X+34)))
+      y=mix(y,waterLine-6,river)
+    }
+    if(id===7){
+      const plaza=(1-fade(67,99,Math.abs(X)))*(1-fade(99,138,Math.abs(Z+223)))
+      y=mix(y,-1.77,plaza)
+    }
+    if(id===0){
+      const river=1-fade(136,156,Math.abs(Z+265))
+      // Keep the submerged road clear while the land above the tunnel stays level.
+      const cut=1-fade(14,42,Math.abs(X-1158))
+      y=Math.min(-1.65,level*cut-1.65,mix(-1.65,-13,river))
     }
     heights[i]=y
   }
@@ -219,18 +247,55 @@ export function terrain(scene,track,q,rng){
     const color=colors[0].clone().lerp(colors[1],clamp(.51+n*.42+rng()*.14))
     color.lerp(colors[2],fade(.35,1.06,slope+n*.22))
     if(id===6)color.lerp(sand,(1-fade(.4,4,y-waterLine))*(1-fade(.35,.9,slope)))
-    if(id===7||id===2){
-      const line=id===7?93:17
+    if(id===2){
+      const line=17
       color.lerp(snow,fade(line-14,line+9,y+n*14)*(1-fade(1.1,2.45,slope)*.88))
     }
-    const ao=.79+.21/(1+slope*.76)
+    const depression=(heights[i-1]??y)+(heights[i+1]??y)+(heights[i-nx]??y)+(heights[i+nx]??y)-4*y
+    const ao=(.79+.21/(1+slope*.76))*(1-.28*fade(0,cell*1.4,depression))
     color.multiplyScalar(ao*(.91+rng()*.19)).toArray(col,i*3)
-    pos.push(X,y,Z)
-    if(x&&z)idx.push(i-nx-1,i-1,i,i-nx-1,i,i-nx)
   }
-  make(scene,pos,col,idx,landMaterial(q,id,atlas,false))
-  if(water)shoreline(water,heights,nx,nz,cell,waterLine,x0,z0,id,clock,atlas)
-  if(water&&q>0&&(id===3||id===6)){
+  // Neighbouring tiles share identical height samples and border normals.
+  // Frustum and fog culling no longer draw the entire city in each reflection.
+  const land=landMaterial(q,id,atlas,false),tiles=[]
+  const stride=Math.ceil(240/cell)
+  for(let z=0;z<nz-1;z+=stride)for(let x=0;x<nx-1;x+=stride){
+    const w=Math.min(nx-1-x,stride),h=Math.min(nz-1-z,stride)
+    const pos=[],rgb=[],idx=[],norm=[]
+    for(let j=0;j<=h;j++)for(let k=0;k<=w;k++){
+      const a=x+k,b=z+j,i=b*nx+a,v=j*(w+1)+k
+      pos.push(x0+a*cell,heights[i],z0+b*cell)
+      rgb.push(col[i*3],col[i*3+1],col[i*3+2])
+      norm.push(heights[a?i-1:i]-heights[a<nx-1?i+1:i],2*cell,heights[b?i-nx:i]-heights[b<nz-1?i+nx:i])
+      if(k&&j)idx.push(v-w-2,v-1,v,v-w-2,v,v-w-1)
+    }
+    const tile=make(scene,pos,rgb,idx,land)
+    tile.geometry.setAttribute('normal',new T.Float32BufferAttribute(norm,3))
+    tile.geometry.normalizeNormals()
+    tiles.push({tile,x:x0+(x+w*.5)*cell,z:z0+(z+h*.5)*cell})
+  }
+  if(id===0){
+    water=new T.Mesh(new T.PlaneGeometry(4400,306),waterMaterial(id,rng))
+    const base=water.material
+    const river=new T.MeshStandardNodeMaterial({color:0x103543,normalMap:base.normalMap,
+      normalScale:base.normalScale,roughness:.23,metalness:.28})
+    // Intersect the reflected sightline with the embankment lights at z=-407.
+    // Long broken streaks fade as the viewer moves away from the north bank.
+    const xy=positionWorld.xz,view=xy.sub(cameraPosition.xz)
+    const noise=texture(atlas,xy.mul(vec2(.22,.83)).add(clock.mul(vec2(.02,.19)))).g
+    const reach=xy.y.add(407).max(0)
+    const source=xy.x.add(view.x.mul(reach).div(view.y.negate().max(1)))
+    const band=source.abs().sub(28).add(noise.sub(.5).mul(reach.mul(.27).add(1))).mul(Math.PI/9).cos().max(0).pow(26)
+    const glints=band.mul(reach.mul(-.025).exp()).mul(noise).mul(view.y.negate().smoothstep(0,6))
+    river.emissiveNode=vec3(1,.52,.18).mul(glints)
+    water.material=river;base.dispose()
+    water.material.normalMap.repeat.set(177,23)
+    water.rotation.x=-Math.PI/2
+    water.position.set(500,-5,-265)
+    scene.add(water)
+  }
+  if(sea)shoreline(water,heights,nx,nz,cell,waterLine,x0,z0,id,clock,atlas)
+  if(water&&q>0&&(id===3||id===6||id===0&&q===2)){
     const reflection=reflector({resolutionScale:q===2?.5:.33,generateMipmaps:true,bounces:false})
     water.add(reflection.target)
     const mat=water.material
@@ -254,22 +319,26 @@ export function terrain(scene,track,q,rng){
   let mountains
   if([1,2,4,5,6,7].includes(id)){
     const verts=[],rgb=[],indices=[]
-    const n=[288,480,640][q],sub=[10,17,22][q]
-    const h=[0,122,185,0,61,48,106,215][id],ice=id===2||id===7
+    const n=[324,576,864][q],sub=[12,22,34][q]
+    const h=[0,122,185,0,61,48,106,137][id],ice=id===2
     const shade=new T.Color(ice?0x516171:0x8498ab)
     for(let i=0;i<=n;i++){
       const a=i/n*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a)
       const X=dx*493+id*140,Z=dz*493+id*63
       const mass=clamp(.55+.37*noise(X*.005,Z*.005)+.16*noise(X*.012,Z*.012))
-      const crest=h*(.19+.56*mass+.55*ridge(X,Z))
+      const crest=id===7?h*(.33+.47*mass+.16*ridge(X,Z)+.036*noise(X*.096,Z*.096)):
+        h*(.17+.54*mass+.46*ridge(X,Z)+.058*noise(X*.089,Z*.089))
       const outer=486+noise(X*.008,Z*.008)*48
       for(let j=0;j<=sub;j++){
         const t=j/sub,r=mix(178,outer,t)
         const b=ridge(dx*r+id*140,dz*r+id*63)
         const gully=(b-.48)*Math.sin(t*Math.PI)
-        const y=mix(-118,crest,t**1.36)+h*gully*.68
+        const ravine=1-Math.abs(noise(X*.036+t*1.71,Z*.036+t*.77))
+        const y=mix(-118,crest,t**1.36)+h*(gully*.72+(id===7?.043:.115)*(ravine**3-.4)*t)
         verts.push(dx*r,y,dz*r)
-        const c=colors[2].clone().lerp(shade,clamp(.27+b*.44))
+        const c=colors[2].clone().lerp(shade,clamp(.19+b*.41))
+        if(id===6||id===7)c.lerp(colors[1],.72*(1-fade(.32,.81,y/h)))
+        c.multiplyScalar(.79+.31*ravine)
         if(ice)c.lerp(snow,fade(.39,.72,y/h+(b-.45)*.49+.14*noise(X*.052,r*.05)))
         c.multiplyScalar(.68+.55*b).toArray(rgb,(i*(sub+1)+j)*3)
         const k=i*(sub+1)+j
@@ -281,12 +350,14 @@ export function terrain(scene,track,q,rng){
     mountains.receiveShadow=false
   }
   return {ground,waterLine,atlas,update(t,camera){
+    for(const {tile,x,z} of tiles)tile.visible=(x-camera.position.x)**2+(z-camera.position.z)**2<([780,1040,1340][q])**2
     if(mountains){
-      mountains.position.x=mix(center.x,camera.position.x,.94)
-      mountains.position.z=mix(center.z,camera.position.z,.94)
+      mountains.position.x=mix(center.x,camera.position.x,.989)
+      mountains.position.z=mix(center.z,camera.position.z,.989)
       mountains.position.y=camera.position.y*.74
     }
     clock.value=t
     if(water&&id!==2)water.material.normalMap.offset.set(t*.016,t*.028)
+    if(id===0)water.visible=camera.position.y>-5&&Math.abs(camera.position.z+265)<670
   }}
 }

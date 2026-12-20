@@ -3,7 +3,7 @@ import {drivetrain} from './vehicleDynamics.js'
 import {upgradeFactors,credits,missions} from './career.js'
 import {achievements} from './achievements.js'
 
-const paths={
+export const paths={
  cup:'M6 4h12v4a6 6 0 0 1-12 0ZM6 6H2q0 6 5 6M18 6h4q0 6-5 6M12 14v6M7 21h10',
  flag:'M4 21V4q4-2 8 0t8 0v10q-4 2-8 0t-8 0M8 4v5m4 1v4m4-9v5M4 9q4-2 8 0t8 0',
  tool:'M14 3a6 6 0 0 0-5 8l-7 7 4 4 7-7a6 6 0 0 0 8-6l-4 3-5-5 3-4Z',
@@ -25,17 +25,27 @@ const pad=n=>String(n).padStart(2,'0')
 const progress=(n,max)=>'<span class="completion" style="--progress:'+100*n/max+'%"></span>'
 export function honorsButton(button,bank){
  const all=achievements(bank),n=all.filter(a=>a.earned).length
- button.innerHTML=icon('cup')+'<span>'+tr('Thành tựu')+'</span><b>'+n+'/'+all.length+'</b>'
- button.setAttribute('aria-label',tr('Thành tựu')+' '+n+'/'+all.length)
+ button.innerHTML=icon('cup')+'<span>'+tr('Tủ cúp')+'</span><b>'+n+'/'+all.length+'</b>'
+ button.setAttribute('aria-label',tr('Tủ cúp')+' · '+tr('Thành tựu')+' '+n+'/'+all.length)
 }
 export function showAwards(dialog,bank){
  const all=achievements(bank),n=all.filter(a=>a.earned).length
- dialog.innerHTML='<div class="awardHead"><div><small>'+tr('Hồ sơ tay đua')+'</small><h3 id="awardTitle">'+tr('Thành tựu')+'</h3></div>'+
+ dialog.innerHTML='<div class="awardHead"><div><small>APEX RUSH　/　'+tr('Tủ cúp')+'</small><h3 id="awardTitle">'+tr('Thành tựu')+'</h3></div>'+
   '<div class="awardCount">'+icon('cup')+n+' / '+all.length+'</div><button aria-label="'+tr('Đóng')+'">×</button></div>'+
-  progress(n,all.length)+'<div class="medals">'+all.map(a=>
-  '<div class="medal'+(a.earned?' earned':'')+'"><div class="crest">'+icon(a.id)+'</div><div><h4>'+a.title+'</h4><p>'+a.description+'</p>'+
-  '<div class="tally">'+progress(a.value,a.target)+(a.earned?icon('check')+tr('Đã đạt'):a.value+' / '+a.target)+'</div></div></div>').join('')+'</div>'
+  '<div class="gallery"><div id="prizeGrid">'+all.map((a,i)=>
+  '<button class="medal'+(a.earned?' earned':'')+'" aria-label="'+a.title+'" aria-pressed="false" data-prize="'+i+'"><span>'+pad(i+1)+'</span><b>'+a.title+'</b></button>').join('')+
+  '</div><div id="prizeInfo" aria-live="polite"></div></div>'
+ const slots=[...dialog.querySelectorAll('[data-prize]')]
+ function select(i){
+  const a=all[i]
+  slots.forEach((s,j)=>s.setAttribute('aria-pressed',i===j))
+  dialog.querySelector('#prizeInfo').innerHTML='<small>WS　/　'+pad(i+1)+'</small>'+icon(a.id)+
+   '<h4>'+a.title+'</h4><p>'+a.description+'</p>'+progress(a.value,a.target)+
+   '<div class="tally">'+(a.earned?icon('check')+tr('Đã đạt'):a.value+' / '+a.target)+'</div>'
+ }
+ slots.forEach((slot,i)=>{slot.onclick=slot.onfocus=()=>select(i)})
  dialog.querySelector('button').onclick=()=>dialog.close()
+ select(Math.max(0,all.findIndex(a=>a.earned)))
  dialog.showModal()
 }
 export function awardNotice(list){

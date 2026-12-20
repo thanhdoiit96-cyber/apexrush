@@ -1,8 +1,8 @@
 import {tr,setLanguage,decimal,lapCount,carCount,soloCount} from './i18n.js'
 import {hudStyles,hudStyle,instrumentsHUD} from './instruments.js'
-import {currentFinishes} from './profile.js'
+import {currentFinishes,recordKey} from './profile.js'
 import {loadingTracks} from './loadingTracks.js'
-import {savePlayer,playerStatus} from './player.js'
+import {savePlayer,playerStatus,currentUser} from './player.js'
 import {events} from './lighting.js'
 import {cars} from './cars.js'
 import {createTrack} from './tracks.js'
@@ -14,13 +14,15 @@ const pad=n=>String(n).padStart(2,'0')
 export const format=t=>pad(Math.floor(t/60))+':'+pad(Math.floor(t)%60)+'.'+pad(Math.floor(t*100)%100)
 export const courses=events.map((_,i)=>createTrack(i))
 const palette=['#ff5609','#e82238','#eafa3a','#0ac4bd','#2877ff','#d2d9df','#20232a']
-export const settings={track:0,car:starter,quality:1,laps:1,difficulty:1,muted:false,best:{},tune:{color:cars[starter].color,finish:'pearl',livery:false,spoiler:false,caliper:cars[starter].caliper,flame:'#00ddff',wheels:0}}
+export const settings={track:0,car:starter,quality:1,laps:2,difficulty:1,muted:false,best:{},tune:{color:cars[starter].color,finish:'pearl',livery:false,spoiler:false,caliper:cars[starter].caliper,flame:'#00ddff',wheels:0}}
 settings.blood=1
 try{
  const raw=JSON.parse(localStorage.getItem('apex-v2')||localStorage.getItem('apex-v1'))
  if(raw&&!localStorage.getItem('apex-v2'))raw.best={}
  if(raw&&courses[raw.track]&&cars[raw.car]&&raw.tune&&raw.best&&[1,2,3].includes(raw.laps))Object.assign(settings,raw)
 }catch{}
+// Keep explicit lap choices for this series. The previous layouts had a one-lap default.
+if(!settings.longCircuits){settings.laps=2;settings.longCircuits=true}
 settings.language=setLanguage(settings.language)
 settings.hud=hudStyle(settings.hud)
 settings.career=career(settings.career)
@@ -36,7 +38,7 @@ export function save(){
 }
 export function mapPainter(canvas,t){
  const {width:w,height:h}=canvas,ctx=canvas.getContext('2d')
- const path=Array.from({length:501},(_,i)=>t.sample(t.length*i/500).pos)
+ const path=Array.from({length:1201},(_,i)=>t.sample(t.length*i/1200).pos)
  const xs=path.map(p=>p.x),zs=path.map(p=>p.z)
  const x=Math.min(...xs),z=Math.min(...zs),dx=Math.max(...xs)-x,dz=Math.max(...zs)-z
  const k=Math.min((w-40)/dx,(h-36)/dz)
@@ -90,13 +92,21 @@ export function menu(changeCar,resize,audio,backend,loadingScore){
  $('honors').onclick=()=>showAwards($('awards'),bank)
  $('openTracks').onclick=()=>tab(2)
  function refresh(){
+  $('home').dispatchEvent(new Event('careerchange'))
+  const account=$('account'),signed=!!currentUser(),label=signed?tr('Tài khoản'):tr('Đăng nhập')
+  account.classList.toggle('signed',signed)
+  account.title=label;account.setAttribute('aria-label',label)
+  account.querySelector('span').textContent=label
   const i=s.track,t=courses[i]
   $('honors').hidden=page!==1&&page!==3
   if(!$('honors').hidden)honorsButton($('honors'),bank)
   $('round').textContent=pad(i+1)+' / 08'
-  $('city').textContent=events[i][0];$('sub').textContent=events[i][1]
+  const cityName=$('city').firstElementChild
+  cityName.textContent=events[i][0]
+  cityName.classList.toggle('longCity',cityName.textContent.length>9)
+  $('sub').textContent=events[i][1]
   $('poster').src=poster(i)
-  $('weather').innerHTML=icon(['M5 15a5 5 0 0 1 0-10 7 7 0 0 1 13 3 4 4 0 0 1 0 8M6 18l-1 3m7-3-1 3m7-3-1 3','M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0','M12 2v20M3 7l18 10M3 17 21 7M8 4l4 3 4-3M8 20l4-3 4 3'][i===0?0:i===2?2:1])+tr(events[i][2])
+  $('weather').innerHTML=icon(['M5 15a5 5 0 0 1 0-10 7 7 0 0 1 13 3 4 4 0 0 1 0 8M6 18l-1 3m7-3-1 3m7-3-1 3','M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0','M12 2v20M3 7l18 10M3 17 21 7M8 4l4 3 4-3M8 20l4-3 4 3'][i===0||i===7?0:i===2?2:1])+tr(events[i][2])
   $('km').textContent=decimal((t.length/1000).toFixed(2))+' km'
   $('lapinfo').textContent=pad(s.laps)
   $('level').textContent=[tr('Dễ'),tr('Tiêu chuẩn'),tr('Khó')][s.difficulty]
@@ -115,7 +125,7 @@ export function menu(changeCar,resize,audio,backend,loadingScore){
   mapPainter($('map'),t)()
   $('tracks').innerHTML='<div class="eyebrow series"><b></b> World Series <em>'+tr('08 đường đua')+'</em></div>'+events.map((e,j)=>
    '<button class="circuit" data-map="'+j+'" aria-pressed="'+(j===i)+'" aria-label="'+title(j)+'"><img src="'+poster(j)+'" alt=""><em>'+pad(j+1)+'</em><strong>'+e[0]+'</strong><small>'+
-   (s.best[j]?tr('Kỷ lục')+' '+format(s.best[j]):decimal((courses[j].length/1000).toFixed(2))+' km')+'</small></button>').join('')
+   (s.best[recordKey(j)]?tr('Kỷ lục')+' '+format(s.best[recordKey(j)]):decimal((courses[j].length/1000).toFixed(2))+' km')+'</small></button>').join('')
   if(!save())$('wallet').textContent+=' · '+tr('Chưa lưu')
  }
  function contracts(){

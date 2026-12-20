@@ -205,59 +205,70 @@ export function raceTheme(fs) {
   return [left, right]
 }
 
+// Two bars at 150 bpm. The last chord rings through the finish camera cut.
 export function podium(fs, place) {
-  const frames = Math.round(fs * 3.3)
-  const rand = noise(0x9e877)
-  const l = new Float32Array(frames), r = new Float32Array(frames)
-  // A syncopated brass figure with a descending response off the podium.
-  const gold = place === 1, medal = place <= 3
-  const motif = gold ? [62,69,74,73,76,81] : medal ? [62,66,69,73,69,74] : [62,65,69,67,65,62]
-  const starts = [0,.184,.365,.743,1.02,1.284]
-  function note(at, midi, seconds, amp, pan, bright) {
-    const f = 440 * Math.pow(2, (midi - 69) / 12), offset = Math.round(at * fs)
-    const count = Math.min(l.length - offset, Math.round(seconds * fs))
-    const left = Math.sqrt(.5 - pan * .5) * amp
-    const right = Math.sqrt(.5 + pan * .5) * amp
-    let phase = 0
-    for (let i = 0; i < count; i++) {
-      const t = i / fs
-      const envelope = clamp(t * 68) * Math.exp(-1.7 * i / count) * clamp((1 - i / count) * 3)
-      phase += tau * f / fs * (1 - .021 * Math.exp(-88 * t) + .0018 * Math.sin(34 * t))
-      const v = Math.sin(phase)
-      const harmonics = .33 * Math.sin(2 * phase) + .21 * Math.sin(3 * phase) + .1 * Math.sin(5 * phase)
-      const y = (v + bright * harmonics * Math.exp(-1.45 * t)) * envelope
-      l[offset + i] += y * left
-      r[offset + i] += y * right
+  const frames=Math.round(fs*3.3),beat=.4,rand=noise(0x33517)
+  const l=new Float32Array(frames),r=new Float32Array(frames)
+  const gold=place===1,medal=place<=3
+  const roots=gold?[38,41,43,45]:medal?[38,34,41,41]:[38,36,34,38]
+  const melody=gold?[69,74,77,76,74,79,81,84,85]:
+    medal?[65,69,74,72,70,69,72,76,77]:[69,65,62,64,67,65,62,60,62]
+  const atBeat=b=>Math.round(b*beat*fs)
+  function voice(at,duration,midi,pan,level,kind){
+    const start=atBeat(at),n=Math.min(frames-start,atBeat(duration))
+    const hz=440*2**((midi-69)/12)
+    const lg=level*Math.sqrt(.5-pan*.5),rg=level*Math.sqrt(.5+pan*.5)
+    let phase=0,pick=0
+    for(let i=0;i<n;i++){
+      const t=i/fs
+      phase+=tau*hz/fs*(1+.024*Math.exp(-t*62)+.003*Math.sin(t*35)*clamp(t*6))
+      const env=clamp(t*280)*clamp((n-i)/(fs*.045))*Math.exp(-t*(kind===0?1.5:1))
+      const s=Math.sin(phase)
+      let sample
+      if(kind===0){
+        // Double-tracked fifths, with the pick transient falling away first.
+        const string=s+.71*Math.sin(phase*1.498)+.42*Math.sin(2.006*phase)+.22*Math.sin(3*phase)
+        pick+=(Math.tanh(2.6*string+rand()*.37*Math.exp(-t*85))-pick)*Math.min(1,16500/fs)
+        sample=pick
+      }else if(kind===1)sample=Math.tanh(1.7*s+.33*Math.sin(phase*2))
+      else sample=Math.sin(phase+.76*Math.sin(phase*2)*Math.exp(-t*7))+.29*Math.sin(phase*2.008)
+      l[start+i]+=lg*env*sample
+      r[start+i]+=rg*env*sample
     }
   }
-  motif.forEach((midi, i) => {
-    const at = starts[i], last = i === motif.length - 1
-    note(at, midi, last ? 1.77 : .36, .31, -.28, 1)
-    note(at + .014, midi - 12.055, last ? 1.71 : .39, .23, .36, .87)
-    if (i % 2 === 0 || last) {
-      const root = last ? 38 : i === 0 ? 38 : i === 2 ? 43 : 45
-      note(at, root, last ? 1.88 : .55, .31, 0, .55)
-      note(at + .032, root + 19, last ? 1.73 : .51, .125, -.49, .69)
+  for(const [i,b] of [0,2,4,6].entries()){
+    const root=roots[i]
+    for(const side of [-1,1]){
+      voice(b+(side>0?.027:0),i===3?2.2:1.27,root+side*.055,.79*side,.206,0)
+      if(i<3)voice(b+1.48,.32,root+side*.04,.69*side,.14,0)
     }
-  })
-  note(1.32, medal ? 66 : 65, 1.83, .16, -.55, .81)
-  note(1.34, 69, 1.79, .15, .59, .73)
-  note(1.39, 74, 1.62, .12, .21, .53)
-  for (const at of [0,.365,.743,1.284]) {
-    const j = Math.round(fs * at)
-    for (let i = 0; i < fs * .49; i++) {
-      const t = i / fs
-      const hit = Math.sin(tau * (55 * t + 2.3 * (1 - Math.exp(-47 * t)))) * .56 * Math.exp(-12 * t)
-      const rim = .23 * rand() * Math.exp(-33 * t)
-      l[j + i] += hit + rim
-      r[j + i] += hit + rim * .74
+    voice(b+.05,i===3?2.1:1.86,root-12,0,.26,1)
+  }
+  for(const [i,b] of [0,.5,.75,1.5,2,3,3.5,4.5,6].entries()){
+    const length=[.45,.24,.61,.41,.91,.39,.8,1.27,2.12][i]
+    voice(b,length,melody[i],-.18,.225,2)
+    voice(b+.029,length,melody[i]-12.08,.34,.148,2)
+  }
+  for(let k=0;k<=24;k++){
+    const start=atBeat(k/4),kick=[0,6,8,14,16,19,24].includes(k)
+    const snare=[4,12,20,22,23].includes(k),crash=k===0||k===24
+    if(k%2&&!snare&&!kick)continue
+    let prev=0
+    for(let i=0;i<Math.min(frames-start,Math.ceil((crash?.9:.29)*fs));i++){
+      const t=i/fs,white=rand()
+      const high=(white-prev)*(crash?.131:.043)*Math.exp(-(crash?5.3:42)*t)
+      const body=kick?.75*Math.sin(tau*(53*t+2.77*(1-Math.exp(-t*53))))*Math.exp(-16*t):0
+      const snap=snare?(.28*white+.24*Math.sin(tau*194*t))*Math.exp(-19*t):0
+      l[start+i]+=body+snap+high
+      r[start+i]+=body+snap+.72*high
+      prev=white
     }
   }
-  for (let i = 0; i < l.length; i++) {
-    const dl = i - Math.round(.103 * fs), dr = i - Math.round(.137 * fs)
-    const fade = clamp((l.length - 1 - i) / (.2 * fs))
-    l[i] = Math.tanh(l[i] + (dl >= 0 ? .29 * r[dl] : 0)) * fade
-    r[i] = Math.tanh(r[i] + (dr >= 0 ? .24 * l[dr] : 0)) * fade
+  const echo=atBeat(.75)
+  for(let i=0;i<frames;i++){
+    const fade=clamp((frames-1-i)/(.34*fs))
+    l[i]=Math.tanh(l[i]+(i>=echo?r[i-echo]*.23:0))*fade
+    r[i]=Math.tanh(r[i]+(i>=echo?l[i-echo]*.24:0))*fade
   }
   return [l,r]
 }

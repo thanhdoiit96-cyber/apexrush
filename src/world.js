@@ -1,3 +1,10 @@
+import {woodland} from './woodland.js'
+import {vergeKit} from './verge.js'
+import {moorings} from './vessels.js'
+import {vietnam} from './vietnam.js'
+import {saigon,protectedView} from './saigon.js'
+import {routeArt} from './routeArt.js'
+import {routeInstances} from './routeInstances.js'
 import * as T from 'three/webgpu'
 import {texture,positionWorld,bumpMap,float,vec2,uniform,uv} from 'three/tsl'
 import {facade,signage,shopWindow} from './worldArt.js'
@@ -64,21 +71,22 @@ export function createWorld(scene,track,quality=1) {
   const cone=new T.CylinderGeometry(.04,.5,1,10)
   const drum=new T.CylinderGeometry(.455,.5,1,9)
   const globe=new T.SphereGeometry(.5,12,8)
-  const cliffs=[1,2,7].includes(id)?geology(id,quality,groundMap.atlas):null
+  const cliffs=[1,2,6,7].includes(id)?geology(id,quality,groundMap.atlas):null
   const ring=new T.TorusGeometry(.5,.032,6,36)
   const fern=new T.IcosahedronGeometry(.5,0)
   const basic=weathered(groundMap.atlas,false,quality),steel=weathered(groundMap.atlas,true,quality),light=flat(0xffffff)
   const glass=solid(0x9eb5cf,.19,.57)
   const wall=[0,3,4,5,6].includes(id)?facade(id,rnd):null
+  const highrise=id===6?facade(5,rnd):wall
   const adverts=id===0?[signage(),signage(true)]:[]
-  const shops=id===0?shopWindow():null
+  const shops=id===0||id===6?shopWindow():null
   const base=new V(),baseQ=new T.Quaternion(),localQ=new T.Quaternion(),obj=new T.Object3D()
   let originD=0
-  function frame(d,lateral) {
+  function frame(d,lateral,angle=0) {
     originD=d
     const s=track.sample(d,lateral)
     base.copy(s.pos)
-    baseQ.setFromAxisAngle(up,Math.atan2(-s.right.z,s.right.x))
+    baseQ.setFromAxisAngle(up,Math.atan2(-s.right.z,s.right.x)+angle)
   }
   function emit(shape,material,tint,x,y,z,w,h,depth,rx=0,ry=0,rz=0,lod=1) {
     const k=shape.id+'|'+material.id
@@ -115,17 +123,7 @@ export function createWorld(scene,track,quality=1) {
     for(const f of track.forks)if(d>=f.start&&d<=f.end&&s===f.side)b=Math.max(b,Math.abs(f.offset(d))+f.width*.5)
     return b
   }
-  const tunnels=[]
-  const marks=({0:[[.295,.35],[.78,.82]],2:[[.435,.47]],6:[[.56,.615]],7:[[.695,.74]]})[id]||[]
-  for(let [a,b] of marks){
-    const span=(b-a)*length
-    let start=a*length
-    for(let tries=0;tries<80;tries++,start=(start+17)%(length-span)){
-      if(start<90||tunnels.some(([a,b])=>start<b+60&&start+span>a-60))continue
-      if([...track.forks,...track.ramps].some(f=>f.start<start+span+25&&f.end>start-130))continue
-      tunnels.push([start,start+span]);break
-    }
-  }
+  const {tunnels}=track
   function inTunnel(d) {
     d=(d%length+length)%length
     for(const [a,b] of tunnels)if(d>=a&&d<=b){
@@ -136,7 +134,7 @@ export function createWorld(scene,track,quality=1) {
   }
   function tower(d,side,depth,w,h,far=false){
     frame(d,side*depth)
-    if(!clear(w*.74))return
+    if(!clear(w*.74)||id===0&&protectedView(base.x,-base.z,w))return
     const ground=groundMap.ground(base.x,base.z)-base.y
     const bottom=Math.min(-2,ground-3)
     const tintColor=pick(id===0?[0xadbfea,0xbbdbff,0xe4eeff,0xd6cfe5,0xffe5dd]:[0x98bddb,0xffe5bf,0x9bd0ee,0xd5e6ee])
@@ -157,6 +155,25 @@ export function createWorld(scene,track,quality=1) {
       }
     }
     block(trim,0,h+.7,0,wd*.7,1.45,wd*.72,0,0,0,2)
+    // Setbacks, service cores and recessed mechanical floors break up
+    // curtain walls. Keep the small fins and ducts in the close range.
+    const style=Math.floor(d*.37)%4
+    if(style===1||style===3){
+      const z=wd*(style===1?-.22:.22)
+      block(trim,side*wd*.32,h*.51,z,wd*.42,h*1.1,wd*.39,0,0,0,2)
+      emit(cube,wall,tintColor,side*wd*.32,h*.51,z,wd*.43,h*1.09,wd*.34,0,0,0,2)
+    }
+    if(!far){
+      for(let j=-1;j<=1;j++){
+        block(0x5e666a,j*wd*.19,h+1.71,0,wd*.16,.61,wd*.32)
+        for(let k=-1;k<=1;k++)emit(pole,steel,0x202731,j*wd*.19,h+2.06,k*wd*.1,wd*.086,.12,wd*.086)
+      }
+      for(let j=0;j<segments;j++){
+        const y=bottom+(j+.72)*(h-bottom)/segments
+        block(trim,0,y,0,wd+.4,1.1,wd*.94+.36)
+        for(const offset of [-.38,0,.38])block(0x5f6a77,0,y+offset,0,wd+.48,.089,wd*.94+.46,0,0,0,0)
+      }
+    }
     if(rnd()>.47){
       emit(pole,steel,trim,0,h+w*.36,0,.4,w*.72,.4,0,0,0,2)
       emit(globe,light,0xff3021,0,h+w*.72,0,.6,.6,.6,0,0,0,2)
@@ -168,7 +185,7 @@ export function createWorld(scene,track,quality=1) {
     const front=-side*(w*.5+.35)
     if(id===0){
       // Illuminated shopfronts and an outward-facing blade sign.
-      const ad=Math.floor(rnd()*6), c=tint[ad]
+      const ad=Math.floor(rnd()*adverts[0].panels.length), c=tint[ad%tint.length]
       block(0x141b2a,front,3,0,.75,6.5,w*.95)
       if(ad%2===0){
         const x=front-side*1.16
@@ -177,7 +194,7 @@ export function createWorld(scene,track,quality=1) {
           const z=w*.108*i
           beam([x-side*.96,4.82,z],[x+side*.57,5.78,z],.055,0x8395aa,steel,0)
           neon(0xffce88,x,4.58,z,1.33,.061,.095,0,0,0,0)
-          if(ad!==2)continue
+          if(ad!==2&&ad!==7&&ad!==8)continue
           emit(globe,light,0xe8402a,x-side*.89,4.08,z,.6,.8,.6,0,0,0,0)
           emit(pole,steel,0x2d2124,x-side*.89,4.11,z,.33,1,.33,0,0,0,0)
         }
@@ -198,10 +215,10 @@ export function createWorld(scene,track,quality=1) {
       emit(adverts[0].panels[ad],adverts[0].mat,0xffffff,front-side*.16,6.7+sh/2,0,sw,sh,1,0,-side*PI/2,0)
       const x=front-side*1.44,y=Math.min(h-5,12+rnd()*8),z=.39*w
       block(0x12162a,x,y,z,2.9,11.6,.48)
-      emit(adverts[1].panels[(ad+2)%6],adverts[1].mat,0xffffff,x,y,z+.25,2.8,11.5,1)
+      emit(adverts[1].panels[(ad+2)%adverts[1].panels.length],adverts[1].mat,0xffffff,x,y,z+.25,2.8,11.5,1)
       neon(c,x-side*1.46,y,z,.08,11.6,.42)
       if(h>22&&rnd()>.25){
-        const panel=(ad+1)%6
+        const panel=(ad+1)%adverts[0].panels.length
         emit(adverts[0].panels[panel],adverts[0].mat,0xffffff,0,h*.68,w*.47+.04,w*.95,w*.355,1)
       }
     }else{
@@ -219,16 +236,81 @@ export function createWorld(scene,track,quality=1) {
       for(let i=1;i<=3;i++)block(0xffefbf,front-side*.23,6.8+i*6,0,1.18,.18,w*.95)
     }
   }
+  // Narrow, deep riverfront lots. Reuse the glass, shop and balcony
+  // materials across floors, with sun screens and planters only at near LOD.
+  function riversideHotel(d,verge,w){
+    frame(d,-verge-w*.65-5)
+    if(!clear(w*.73))return
+    const floors=5+Math.floor(rnd()**1.6*12),h=4.8+3.24*floors,x=w/2
+    const trim=pick([0xf7efd9,0xe9e9e6,0xe4d4bf,0x454f55])
+    const screen=pick([0x72533d,0xab714b,0xb7a082])
+    const curved=rnd()<.53
+    const bottom=Math.min(-2,groundMap.waterLine-base.y-1)
+    block(0xb3ab9e,1,bottom/2,0,w+3,-bottom+.35,w+.3)
+    emit(cube,highrise,pick([0xa6e3f8,0xa0cbda,0xd4e3eb,0x8ab0cc]),0,h/2,0,w,h,w,0,0,0,2)
+    block(trim,0,h,0,w+.57,.49,w+.57,0,0,0,2)
+    block(0x7a8892,-w*.15,h+1,0,w*.48,2.1,w*.63,0,0,0,2)
+    for(const side of [-1,1]){
+      block(trim,x,h/2,side*w*.49,1.48,h,.37)
+      for(let j=0;j<3;j++)emit(cube,shops,0xffe9c8,x+.12,2,side*(j+.5)*w*.16,.15,3.9,w*.15,0,0,0,0)
+      block(0x5c6a6d,x+1.82,2,side*w*.412,.21,4,.23)
+    }
+    block(screen,x+.9,4.19,0,2.6,.43,w)
+    for(let i=0;i<floors;i++){
+      const y=4.8+i*3.24,lip=curved?1.2+.42*Math.cos(i*.68):.88
+      block(trim,x,y,0,2*lip,.28,w+.4)
+      emit(cube,glass,0xc1e2ec,x+lip-.08,y+.57,0,.115,.86,w*.94)
+      block(0x47555c,x+lip-.08,y+1.04,0,.099,.08,w*.96,0,0,0,0)
+      for(const side of [-1,1]){
+        block(trim,x+lip*.45,y+1.6,side*w*.31,lip,3.15,.17,0,0,0,0)
+        block(0x243135,x+lip*.48,y-.19,side*w*.21,lip,.09,w*.35,0,0,0,0)
+      }
+      if(i%3!==1)continue
+      const z=(i%2?1:-1)*w*.27
+      block(0xaaa598,x+lip,y+.37,z,.43,.42,w*.33,0,0,0,0)
+      for(let j=-3;j<=3;j++)emit(fern,basic,j%2?0x476a3c:0x698e36,x+lip,y+.76,z+j*w*.05,.68,.85,w*.079,0,j,0,0)
+    }
+    if(!curved)for(let k=0;k<6;k++)block(screen,x+1,(h+5)/2,(k-1)*.54,.44,h-4,.14,0,.3)
+  }
   function villa(d,s,dist,w,h){
     frame(d,s*dist)
     if(!clear(w*.76))return
     const bottom=Math.min(groundMap.ground(base.x,base.z),groundMap.waterLine)-base.y-2
-    const color=pick(id===3?[0xf6dba7,0xffb898,0xffdfc9,0xf2cd84,0xffede6]:[0xf6f5f4,0xe6f4ff,0xfff8ee,0xffe4bf])
+    const color=pick(id===3?[0xffb733,0xd98f24,0xffcc55,0xe9a43c,0xffdf86]:[0xf6f5f4,0xe6f4ff,0xfff8ee,0xffe4bf])
     block(0xa59586,0,bottom/2,0,w+.4,-bottom+1,w+.5)
     emit(cube,wall,color,0,h/2,0,w,h,w)
     const roof=pick(roofs)
+    const front=-s*(w*.5+.08)
+    if(id===6&&Math.sin(d*.789)>.04){
+      // Corner bay with a shaded balcony, ventilation grille and drains.
+      const top=h*.69
+      block(0xefe4cc,front,top,0,2.1,.17,w*.87)
+      for(const side of [-1,1]){
+        block(0x33414b,front-s*.99,top+.57,w*.38*side,.085,.96,.1)
+        block(0xc1b8a2,front-s*.29,h*.82,side*w*.41,.59,.81,1.32,0,0,0,0)
+        for(let k=0;k<5;k++)block(0x526063,front-s*.60,h*.82-.21+.117*k,side*w*.41,.06,.055,1.1,0,0,0,0)
+      }
+      block(0x343d44,front-s*.99,top+1,0,.1,.072,w*.85)
+      emit(cube,glass,0xa9c9dc,front-s*.99,top+.52,0,.04,.9,w*.84)
+    }else if(id===3){
+      for(let k=-4;k<=4;k++){
+        const z=k*w*.107
+        block(0x58321e,front-s*.37,h-.24,z,.91,.14,.16,0,0,.26*s,0)
+        if(k%3===0){
+          emit(globe,light,k?0xff4c21:0xffc64e,front-s*.69,h-.97,z,.56,.82,.56)
+          block(0x90271c,front-s*.69,h-1.43,z,.089,.33,.1)
+        }
+      }
+    }
     for(const i of [-1,1]){
       block(roof,i*w*.26,h+w*.063,0,w*.57,.35,w*1.08,0,0,-i*.275)
+      if(quality){
+        for(let k=0;k<8;k++){
+          const f=(k+.5)/8
+          block(roof,i*w*.53*f,h+w*(.134-.146*f)+.18,0,w*.069,.083,w*1.091,0,0,-i*.21,0)
+        }
+        for(let k=-4;k<=4;k++)block(0x5b3d31,i*w*.47,h-.31,k*w*.115,w*.162,.19,.15,0,0,-i*.24,0)
+      }
       block(0xeee0c7,-s*(w*.5+.08),h*.35,i*w*.24,1.15,.23,w*.32,0,0,0,0)
       for(let j=-2;j<=2;j++)block(0x453e3c,-s*(w*.5+.59),h*.35+.5,i*w*.24+j*w*.07,.07,1,.07,0,0,0,0)
       block(0x493f38,-s*(w*.5+.59),h*.35+1,i*w*.24,.08,.09,w*.34,0,0,0,0)
@@ -261,7 +343,13 @@ export function createWorld(scene,track,quality=1) {
       }
     }
     if(id===3){
-      // Arcaded quay, with alternating stone lintels.
+      // Dark timber gallery framing and a low roof over the shop doors.
+      const fascia=-s*(w*.5+1.28)
+      block(0x5e3524,fascia,3.55,0,2.8,.18,w,0,0,s*.22)
+      for(let j=-2;j<=2;j++){
+        block(0x3c251d,fascia,1.7,w*j*.229,.19,3.52,.19)
+        emit(globe,light,j%2?0xffc049:0xff4a21,fascia-s*.7,2.86,w*(j+.25)*.217,.53,.72,.53)
+      }
       block(0xcebeaa,-s*w*.54,-.52,0,w*.42,1,w+.1)
       for(let i=-2;i<=2;i++){
         const z=i*w*.2
@@ -270,21 +358,65 @@ export function createWorld(scene,track,quality=1) {
       }
     }
   }
-  const palm=[4,5,6].includes(id)?makePalm():null
-  const fir=id===7?makePine():null
+  const grove=[0,3,4,5,6,7].includes(id)?woodland(id):null
+  const kit=vergeKit(id,quality,groundMap.atlas,grove)
+  function rosette(x,y,z,size,tint,turn){
+    emit(kit.herb.geometry,kit.herb.material,tint,x,y,z,size,size,size,0,turn,0,0)
+  }
+  function rainTree(y,h,turn,leaf,spread){
+    const tilt=.048*Math.cos(turn*5)
+    const w=h*spread
+    emit(kit.trunk.geometry,kit.trunk.material,0x968578,0,y,0,w,h,w,0,turn,tilt)
+    emit(kit.crown.geometry,kit.crown.material,leaf,0,y,0,w,h,w,0,turn,tilt)
+  }
+  const palm=[0,4,5,6].includes(id)?makePalm():null
+  const fir=id===6||id===7?makePine():null
   function tree(d,s,dist,pine=false){
     frame(d,s*dist)
-    if(!clear(1.7))return
-    const y=groundMap.ground(base.x,base.z)-base.y
+    const promenade=!pine&&dist<=edge(d,s)+4
+    if(!clear(promenade?.74:1.7))return
+    let y=groundMap.ground(base.x,base.z)-base.y
+    if(id===3&&d>=66&&d<253)y=.46
+    if(promenade&&id===6){
+      if(s>0&&y+base.y<=groundMap.waterLine+.1)return
+      block(0x827d71,0,Math.min(y,0)*.5,0,1.65,-Math.min(y,0)+.48,2.16)
+      y=.24
+    }
     if(y+base.y<=groundMap.waterLine+.1&&[2,3,6].includes(id))return
     const h=(pine?6:5)+rnd()*(pine?13:6)
     const lean=(rnd()-.5)*h*.28
+    const broad=!pine&&(id===3||id!==5&&Math.sin(d*1.76+s)>.07)
+    if(id===0&&promenade)y=.72
+    if(kit?.herb&&promenade&&id!==3){
+      const span=id===0?1.03:.58
+      for(const z of [-span,span]){
+        rosette(.24*s,y,z,.94+.24*Math.sin(d+z),id===5?0x859654:0x759346,d+z)
+        rosette(-.4*s,y,z*.62,.76,0x9cae53,d-z)
+      }
+    }
+    if(broad&&kit?.trunk){
+      rainTree(y,h,d,pick([0x648547,0x73943c,0x799e5a,0x84a34a]),.86+.17*Math.sin(d))
+      return
+    }
+    const trunk=h*(pine?.76:broad?.61:1)
+    emit(grove.bark,grove.material,pine?0x9e7957:broad?0x8b7664:0xddc4a0,
+      lean*.5,y+trunk*.5-.39,0,.042*h,trunk+.9,.042*h,0,0,-lean/trunk)
     if(pine){
-      emit(drum,basic,0x554330,0,y+h*.26-1,0,h*.025,h*.67+2,h*.025,0,0,0,1)
-      const spread=h*(.77+rnd()*.23)
-      emit(fir.geometry,fir.material,pick([0x465f47,0x626f47,0x374e3f,0x738258]),0,y+h*.09,0,spread,h*.91,spread,0,rnd()*PI,lean*.27/h,1)
+      const spread=h*(.96+rnd()*.41)
+      emit(fir.geometry,fir.material,pick([0x789352,0x708140,0x466849,0x849c67]),lean*.74,y+h*.16,0,spread,h*.87,spread,0,rnd()*PI,lean*.27/h,1)
+      if(quality&&dist<28)for(let j=0;j<6;j++){
+        const angle=j*2.4+d,a=h*(.27+.061*j)
+        beam([lean*.42,y+a,0],[lean*.6+Math.sin(angle)*h*.115,y+a-.26,Math.cos(angle)*h*.115],.088,0x59452f,basic,0)
+      }
+    }else if(broad){
+      for(let j=0;j<6;j++){
+        const a=d+2.4*j,r=h*(.21-.016*j)
+        beam([lean*.67,y+h*(.32+.029*j),0],[lean+Math.cos(a)*r,y+h*.61,Math.sin(a)*r],.14,0x594532,grove.material,0)
+      }
+      const {geometry,material}=grove.leaves
+      emit(geometry,material,pick([0x578743,0x598133,0x608145,0x83a744]),lean,y,0,h*.79,h,h*.83,0,d)
     }else{
-      beam([0,y-1,0],[lean,y+h,0],.32,0x9c7451,basic)
+      for(let k=0;k<5;k++)emit(fern,basic,0x8e7839,lean+Math.cos(k*1.25)*.23,y+h-.26,Math.sin(k*1.25)*.23,.2,.34,.22,0,k,.45,0)
       for(let j=0;j<12;j++){
         const k=(.28+rnd()*.16)*h
         emit(palm.geometry,palm.material,pick([0x427343,0x599844,0x8db44a,0x67a04d]),lean,y+h,0,k,k,k,0,j*2.4,rnd()-.14)
@@ -299,27 +431,26 @@ export function createWorld(scene,track,quality=1) {
     const c=pick(id===1?[0xd4784d,0xb55e42,0xe58d5b,0xc7744d]:id===2?[0x9bcbde,0xb5deef,0xd8eff8,0x414858]:[0x968b7e,0x695e52,0x807e78,0x9c9484])
     const yaw=rnd()*PI,roll=(rnd()-.5)*.21
     const shape=pick(cliffs.shapes)
-    const height=h*(id===1?.62+.48*Math.sin(d*.009)**2:1.22)
+    const height=h*(id===1?.62+.48*Math.sin(d*.009)**2:id===2?.94:.58)
     emit(shape,cliffs.surfaces,c,0,bottom,0,k,height,k*.94,0,yaw,roll,k>20?2:1)
     if(id===1&&k>13){
       // Broken shoulders at the foot of the larger mesas.
       emit(shape,cliffs.surfaces,c,-s*k*.18,bottom,k*.37,k*.72,height*.45,k*.89,0,-yaw,roll)
     }
   }
+  const berths=[],boats=[]
   function yacht(d,s,dist) {
     frame(d,s*dist)
-    if(!clear(8)||groundMap.ground(base.x,base.z)>groundMap.waterLine)return
-    base.y=groundMap.waterLine
-    const size=.75+rnd()*.5
-    baseQ.multiply(localQ.setFromAxisAngle(up,rnd()*4))
-    emit(globe,basic,0xe9eaef,0,0,0,4.8*size,2.7,15*size)
-    block(0xf7f3e1,0,1,0,3.8*size,.7,10*size)
-    block(0x344858,0,1.8,0,3.1*size,.95,5.4*size)
-    block(0xffffff,0,2.35,0,3.4*size,.21,6*size)
-    beam([0,2,0],[0,11*size,0],.1,0xe4e1dc)
-    beam([0,1,-5*size],[0,11*size,0],.034,0xd5d5de)
-    beam([0,1,5*size],[0,11*size,0],.034,0xd5d5de)
-    neon(0xff5148,0,10.4*size,0,.13,.38,1.42)
+    const {x,z}=base,scale=.77+.32*rnd()
+    if(!clear(12)||berths.some(b=>(b.x-x)**2+(b.z-z)**2<23**2))return
+    const yaw=Math.atan2(track.sample(d).right.x,track.sample(d).right.z)+1.31+rnd()*.48
+    // Keep the whole hull afloat even at the sloping edge of a bay.
+    for(const step of [-9,-4,0,4,9])for(const side of [-2,2]){
+      const X=x+scale*(step*Math.sin(yaw)+side*Math.cos(yaw))
+      const Z=z+scale*(step*Math.cos(yaw)-side*Math.sin(yaw))
+      if(groundMap.ground(X,Z)>groundMap.waterLine-.49)return
+    }
+    berths.push({x,y:groundMap.waterLine,z,yaw,scale})
   }
   function launchSite(d,s,dist) {
     frame(d,s*dist)
@@ -391,33 +522,6 @@ export function createWorld(scene,track,quality=1) {
     if(!clear(14))return false
     base.y=groundMap.ground(base.x,base.z)
     track.audioSites.push({distance:d,offset:s*dist,position:base.clone()})
-    if(id===0){
-      // Tapered lattice observation mast with twin decks.
-      for(let i=0;i<12;i++){
-        const y=i*9,r=10*(1-i/12)**2+.45,n=10*(1-(i+1)/12)**2+.45
-        const col=i%3===2?0xffdccb:0xff562d
-        for(const side of [-1,1]){
-          for(const j of [-1,1]){
-            beam([r*side,y,r*j],[n*side,y+9,n*j],.77,col,light,2)
-            beam([r*side,y,r*j],[-n*side,y+9,n*j],.25,col,light,2)
-            beam([r*side,y,r*j],[n*side,y+9,-n*j],.25,col,light,2)
-          }
-        }
-        if(i===4||i===7){
-          const w=i===4?18:10
-          block(0x102030,0,y,0,w,5,w,0,0,0,2)
-          neon(0xffc05a,0,y,0,w+.2,1.2,w+.2,0,0,0,2)
-        }
-      }
-    }
-    if(id===3){
-      const y=groundMap.waterLine-base.y
-      block(0x9f6349,0,y*.5,0,13,y+5,13,0,0,0,2)
-      emit(cube,wall,0xffb98e,0,y+21,0,10,44,10,0,0,0,2)
-      block(0xfef3d6,0,y+44,0,11.4,2,11.4,0,0,0,2)
-      emit(cone,basic,0x487275,0,y+54,0,12,19,12,0,0,0,2)
-      emit(globe,steel,0xe9c165,0,y+64,0,1.8,1.8,1.8,0,0,0,2)
-    }
     if(id===1||id===2){
       const sand=id===1
       emit(drum,steel,0xd6d8dc,0,17,0,1.55,38,1.55,0,0,0,2)
@@ -456,6 +560,8 @@ export function createWorld(scene,track,quality=1) {
     }
     return true
   }
+  routeArt({track,glass,cube,frame,emit,block,beam,neon,basic,steel,light,cone,drum,pole,globe,ring,wall,cliffs,clear,groundMap,base,inTunnel})
+  vietnam({track,frame,emit,block,beam,neon,globe,light,cube,pole,basic,steel,base,groundMap,cliffs,wall:highrise})
   lineTunnels(group,track,tunnels)
   for(const [start,end] of tunnels){
     for(let d=start;d<end;d+=3.8){
@@ -488,7 +594,9 @@ export function createWorld(scene,track,quality=1) {
       }
     }
   }
+  if(id===0)saigon({group,track,wall,steel,basic,light,frame,emit,block,neon,beam,cube,pole,globe,animated})
   function viaduct(d,rail){
+    if(track.fords.some(f=>d>f.start-72&&d<f.end+72))return
     if(inTunnel(d)||track.ramps.some(r=>Math.abs(r.end-d)<105))return
     const left=edge(d,-1)+4,right=edge(d,1)+4,deck=12
     frame(d,0)
@@ -512,6 +620,16 @@ export function createWorld(scene,track,quality=1) {
   }
   for(const s of [-1,1]){
     for(let d=0;d<length;){
+      if(track.rails.some(r=>r.side===s&&d>r.start-18&&d<r.end+42)){d+=9;continue}
+      if(id===0){
+        if(d<520){d=520;continue}
+        if(d>3750&&d<4610){d=4610;continue}
+      }
+      if(id===3&&d>65&&d<228){d=228;continue}
+      if(id===5&&d>174&&d<286){d=286;continue}
+      if(id===7&&d>122&&d<323){d=323;continue}
+      if(id===6&&d>90&&d<380){d=380;continue}
+      if(track.fords.some(f=>d>f.start-20&&d<f.end+15)){d+=6;continue}
       const verge=edge(d,s)
       if(!inTunnel(d)){
         if(id===0||id===5){
@@ -522,25 +640,35 @@ export function createWorld(scene,track,quality=1) {
           if(id===5)tree(d,s,verge+3.4)
           d+=w+1+rnd()*4;continue
         }
+        if(id===6&&track.sample(d).pos.y>16){
+          if(s<0)rock(d,s,verge+12+rnd()*7,12+rnd()*17)
+          if(s<0||rnd()>.66)tree(d,s,verge+5+rnd()*12,true)
+          d+=9+rnd()*11;continue
+        }
         if(id===3||id===6){
           const w=8+rnd()*9
-          if(id===3||s===-1){
+          if(id===6&&s===-1&&w>10&&Math.sin(d*.031)>-.62){
+            riversideHotel(d,verge,w)
+          }else if(id===3||s===-1){
             const canal=id===3&&(Math.sin(d*.015+.55)*s>0)
-            villa(d,s,verge+(id===3?6:4)+w*.72+(canal?15:0),w,9+rnd()*11)
-          }else if(rnd()<.6)yacht(d,s,verge+45+rnd()*47)
-          if(id===6)tree(d,s,verge+3)
+            villa(d,s,verge+(id===3?6:4)+w*.72+(canal?15:0),w,id===3?6+rnd()*5:9+rnd()*11)
+          }else if(rnd()<.24)yacht(d,s,verge+45+rnd()*47)
+          if(id===6&&d>395)tree(d,s,verge+3.4)
           d+=w+1+rnd()*3;continue
         }
+        if(id===2&&[95,length*.315,length*.893].some(q=>d>q-27&&d<q+214)){d+=18;continue}
         if(id===1||id===2||id===7){
           const k=8+rnd()*27
-          if(rnd()>.22)rock(d,s,verge+k*.84+rnd()*12,k)
+          if(rnd()>.22)rock(d,s,verge+k*.84+rnd()*12,id===7?k*.56:k)
           if(rnd()>.44)rock(d,s,verge+6,3+rnd()*2)
           if(id===7){
-            for(let j=0;j<7;j++)tree(d+rnd()*16,s,verge+4+rnd()*37,true)
+            for(let j=0;j<10;j++)tree(d+rnd()*16,s,verge+4+rnd()*42,true)
           }
         }
         if(id===4){
-          for(let j=0;j<6;j++)tree(d+rnd()*13,s,verge+4+rnd()*29)
+          if(s===-1&&[181,length*.28,length*.59,length*.91].some(q=>d>q-55&&d<q+215)){d+=13;continue}
+          if(d>320||s<0)for(let j=0;j<3;j++)tree(d+rnd()*13,s,verge+5+rnd()*29)
+          if(d%2100>1340){d+=13;continue}
           frame(d,s*(verge+6))
           emit(pole,steel,0xb9c4d2,0,1.6,0,1.2,14.25,1.2,PI/2)
           block(0x494f52,0,.25,0,1.7,2.4,.68)
@@ -570,16 +698,55 @@ export function createWorld(scene,track,quality=1) {
       d+=id===4?13:15
     }
   }
+  if(id===6){
+    for(const [d,x] of [[148,42],[196,-38],[243,58],[296,33]])yacht(d,Math.sign(x),Math.abs(x))
+  }
+  if(id===0){
+    boats.push(moorings(group,'waterbus',[-83,68,501].map((x,i)=>({x,y:-5,z:-380+i*25,yaw:i%2?1.56:-1.53,scale:1}))))
+    for(const [x,z] of [[-47,-220],[53,-315],[157,-275]])berths.push({x,y:-5,z,yaw:1.15,scale:.95})
+  }
+  // Staggered copses follow the contour, with lighter patches in clearings.
+  if(grove?.stand){
+    let seed=7417
+    const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+    const {geometry,material}=grove.stand
+    for(let d=0;d<length;d+=12){
+      if(id===6&&track.sample(d).pos.y<13||id===7&&d>86&&d<340)continue
+      for(const s of [-1,1]){
+        const offset=56+rand()*88
+        const density=.63+.26*Math.sin(d*.037+s)+.23*Math.cos(d*.011)
+        for(let k=0;k<Math.floor(density*[9,16,25][quality]);k++){
+          frame(d+rand()*37,s*(offset+(rand()-.5)*48))
+          if(!clear(3))continue
+          const {x,z}=base,y=groundMap.ground(x,z)
+          if(y<=groundMap.waterLine+.28&&id===6)continue
+          const slope=Math.hypot(y-groundMap.ground(x+3,z),y-groundMap.ground(x,z+3))
+          if(slope>5.2)continue
+          const h=6+rand()*14,span=h*(.84+.81*rand())
+          emit(geometry,material,[0x547046,0x698545,0x698545,0x52755c][Math.floor(rand()*4)],
+            0,y-base.y-1.05,0,span,h,span,0,rand()*PI,0,2)
+        }
+      }
+    }
+  }
+  if(berths.length)boats.push(moorings(group,'yacht',berths))
   if(id===4){
     launchSite(154,1,32);launchSite(length*.5,-1,36)
   }else{
-    const landmarks=id===0?[124,length*.63]:[83,length*.31,length*.55,length*.82]
+    const landmarks=id===7?track.fords.map(f=>(f.start+f.end)*.5):id===6?[793,1230]:id===0||id===3?[]:[83,length*.31,length*.55,length*.82]
     landmarks.forEach((d,i)=>{
-      const s=i%2?1:-1
-      for(let j=0;j<12;j++)if(landmark(d+j*13,s,id===3?39:id===7?24:54))break
+      const s=id===7?-1:id===6||i%2?1:-1
+      for(let j=0;j<12;j++)if(landmark(d+j*13,s,id===3?39:id===7?28:54))break
     })
   }
   if(id===3){
+    // Back the quay with a second row of low shophouses across the canal.
+    for(let d=66;d<253;d+=12)for(const s of [-1,1]){
+      villa(d,s,s<0?58:63,11.9,6+rnd()*5)
+      if(d%36===6)tree(d,s,s<0?48:53)
+      frame(d,s*(s<0?49:54))
+      if(clear(8))block(0x877365,0,-2.1,0,9,4.7,14.2)
+    }
     // Carved masonry pedestrian bridges span the central causeway.
     const arch=new T.Shape()
     arch.moveTo(-15,-7);arch.lineTo(-10,-7);arch.lineTo(-10,2.3)
@@ -587,7 +754,7 @@ export function createWorld(scene,track,quality=1) {
     arch.lineTo(10,-7);arch.lineTo(15,-7);arch.lineTo(15,8)
     arch.quadraticCurveTo(0,11.6,-15,8);arch.closePath()
     const span=new T.ExtrudeGeometry(arch,{depth:3.3,bevelSegments:3,bevelSize:.09,bevelThickness:.11,curveSegments:24})
-    for(let d=102;d<length;d+=402){
+    for(let d=386;d<length;d+=1220){
       if(track.forks.some(f=>f.start-30<d&&f.end+30>d)||track.ramps.some(r=>Math.abs(r.end-d)<120))continue
       frame(d,0)
       emit(span,basic,0xb78057,0,0,-1.65,1,1,1)
@@ -602,37 +769,66 @@ export function createWorld(scene,track,quality=1) {
         block(0xffdbad,10.2*Math.sin(a),2.3+6.21*Math.cos(a),1.8,1.02,.41,.32,0,0,-Math.atan(.6*Math.tan(a)))
       }
     }
-    const hull=new T.BufferGeometry(),vv=[],faces=[],lines=[]
-    const profile=[[-1,.45],[-.72,.06],[0,-.13],[.72,.06],[1,.45],[.94,.49],[.78,.22],[0,.14],[-.78,.22],[-.94,.49],[-1,.45]]
-    for(let i=0;i<=36;i++){
-      const t=i/18-1, w=.68*(1-.97*t*t), y=.66*t**6
-      for(let j=0;j<profile.length;j++){
-        const [x,h]=profile[j],n=vv.length/3,a=n-profile.length
-        vv.push(x*w,y+h,t*4.56)
-        if(i&&j)faces.push(a-1,n-1,n,a-1,n,a)
-      }
-      lines.push(new V(w,y+.475,t*4.56))
-    }
-    hull.setAttribute('position',new T.Float32BufferAttribute(vv,3));hull.setIndex(faces);hull.computeVertexNormals()
-    const hullMat=solid(0x1d1e26,.31,.28);hullMat.side=T.DoubleSide
-    const rail=new T.TubeGeometry(new T.CatmullRomCurve3(lines),36,.037,6)
+    const riverboats=[]
     for(let d=23;d<length;d+=51){
+      if(d>133&&d<213)continue
       const s=Math.sign(Math.sin(d*.015+.55))
       frame(d,s*(edge(d,s)+10))
-      if(!clear(4))continue
+      if(!clear(5)||groundMap.ground(base.x,base.z)>groundMap.waterLine-.25)continue
       base.y=groundMap.waterLine
-      emit(hull,hullMat,0xffffff,0,0,0,1,1,1)
-      for(const rot of [0,PI])emit(rail,steel,0xe9ab56,0,0,0,1,1,1,0,rot)
-      for(const z of [-1.7,-.45,1.6])block(0x933932,0,.59,z,.95,.38,.28)
-      beam([-.5,.54,1.5],[-2.5,.05,3.9],.065,0xb4916e)
+      const angle=new T.Euler().setFromQuaternion(baseQ,'YXZ').y
+      riverboats.push({...base,yaw:angle+.12*Math.sin(d),scale:.87+.16*Math.cos(d*.11)})
       for(const j of [-1,1]){
-        for(let k=0;k<11;k++)emit(pole,basic,k%2?0xe6dfc7:0x963332,-s*1.25,.34*k-.32,3.5*j,.32,.345,.32)
-        emit(globe,steel,0xc9a269,-s*1.25,3.38,3.5*j,.38,.43,.38)
+        const x=-s*1.37,z=3.45*j
+        emit(pole,basic,0x674336,x,.23,z,.21,3,.21)
+        emit(pole,steel,0x916f4c,x,1.73,z,.224,.15,.224)
+        for(let k=0;k<4;k++)emit(pole,basic,0xc6a370,x,1.1+k*.049,z,.26,.04,.26)
+        beam([x,1.14,z],[x*.81,.73,z*.89],.038,0xa98763,basic,0)
+        beam([x*.81,.73,z*.89],[x*.39,.64,z*.71],.038,0xa98763,basic,0)
+      }
+    }
+    if(riverboats.length)boats.push(moorings(group,'sampan',riverboats))
+  }
+  if(id===0){
+    for(const d of [1920,3860,4578,5500,6100])viaduct(d,false)
+    // Tree-lined embankment and approach to the market square.
+    for(const [a,b] of [[516,882],[1360,1750],[2500,3110],[3130,3480],[4610,4890],[6230,6810]]){
+      for(let d=a;d<b;d+=13)for(const s of [-1,1]){
+        if(track.railAt(d,s))continue
+        const x=edge(d,s)+3.25
+        tree(d,s,x)
+        frame(d,s*x)
+        block(0x343c43,0,.3,0,1.8,.55,3.4)
+        block(kit?0x453124:0x40582b,0,.61,0,1.67,.29,3.28)
+        if(d%2)neon(0xffbb75,-s*.92,.34,0,.035,.056,3)
       }
     }
   }
-  if([0,1,4,5,7].includes(id)){
-    for(let d=id===0?78:169;d<length;d+=id===0?242:421)viaduct(d,id===1||id===7)
+  if([1,4,5,7].includes(id)){
+    for(let d=id===1?532:id===4?606:id===5?680:169;d<length;d+=421)viaduct(d,id===1||id===7)
+  }
+  // Timber quays and individual planted bays break up long rows of shop
+  // houses. Keep clear of bridges, lantern strings, and the open canal.
+  if(id===3&&kit){
+    for(let d=294;d<length-59;d+=19){
+      if(inTunnel(d)||Math.abs(track.curvature(d))>.017||track.forks.some(f=>d>f.start-12&&d<f.end+12))continue
+      const s=Math.sin(.015*d+.55)>0?-1:1
+      if(track.rails.some(r=>r.side===s&&d>r.start-18&&d<r.end+42))continue
+      frame(d,s*(edge(d,s)+3.55))
+      if(!clear(1.49))continue
+      const floor=groundMap.waterLine-base.y-1.3
+      for(const x of [-1.41,1.41])for(const z of [-2.07,2.07]){
+        emit(pole,basic,0x594433,x,floor*.5,z,.36,-floor+1.06,.36)
+        emit(pole,steel,0x584840,x,.41,z,.376,.103,.376,0,0,0,0)
+      }
+      block(0x916d47,0,.01,0,4.61,.26,5.1)
+      for(let j=-10;j<=10;j++)block(j%3?0xa97d52:0x996744,0,.161,j*.24,4.55,.066,.225,0,0,0,0)
+      block(0x8e4025,0,.48,0,1.83,.59,2.8)
+      block(0xc07c51,0,.78,0,1.94,.107,2.92)
+      block(0x463123,0,.841,0,1.76,.037,2.71)
+      rainTree(.8,5.32+1.72*Math.sin(d*.51),d,0x8eaa49,.93)
+      for(const z of [-.85,.89])rosette(-.27*s,.851,z,.95,0x7cae52,z+d)
+    }
   }
   if(cliffs){
     // Fractured blocks at the foot of each cliff and tufts on the warmer verges.
@@ -646,7 +842,7 @@ export function createWorld(scene,track,quality=1) {
     stone.computeVertexNormals()
     const rubble=id===1?[0x87422c,0x965439,0xc48050,0xca9664]:id===2?[0x234052,0x70929d,0xbce6e8,0xdef7ff]:[0x6e6c68,0xa39884,0x8f8779,0x63584a]
     for(let d=13;d<length;d+=5.8){
-      if(inTunnel(d))continue
+      if(inTunnel(d)||track.railAt(d)||track.waterAt(d)||id===7&&d>=136&&d<322)continue
       for(const s of [-1,1]){
         const offset=edge(d,s)+2.9+rnd()*9
         frame(d,s*offset)
@@ -659,13 +855,20 @@ export function createWorld(scene,track,quality=1) {
           const x=(rnd()-.5)*2,z=(rnd()-.5)*2.6
           const pt=new V(x,0,z).applyQuaternion(baseQ).add(base)
           const floor=groundMap.ground(pt.x,pt.z)-base.y
-          emit(stone,basic,pick(rubble),x,floor+r*.089,z,r*1.12,r*(id===2?1.47:.71),r*.91,.25*rnd(),rnd()*3,rnd()*.6,0)
+          const shard=kit&&r>.53?kit.scree:null
+          emit(shard?.geometry??stone,shard?.material??basic,pick(rubble),x,floor+r*.089,z,r*1.12,r*(id===2?1.47:.71),r*.91,.25*rnd(),rnd()*3,rnd()*.6,0)
         }
         if(id===2||rnd()<.33)continue
         for(let j=0;j<8;j++){
           const a=j*PI*.25,h=.32+.66*rnd()
           const col=id===1?pick([0xa0763d,0xc4a269,0x63583d]):pick([0x2d461e,0x5b7831,0x8c8c4a])
-          emit(fern,basic,col,Math.sin(a)*.44,y+h*.19,Math.cos(a)*.44,.26,h,.3,.9*Math.cos(a),0,-.8*Math.sin(a),0)
+          if(kit){
+            if(j%3===0){
+              const x=Math.sin(a)*.74,z=Math.cos(a)*.74
+              const p=new V(x,0,z).applyQuaternion(baseQ).add(base)
+              rosette(x,groundMap.ground(p.x,p.z)-base.y,z,.49+h*1.17,col,d+a)
+            }
+          }else emit(fern,basic,col,Math.sin(a)*.44,y+h*.19,Math.cos(a)*.44,.26,h,.3,.9*Math.cos(a),0,-.8*Math.sin(a),0)
         }
       }
     }
@@ -697,46 +900,37 @@ export function createWorld(scene,track,quality=1) {
     for(const z of [5.17,5.85])block(rust,-s*3.45,3.12,z,.08,6.53,.08)
   }
   for(const b of batches.values()){
-    const mesh=new T.InstancedMesh(b.shape,b.material,b.items.length)
+    const pine=b.shape===fir?.geometry
+    const detail=b.shape===kit?.herb?.geometry||b.shape===kit?.scree?.geometry
+    const local=pine||b.shape===kit?.trunk?.geometry||b.shape===kit?.crown?.geometry
+    const range=detail?[130,170,238][quality]:pine?[200,250,327][quality]:[200,325,460][quality]
+    const {mesh,update}=routeInstances(group,b.shape,b.material,b.items,length,range,detail?32:local?66:120,
+      detail||pine?range:[480,680,840][quality],local&&quality>0)
+    b.update=update
     mesh.name='Scenery instances'
     if(b.shape===cube||b.shape===pole||b.shape===cone||b.material===cliffs?.surfaces||
-       quality===2&&(b.shape===fir?.geometry||b.shape===palm?.geometry))mesh.layers.enable(2)
+       quality===2&&(b.shape===fir?.geometry||b.shape===palm?.geometry||b.shape===grove?.leaves.geometry||
+        b.shape===kit?.trunk?.geometry||b.shape===kit?.crown?.geometry))mesh.layers.enable(2)
     mesh.frustumCulled=false
     mesh.receiveShadow=b.material!==light
-    mesh.castShadow=quality>0&&b.material!==light&&(b.shape===cube||b.shape===cone||b.material===cliffs?.surfaces||b.material===fir?.material)
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    b.mesh=mesh;group.add(mesh)
-    b.items.sort((a,b)=>b.lod-a.lod)
-    b.items.forEach((it,i)=>{mesh.setMatrixAt(i,it.m);mesh.setColorAt(i,it.c)})
-    b.fixed=b.items.filter(it=>it.lod===2).length
+    mesh.castShadow=quality>0&&b.material!==light&&(b.shape===cube||b.shape===cone||b.material===cliffs?.surfaces||b.material===fir?.material||b.material===grove?.leaves.material||
+      b.material===kit?.trunk?.material||b.material===kit?.crown?.material)
   }
   let last=-Infinity
   function stream(d){
     d=(d%length+length)%length
     if(Math.abs(d-last)<19)return
     last=d
-    const range=[180,295,420][quality]
-    for(const b of batches.values()){
-      const mesh=b.mesh
-      if(b.fixed===b.items.length)continue
-      let n=b.fixed
-      for(let i=b.fixed;i<b.items.length;i++){
-        const it=b.items[i]
-        const v=(it.d-d+length)%length
-        if(v>(it.lod?range:range*.55)&&v<length-92)continue
-        mesh.setMatrixAt(n,it.m);mesh.setColorAt(n,it.c);n++
-      }
-      mesh.count=n;mesh.visible=n>0
-      mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true
-    }
+    for(const b of batches.values())b.update(d)
   }
   stream(0)
   return {inTunnel,group,update(dt,time,d,camera,raceTime=0){
     stream(d)
+    kit?.update(time)
     groundMap.update(time,camera)
+    for(const move of boats)move(time,camera)
     for(const move of animated)move(time,d,raceTime)
     if(id===0){
-      adverts[0].mat.map.offset.x=(Math.floor(time*.33)%6)/6
       adverts[1].mat.color.setScalar(.9+.1*Math.sin(time*3.1))
     }
   }}

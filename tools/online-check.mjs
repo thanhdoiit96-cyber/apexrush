@@ -13,27 +13,32 @@ const server=await createServer({server:{host:'127.0.0.1',port:5288,strictPort:t
 await server.listen()
 const errors=[],pages=[]
 let browser
-async function player(n){
+async function player(n,invitation){
  const page=await browser.newPage({viewport:{width:980,height:600}})
  pages.push(page)
  page.on('pageerror',e=>{errors.push(String(e));console.error(e)})
  page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,250))})
  const email='pilot'+n+'@example.invalid'
- await page.goto(server.resolvedUrls.local[0]+'?qa&gl')
+ await page.goto(server.resolvedUrls.local[0]+'?qa&gl'+(invitation?'&ref='+invitation:''))
  await page.waitForFunction(()=>window.qa?.mode==='home',null,{timeout:60000})
  await page.evaluate(()=>{qa.settings.quality=0;qa.settings.muted=true})
- await page.click('#multiple')
- if(n===2)await page.click('#onlineTab1')
+ await page.click(n===1?'#account':'#multiple')
+ await page.waitForSelector('#loginEmail')
+ assert.equal(await page.locator('#onlineTab1').count(),0)
  await page.click('#toggleAuth')
  await page.fill('#loginEmail',email)
  await page.fill('#loginPass','test-only')
  await page.press('#loginPass','Enter')
  if(n===1){
+  await page.waitForSelector('#online',{state:'hidden'})
+  await page.click('#account')
   await page.click('#signOut')
   await page.fill('#loginEmail',email)
   await page.fill('#loginPass','test-only')
   await page.press('#loginPass','Enter')
- }
+  await page.waitForSelector('#online',{state:'hidden'})
+  await page.click('#multiple')
+ }else await page.click('#onlineTab1')
  await page.fill('#nickname','Pilot '+n)
  return page
 }
@@ -71,6 +76,14 @@ try{
  assert.equal(await a.innerText('.identity span'),'pilot1@example.invalid')
  await a.fill('#nickname','Pilot 1')
  console.log('Recovered session after closing the original browser context')
+ await a.click('#exitOnline')
+ await a.click('#invite')
+ await a.waitForSelector('#copyURL:enabled')
+ const invite=new URL(await a.inputValue('#inviteURL')).searchParams.get('ref')
+ assert.match(invite,/^[0-9a-f]{20}$/)
+ await a.click('#exitOnline')
+ await a.click('#multiple')
+ await a.waitForSelector('#nickname')
  for(const [width,height] of [[375,760],[768,420],[1024,640],[1366,768]]){
   await a.setViewportSize({width,height})
   const fits=await a.evaluate(()=>{
@@ -79,6 +92,10 @@ try{
    const d=document.querySelector('#online')
    return nav.right<=innerWidth&&(nav.right<=wallet.left||nav.top>=wallet.bottom)&&d.scrollWidth<=d.clientWidth
   })
+  if(!fits)console.log(await a.evaluate(()=>['#wallet','#multiple','#online','#settings'].map(sel=>{
+   const el=document.querySelector(sel)
+   return [sel,el.getBoundingClientRect().toJSON(),el.scrollWidth,el.clientWidth]
+  })))
   assert.ok(fits,'Menu overflow at '+width)
  }
  await a.setViewportSize({width:980,height:600})
@@ -98,7 +115,9 @@ try{
  await a.fill('#roomPass','apex')
  await a.click('#online form button[type=submit]')
  const code=await a.innerText('.share strong')
- const b=await player(2)
+ const b=await player(2,invite)
+ const referral=await backend.db.prepare('SELECT count(*) AS n FROM referrals').first()
+ assert.equal(referral.n,1)
  await b.waitForFunction(()=>document.querySelector('#available')?.textContent.includes('Chưa có phòng'))
  assert.equal(await b.locator('.openRoom').count(),0)
  await b.fill('#roomCode',code.toLowerCase())
@@ -125,7 +144,7 @@ try{
  await a.waitForFunction(()=>document.querySelector('#onlineStatus').textContent.includes('Tất cả'))
  for(const p of pages){
   await p.click('#backHome')
-  assert.deepEqual(await p.evaluate(()=>[qa.mode,qa.settings.track,qa.settings.laps]),['home',0,1])
+  assert.deepEqual(await p.evaluate(()=>[qa.mode,qa.settings.track,qa.settings.laps]),['home',0,2])
  }
  await a.click('#multiple')
  await a.fill('#nickname','Pilot 1')
@@ -141,6 +160,22 @@ try{
  assert.equal(await b.innerText('.share strong'),publicCode)
  await b.click('#leaveRoom')
  await a.click('#leaveRoom')
+ // Record a valid post-registration solo result and flush via Account.
+ await b.evaluate(async()=>{
+  const {save,settings}=await import('/src/ui.js')
+  settings.career.races++
+  settings.career.balance+=600
+  save()
+ })
+ await b.click('#account')
+ await b.waitForSelector('#signOut')
+ await b.click('#exitOnline')
+ await a.click('#invite')
+ await a.click('#claimInvite')
+ await a.waitForFunction(()=>qa.settings.career.balance===1800)
+ await a.waitForSelector('#copyURL:enabled')
+ assert.equal(await a.locator('#claimInvite').count(),0)
+ await a.click('#exitOnline')
  await a.click('#multiple')
  await a.click('#signOut')
  await a.waitForSelector('#loginEmail')
@@ -148,7 +183,7 @@ try{
  await a.click('#multiple')
  await a.waitForSelector('#loginEmail')
  await a.click('#exitOnline')
- console.log('Public room discovery, one-click join and logout OK')
+ console.log('Public rooms, invite credit, one-click join and logout OK')
  await a.click('#go')
  await a.waitForFunction(()=>qa.mode==='count'||qa.mode==='race')
  assert.equal(await a.evaluate(()=>qa.race.cars.length),6)

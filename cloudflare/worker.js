@@ -10,6 +10,37 @@ async function saved(db,id){
  return row?{profile:JSON.parse(row.data),revision:row.revision}:{revision:0}
 }
 
+const referralBonus=1500
+const maxRewards=10
+async function invitations(db,id){
+ await db.prepare('INSERT INTO invite_codes(owner,code) VALUES(?,?) ON CONFLICT(owner) DO NOTHING')
+  .bind(id,randomBytes(10).toString('hex')).run()
+ const {code}=await db.prepare('SELECT code FROM invite_codes WHERE owner=?').bind(id).first()
+ const {paid,ready}=await db.prepare(`SELECT count(receipt) AS paid,
+  count(CASE WHEN qualified=1 AND receipt IS NULL THEN 1 END) AS ready FROM referrals WHERE owner=?`).bind(id).first()
+ return {code,paid,ready:Math.min(maxRewards-paid,ready),bonus:referralBonus,limit:maxRewards}
+}
+
+async function claim(db,user,body){
+ const {revision,owner}=body
+ if(!Number.isSafeInteger(revision)||!revision||owner!==user.id)return fail('fields')
+ const receipt=randomBytes(16).toString('hex')
+ // D1 runs the batch as one transaction. Only the profile version the
+ // client flushed can consume a referral, including with two tabs open.
+ const [,write]=await db.batch([
+  db.prepare(`UPDATE referrals SET receipt=? WHERE friend=(
+    SELECT friend FROM referrals WHERE owner=? AND qualified=1 AND receipt IS NULL ORDER BY rowid LIMIT 1)
+    AND (SELECT count(receipt) FROM referrals WHERE owner=?)<?
+    AND EXISTS(SELECT 1 FROM player_profiles WHERE user_id=? AND revision=?)`)
+   .bind(receipt,owner,owner,maxRewards,owner,revision),
+  db.prepare(`UPDATE player_profiles SET data=json_set(data,'$.career.balance',json_extract(data,'$.career.balance')+?),
+    revision=revision+1,updated_at=? WHERE user_id=? AND EXISTS(SELECT 1 FROM referrals WHERE receipt=?)`)
+   .bind(referralBonus,Date.now(),owner,receipt)
+ ])
+ if(!write.meta.changes)return fail('conflict')
+ return {user,...await saved(db,owner),bonus:referralBonus}
+}
+
 const fail=error=>({error})
 const digest=value=>createHash('sha256').update(value).digest('hex')
 const sessionSeconds=30*24*60*60
@@ -17,15 +48,19 @@ function sessionCookie(token,seconds,origin){
  return 'apex_session='+token+'; Path=/apex-api; Max-Age='+seconds+'; HttpOnly; SameSite=Strict'+(origin.startsWith('https:')?'; Secure':'')
 }
 const codePattern=/^[A-F0-9]{8}$/
-async function authenticate(db,action,{email,password}){
+async function authenticate(db,action,{email,password,invite}){
  if(typeof email!=='string'||typeof password!=='string'||email.length>254||
    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<8||password.length>128)return fail('fields')
  email=email.trim().toLowerCase()
  let id
  if(action==='signup'){
   id=crypto.randomUUID()
-  const inserted=await db.prepare('INSERT INTO users(id,email,credential,created_at) VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING')
-   .bind(id,email,passwordHash(password),Date.now()).run()
+  const signup=db.prepare('INSERT INTO users(id,email,credential,created_at) VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING')
+   .bind(id,email,passwordHash(password),Date.now())
+  const [inserted]=typeof invite==='string'&&/^[a-f0-9]{20}$/.test(invite)
+   ?await db.batch([signup,db.prepare(`INSERT INTO referrals(friend,owner)
+      SELECT ?,owner FROM invite_codes WHERE code=? AND EXISTS(SELECT 1 FROM users WHERE id=?)`).bind(id,invite,id)])
+   :[await signup.run()]
   if(!inserted.meta.changes)return fail('user_already_exists')
  }else{
   const user=await db.prepare('SELECT id,credential FROM users WHERE email=?').bind(email).first()
@@ -83,6 +118,8 @@ async function handle(request,env,headers,origin){
   }
   return {user,...await saved(env.DB,user.id)}
  }
+ if(action==='invites')return body.owner&&body.owner!==user.id?fail('login'):invitations(env.DB,user.id)
+ if(action==='claimInvite')return claim(env.DB,user,body)
  if(action==='saveProfile'){
   if(body.owner!==user.id||!body.profile?.career)return fail('fields')
   const old=await saved(env.DB,user.id)
@@ -96,7 +133,12 @@ async function handle(request,env,headers,origin){
   const write=old.revision
    ?env.DB.prepare('UPDATE player_profiles SET data=?,updated_at=?,revision=revision+1 WHERE user_id=? AND revision=?').bind(data,now,user.id,old.revision)
    :env.DB.prepare('INSERT INTO player_profiles(user_id,revision,data,updated_at) VALUES(?,1,?,?) ON CONFLICT DO NOTHING').bind(user.id,data,now)
-  const result=await write.run()
+  // Imported guest races never qualify as a race played on the new account.
+  const [result]=old.revision&&next.career.races>previous.races
+   ?await env.DB.batch([write,env.DB.prepare(`UPDATE referrals SET qualified=1 WHERE friend=? AND qualified=0
+      AND EXISTS(SELECT 1 FROM player_profiles WHERE user_id=? AND revision=? AND data=?)`)
+     .bind(user.id,user.id,old.revision+1,data)])
+   :[await write.run()]
   return result.meta.changes?{revision:old.revision+1}:fail('conflict')
  }
  if(action==='list'){

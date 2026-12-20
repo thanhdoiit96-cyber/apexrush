@@ -33,5 +33,12 @@
 #online .manualJoin input {padding-inline:8px;font-size:14px}
 #roomCode {text-transform:uppercase;letter-spacing:.09em}
 @media(max-width:440px){
- #online input,#online select {font-size:16px}
+ #online input,#online select {font-size:16px;min-width:0}
+ #online .primary,#online .secondary{white-space:normal;padding-inline:.6em}
+ #online .identity span{min-width:0}
+ #online .identity button{flex:none}
+ #online .trackOptions{grid-template-columns:minmax(0,1fr) 80px}
+ #online .eyebrow{font-size:10px;gap:.5em}
+ #online .garageTabs button{padding-inline:.5em}
+ #online .aside{word-break:normal;white-space:normal}
 }

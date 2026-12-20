@@ -67,9 +67,19 @@ test('all body styles support independent detailed and rival finishes',async()=>
   assert.equal(tires,4,spec.name)
   const tail=car.root.getObjectByName('Tail LEDs').material
   const base=[paint.roughness,paint.clearcoat,paint.clearcoatRoughness,tail.emissiveIntensity]
+  const version=paint.version
+  const {position,normal}=panel.geometry.attributes
+  const original=position.array.slice(),shading=normal.array.slice()
   car.update(.1,{damage:.5,brake:true,speed:65,hit:1})
   assert.ok(paint.roughness>base[0]&&tail.emissiveIntensity>base[3])
+  car.update(.1,{damage:1,hit:1,speed:25,wreck:{age:.6}})
+  assert.ok(paint.clearcoat>0&&paint.clearcoat<.001,spec.name)
+  assert.equal(paint.version,version,spec.name+' should keep its shader during a wreck')
   car.update(0,{distance:0})
+  assert.equal(paint.version,version)
+  assert.deepEqual(position.array,original)
+  assert.deepEqual(normal.array,shading)
+  assert.equal(car.root.getObjectByName('Contact scrape'),undefined)
   assert.deepEqual([paint.roughness,paint.clearcoat,paint.clearcoatRoughness,tail.emissiveIntensity],base)
  }
 })

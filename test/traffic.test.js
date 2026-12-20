@@ -88,7 +88,7 @@ test('traffic does not prevent finishing or enter the standings on any circuit',
  for(const t of circuits){
   const race=new Race(t)
   race.traffic=createTraffic(t,'finish')
-  while(!race.finished&&race.time<125)race.step(1/30,{gas:true,steer:steerTo(t,race.cars[0],0)})
+  while(!race.finished&&race.time<race.goal/19)race.step(1/30,{gas:true,steer:steerTo(t,race.cars[0],0)})
   assert.ok(race.finished,'circuit '+t.id)
   assert.deepEqual(race.cars.map(c=>c.rank).sort(),[1,2,3,4,5,6])
   assert.ok(race.cars.every(c=>Number.isFinite(c.distance)&&c.distance>.65*t.length))

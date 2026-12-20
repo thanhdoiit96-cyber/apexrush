@@ -4,7 +4,9 @@
 #home section:not(#quick),#home #tuning,#collection,#dialog,#online{border-radius:14px}
 #collection{background:var(--glass)}
 #home #quick{padding:var(--inset);background:linear-gradient(140deg,#142737ed,#07131fe6);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 48px #02091144}
-#city{margin:.16em 0 .24em;line-height:1;font-size:min(5.15vw,9.5vh,94px)}
+#city{container-type:inline-size;height:1em;white-space:nowrap;margin:.16em 0 .24em;line-height:1;font-size:min(5.15vw,9.5vh,94px)}
+#city span{display:flex;align-items:center;height:100%;font-size:min(1em,18.8cqw)}
+#city .longCity{font-size:min(1em,9.8cqw)}
 #quick .facts{margin:0;padding-block:clamp(14px,2.6vh,28px)}
 #quick .facts small{display:block;letter-spacing:.055em;margin-bottom:.32em}
 #quick .switch{gap:12px;border-top:1px solid var(--line);padding-top:clamp(10px,1.8vh,22px)}
@@ -60,7 +62,7 @@
 .instrumentSample{display:grid;place-items:center;width:100%;height:clamp(76px,13.4vh,128px)}
 .instrumentSample svg{stroke:none;fill:initial;width:100%;height:100%;min-height:0;max-width:90%}
 .instrumentSample text{stroke:none}
-.instrumentSample :is([id$="-speed"],[id$="-gear"]){font-family:"Barlow Condensed",sans-serif;font-weight:800}
+.instrumentSample :is([id$="-speed"],[id$="-gear"]){font-family:var(--display);font-weight:800}
 .settingsColumns{align-items:stretch}
 .settingsColumns>*{flex:1;min-width:0;background:#081522a3;border:1px solid var(--line);border-radius:10px;padding:12px 16px}
 .raceFields,.mixer{display:flex;flex-direction:column;justify-content:space-between;gap:7px}

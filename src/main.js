@@ -11,12 +11,9 @@ import './menu.css'
 import './garage.css'
 import './interface.css'
 import './milestones.css'
-import '@fontsource/be-vietnam-pro/600.css'
-import '@fontsource/be-vietnam-pro/700.css'
-import '@fontsource/be-vietnam-pro/900-italic.css'
-import '@fontsource/barlow/600.css'
-import '@fontsource/barlow/700.css'
-import '@fontsource/barlow-condensed/800-italic.css'
+import './social.css'
+import {prepareVerge} from './verge.js'
+import {trophyCase} from './trophyCase.js'
 import {setupOnline} from './online.js'
 import {events,studio,shadow} from './lighting.js'
 import {lights} from './sky.js'
@@ -25,8 +22,9 @@ import {cars,createCar,installEngine} from './cars.js'
 import {prepareCar} from './fleet.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {cinema,collisionLens} from './cinema.js'
+import {finishLoadFrame,drawStandby} from './renderPrep.js'
 import {createWorld} from './world.js'
-import {createRoad} from './road.js'
+import {createRoad,preparePaving} from './road.js'
 import {createFX} from './fx.js'
 import {trackLife} from './trackLife.js'
 import {AudioEngine} from './audio.js'
@@ -61,7 +59,7 @@ const showError=e=>{
  $('loadRetry').hidden=false
 }
 window.addEventListener('unhandledrejection',e=>showError(e.reason))
-let showroom,model,world,road,fx,life,lighting,race,scene,vehicles,radar,ui,backend,reflections
+let showroom,trophies,model,world,road,fx,life,lighting,race,scene,vehicles,radar,ui,backend,reflections
 let mode='loading',time=0,angle=-2.19,dragX=null,camIndex=0,remaining=3,prev=0,lastBeat=4,acc=0
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 let frozen='race',snap=true,anim=0
@@ -76,8 +74,14 @@ const dir=new T.Vector3(),target=new T.Vector3(),aim=new T.Vector3(),up=new T.Ve
 // High at their requested resolution. Use sustained frame times to avoid
 // oscillation when entering tunnels or compiling materials on first use.
 let renderScale=1,seconds=0,frames=0
-function adaptResolution(dt){
+function adaptResolution(dt,p){
  if(s.quality!==1||dt<=0||document.hidden)return
+ // A camera cut, a wreck or a checkpoint jump is a transient cost. Avoid
+ // reallocating all render targets on top of that spike.
+ if(mode!=='race'||p.hit>.07||p.wreck||p.recovery>0){
+  seconds=frames=0
+  return
+ }
  seconds+=dt;frames++
  if(seconds<1.15||frames<12)return
  const ms=seconds*1000/frames
@@ -121,6 +125,12 @@ async function changeCar(){
  $('inspect').hidden=s.car!==LM&&!model.openDoors&&!cars[s.car].suv&&!cars[s.car].interior
 }
 function drawMenu(){
+ if($('awards').open){
+  camera.up.copy(up)
+  trophies.frame(camera,$('prizeGrid'))
+  display.draw()
+  return
+ }
  camera.up.copy(up)
  camera.clearViewOffset()
  const wide=camera.aspect>1
@@ -208,17 +218,20 @@ async function start(room=null,network=null){
  const field=cars.map((_,i)=>(s.car+i+1)%cars.length).filter(i=>i!==s.car)
  rivals=room?room.players.filter(p=>p.id!==room.me).map(p=>p.car):[0,2,4,7,9].map(i=>field[i])
  loadingScore.start()
+ const paving=preparePaving(t.id,q)
  await loading(8,tr('Chuẩn bị xe')+' • '+cars[s.car].name)
- await Promise.all([prepareTraffic(),prepareCar(cars[s.car]),...rivals.map(i=>prepareCar(cars[i],true))])
+ await Promise.all([prepareVerge(),prepareTraffic(),prepareCar(cars[s.car]),...rivals.map(i=>prepareCar(cars[i],true))])
  await loading(26,tr('Dựng địa hình và ánh sáng'))
  scene=new T.Scene()
- lighting=lights(scene,t.id,q,renderer.backend.isWebGPUBackend)
+ lighting=lights(scene,t.id,q,renderer.backend.isWebGPUBackend,t)
+ await loading(34,tr('Dựng địa hình và ánh sáng'))
  world=createWorld(scene,t,q)
  await loading(51,tr('Dựng đường đua'))
- road=await createRoad(scene,t,q,world.inTunnel)
+ road=await createRoad(scene,t,q,world.inTunnel,paving)
  await loading(72,tr('Chuẩn bị đội hình xuất phát'))
  fx=createFX(scene,t,q,world.inTunnel)
  life=trackLife(scene,t)
+ await loading(78,tr('Chuẩn bị đội hình xuất phát'))
  const paint=['#ff6a10','#27b7ff','#fff5e9','#df2748','#96d839','#773fc7']
  initRace()
  drawTraffic=trafficView(scene,t,q,world.inTunnel)
@@ -244,9 +257,13 @@ async function start(room=null,network=null){
  await loading(91,tr('Khởi tạo hiệu ứng hình ảnh'))
  audio.mute(true)
  audio.start(index,s.car,rivals)
- mode='count'
- drawRace(0)
- mode='loading'
+ if(s.blood)lens.prepare()
+ // Prime both sides of the camera cut before releasing the grid.
+ drawRace(0,'chase')
+ await finishLoadFrame(renderer)
+ await loading(97,tr('Khởi tạo hiệu ứng hình ảnh'))
+ drawRace(0,'grid')
+ await finishLoadFrame(renderer)
  await loading(100,tr('Sẵn sàng xuất phát'))
  $('boot').hidden=true;prev=performance.now()
  mode='count'
@@ -289,11 +306,12 @@ function finish(){
  showResults(race,[[tr('Chặng tiếp theo'),()=>{s.track=(s.track+1)%8;home();start()},'primary'],[tr('Nâng cấp'),()=>{home();ui.shop()}],[tr('Đua lại'),restart],[tr('Về garage'),home]])
 }
 function updateHUD(p){
+ const counting=mode==='count'||mode==='loading'||mode==='grid'
  $('rank').textContent=p.rank;$('lap').textContent=tr('VÒNG')+' '+p.lap+' / '+race.laps+'　•　'+events[race.track.id][0]
- displayInstruments(p,race.specs[0],mode==='count')
+ displayInstruments(p,race.specs[0],counting)
  $('timer').textContent=format(match&&goAt?Math.max(0,(performance.now()-goAt)/1000):race.time)
  $('guide').hidden=race.time>6
- $('count').textContent=mode==='count'?Math.ceil(remaining):race.time<.75?'GO!':''
+ $('count').textContent=counting?Math.ceil(remaining):race.time<.75?'GO!':''
  const d=p.distance%race.track.length
  const f=race.track.forks.find(f=>f.start-d<90&&d<f.entry)
  const label=f?.type==='charge'?tr('NẠP NITRO'):tr('LỐI TẮT')
@@ -314,7 +332,7 @@ function updateHUD(p){
   if(p.wreck)$('message').textContent=tr('HỒI SINH')+'　'+(p.wreck.duration-p.wreck.age).toFixed(1)+' s'
  }else showProgress(race,p)
 }
-function drawRace(dt){
+function drawRace(dt,preview){
  const t=race.track,p=race.cars[0],here=t.sample(p.distance,p.offset)
  const pose=flightPose(p)
  for(const c of race.cars){
@@ -329,10 +347,12 @@ function drawRace(dt){
   // Rotate around the center of mass during a roll, keeping wheels on the road at rest.
   v.root.position.y=-.52
   o.position.y+=.52
-  v.update(dt,{...c,time,wheelRate:c.id?1:1-.8*pose.slow,night:t.id===0||t.id===2,tunnel:world.inTunnel(c.distance)})
+  v.update(dt,{...c,time,azimuth:o.rotation.y,wheelRate:c.id?1:1-.8*pose.slow,night:t.id===0||t.id===2,tunnel:world.inTunnel(c.distance)})
   sh.position.copy(a.pos);sh.position.y+=.025+(c.ramp?c.height:0)
   sh.rotation.set(grade-Math.PI/2+(c.ramp?c.pitch:0),heading-c.yaw+c.spin,0,'YXZ')
-  sh.material.opacity=1/(1+c.height*.7)
+  const lift=c.ramp?0:Math.max(0,c.height)
+  sh.material.opacity=(1-.4*Math.abs(Math.sin(visual.roll+c.wreckRoll)))/(1+lift*1.8)
+  sh.scale.set(1+Math.min(.52,lift*.13),1+Math.min(.22,lift*.08),1)
  }
  const ahead=t.sample(p.distance+Math.max(7,p.speed*.19),p.offset)
  dir.copy(here.forward).lerp(ahead.forward,.22).normalize()
@@ -367,7 +387,7 @@ function drawRace(dt){
  const fov=mode==='coast'?dolly(race,camera,aim,here,p):driving?69+Math.min(6,p.speed*.07):[55,56,60][chase]+p.speed*.105+(p.nitro?6:0)-pose.slow*7
  // Frame the driver on the grid and cut back in time to judge the launch.
  // Keep the race clock, chosen camera and online grid timing untouched.
- const reveal=mode==='count'&&remaining>1.55&&camIndex===0&&!reducedMotion.matches
+ const reveal=(mode==='count'||preview==='grid')&&remaining>1.55&&camIndex===0&&!reducedMotion.matches
  $('hud').classList.toggle('grid-shot',reveal)
  if(reveal){
   const car=vehicles[0].root,roof=cars[s.car].roof
@@ -383,16 +403,17 @@ function drawRace(dt){
  lighting(time,camera,here,p,tunnel,vehicles,race.cars)
  world.update(dt,time,p.distance,camera,race.time);road.update(dt,time,p.distance);fx.update(dt,time,race,camera,vehicles,pose.slow)
  life(dt,race)
- reflections?.update(vehicles[0].group.position)
- audio.update(dt,race,tunnel)
- updateHUD(p);lens(dt,p,s.blood);film.draw(p,tunnel,here.pos.y,vehicles[0].outlets,time,pose.slow)
+ reflections?.update(vehicles[0].group.position,p.speed,tunnel,dt)
+ if(!preview)audio.update(dt,race,tunnel)
+ updateHUD(p);lens(dt,p,s.blood)
+ if(preview==='chase')drawStandby(scene,()=>film.draw(p,tunnel,here.pos.y,vehicles[0].outlets,time,pose.slow))
+ else film.draw(p,tunnel,here.pos.y,vehicles[0].outlets,time,pose.slow)
 }
 function frame(now){
  const dt=Math.max(0,Math.min(.1,(now-prev)/1000));prev=now
  if(mode==='loading'||mode==='grid'||mode==='paused'||mode==='done')return
  time+=dt
- if(mode==='home'){if(dragX!==null||now-anim>32){drawMenu();anim=now}return}
- adaptResolution(dt)
+ if(mode==='home'){if(dragX!==null||now-anim>15){drawMenu();anim=now}return}
  if(mode==='count'){
   race.rev(dt,keys.has('KeyW')||keys.has('ArrowUp'))
   remaining=match?(goAt-performance.now())/1000:remaining-dt
@@ -410,13 +431,15 @@ function frame(now){
   while(acc>=1/120){race.step(1/120,cmd);acc-=1/120}
   if(race.finished){
    if(match){
-    mode='done';keys.clear();audio.finish(race.cars[0].rank);audio.stop()
+    mode='done';keys.clear()
+    audio.finish(race.cars[0].rank,true)
     online.finish();return
    }
    mode='coast';keys.clear()
    crossLine(race);audio.finish(race.cars[0].rank)
   }
  }else if(mode==='coast')race.coast(dt)
+ adaptResolution(dt,race.cars[0])
  drawRace(dt)
  if(mode==='coast'&&race.coastTime>=3.5)finish()
 }
@@ -478,6 +501,8 @@ function bind(){
 async function init(){
  loadingScore.start()
  const restored=restorePlayer(s)
+ // Canvas textures capture glyphs once. Load the variable face before drawing.
+ const typeReady=document.fonts.load('600 16px "Fz Montserrat"').catch(console.warn)
  await loading(6,tr('Khởi tạo đồ họa'))
  await renderer.init()
  backend=renderer.backend.isWebGPUBackend?'WebGPU':'WebGL 2'
@@ -486,13 +511,23 @@ async function init(){
  await loading(27,tr('Tải mô hình và vật liệu'))
  installEngine((await new GLTFLoader().loadAsync('/vesper.glb')).scene)
  await loading(52,tr('Chuẩn bị garage'))
- await Promise.all([restored,document.fonts.ready])
- resize();showroom=studio(s.quality);await changeCar()
+ await Promise.all([restored,typeReady,document.fonts.ready])
+ resize();showroom=studio(s.quality)
+ await loading(66,tr('Chuẩn bị garage'))
+ trophies=trophyCase(showroom,s.career)
+ trophies.refresh(s.career)
+ $('home').addEventListener('careerchange',()=>trophies.refresh(s.career))
+ await changeCar()
  light=new T.PointLight(0xffefdd,0,3);light.position.set(.32,1.84,1.5);showroom.add(light)
  display=cinema(renderer,showroom,camera,-1,s.quality)
  ui=menu(changeCar,()=>{resize();showroom.children.find(o=>o.isDirectionalLight).castShadow=s.quality>0;display.dispose();display=cinema(renderer,showroom,camera,-1,s.quality)},audio,backend,loadingScore);bind()
  await loading(83,tr('Hoàn thiện ánh sáng và phản xạ'))
  drawMenu()
+ await finishLoadFrame(renderer)
+ // Resolve the first normal post-processing frame once the garage
+ // environment and its reflection targets are resident.
+ drawMenu()
+ await finishLoadFrame(renderer)
  await loading(100,tr('Sẵn sàng'))
  loadingScore.stop()
  mode='home';$('boot').hidden=true

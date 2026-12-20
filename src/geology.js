@@ -33,7 +33,10 @@ function mineralSurface(id,q,atlas){
   const detail=triplanarTexture(texture(atlas),null,null,float(.145),positionWorld,normalWorldGeometry).r
   const exposed=normalWorldGeometry.y.smoothstep(.16,.85)
   const wear=detail.sub(.58).mul(.92).add(1).add(exposed.mul(.26))
-  mat.colorNode=bedding.rgb.mul(wear)
+  const crack=detail.smoothstep(.32,.73)
+  const strata=texture(atlas,positionWorld.xz.mul(.047).add(positionWorld.y.mul(.2))).r
+  const rock=crack.mul(.49).add(.67).mul(strata.mul(.53).add(.7))
+  mat.colorNode=bedding.rgb.mul(wear).mul(rock)
   mat.roughnessNode=detail.mul(.22).add(id===2?.37:.73)
   mat.normalNode=bumpMap(detail.mul(.52).add(bedding.r),float(.33))
  }
@@ -43,7 +46,7 @@ function escarpment(id,seed,q){
  const desert=id===1,ice=id===2
  const n=[17,31,43][q],levels=[13,23,33][q],V=[],uv=[],color=[],idx=[]
  const s=seed*67+12,shade=new T.Color()
- const slant=hash(s,34)-.5,cap=desert?.078+.25*hash(s,42):ice?.09+.17*hash(s,62):.055
+ const slant=hash(s,34)-.5,cap=desert?.078+.25*hash(s,42):ice?.13+.19*hash(s,62):.19+.15*hash(s,55)
  for(let j=0;j<=levels;j++){
   const v=j/levels
   const layer=noise(s,v*14),strata=(desert?.065:.03)*(layer-.5)
@@ -58,11 +61,16 @@ function escarpment(id,seed,q){
    const r=Math.max(.055,radial+apron)*(j===levels?0:1)
    const x=r*dx+.21*v*slant,z=r*dz*.89
    let y=v-.28+(desert?.19:.32)*v*v*(ridge-.45)+.055*(mottled-.52)
-   if(j===levels)y=.735
+   if(!desert&&!ice){
+    y+=.086*sin(a*2+seed)*sin(v*PI)+.026*sin(29*v+notch*5)
+    y-=.14*v*v+.095*erosion
+   }
+   if(j===levels)y=(desert||ice)?.735:.603
    V.push(x,y,z);uv.push(u*2,v)
    const tone=(.68+.24*ridge+.17*layer+.11*mottled)*(1-erosion*5+ledge*1.85)
    if(desert)shade.setRGB(1,.78+.32*layer,.75+.3*layer)
-   else if(v>.78+.12*(mottled-.5)&&(!ice||seed!==1))shade.setRGB(1.85,1.76,1.6)
+   else if(ice&&v>.78+.12*(mottled-.5)&&seed!==1)shade.setRGB(1.85,1.76,1.6)
+   else if(!ice&&v+layer*.22+mottled*.28>.94)shade.setRGB(.57,.84,.41)
    else shade.setRGB(.8+.27*mottled,.84+.16*ridge,.95)
    shade.multiplyScalar(tone*(.71+.3*v)).toArray(color,color.length)
    const k=j*(n+1)+i

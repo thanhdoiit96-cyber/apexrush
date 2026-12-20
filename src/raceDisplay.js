@@ -1,3 +1,4 @@
+import {recordKey} from './profile.js'
 import {achievements,newAwards} from './achievements.js'
 import {awardNotice} from './milestones.js'
 import {tr} from './i18n.js'
@@ -37,8 +38,9 @@ export function crossLine(race){
  const before=achievements(settings.career)
  receipt=settle(settings.career,race)
  earned=newAwards(before,achievements(settings.career))
- record=!settings.best[track]||p.bestLap<settings.best[track]
- if(record)settings.best[track]=p.bestLap
+ const key=recordKey(track)
+ record=!settings.best[key]||p.bestLap<settings.best[key]
+ if(record)settings.best[key]=p.bestLap
  saved=save()
  side=p.offset>0?-1:1
  $('arrivalCity').textContent=events[track][0]+'　/　'+format(receipt.finishTime)

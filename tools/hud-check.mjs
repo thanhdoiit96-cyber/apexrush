@@ -64,7 +64,7 @@ try{
    }
    await page.click('#multiple')
    await page.waitForSelector('#online[open]')
-   assert.match(await page.innerText('#online'),/RACE WITH FRIENDS/)
+   assert.match(await page.innerText('#online'),/SIGN IN/)
    await page.click('#exitOnline')
    await page.keyboard.press('g')
    assert.equal(await page.innerText('#collectionTitle'),'SELECT CAR')

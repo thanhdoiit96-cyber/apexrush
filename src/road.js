@@ -1,11 +1,13 @@
+import {routeInstances} from './routeInstances.js'
+import {roadSurface} from './roadSurface.js'
+import {lanes,pavingData} from './paving.js'
 import * as T from 'three'
-import {MeshStandardNodeMaterial} from 'three/webgpu'
-import {attribute,reflector,texture,normalWorld,positionWorld,cameraPosition,vec2,vec3,uv} from 'three/tsl'
+import {MeshPhysicalNodeMaterial,MeshStandardNodeMaterial} from 'three/webgpu'
+import {texture,normalViewGeometry,positionWorld,vec2,vec3,uv} from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const clamp = (x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x))
 const sideColors=[0x1de9ff,0xfda431,0x59edff,0xec6440,0xc2ed32,0xffd03f,0x29ccd6,0xfa4846]
-const lanes = [4,4,3,2,4,5,3,3]
 
 function paint(w,h,draw,repeat=false) {
   const c=document.createElement('canvas')
@@ -18,29 +20,19 @@ function paint(w,h,draw,repeat=false) {
   return map
 }
 
-// Periodic noise in road space keeps a continuous aggregate field across
-// chunks. A second mask is evaluated in world space to hide repetition.
-function octave(width,height,rnd){
-  const grid=Float32Array.from({length:width*height},()=>rnd()*2-1)
-  return (u,v)=>{
-    const x=u*width,y=v*height,i=Math.floor(x),j=Math.floor(y)
-    let a=x-i,b=y-j
-    a=a*a*(3-2*a);b=b*b*(3-2*b)
-    const k=(i+1)%width,p=j*width,q=((j+1)%height)*width
-    return (grid[p+i]*(1-a)+grid[p+k]*a)*(1-b)+(grid[q+i]*(1-a)+grid[q+k]*a)*b
-  }
+// Generate millions of texels in parallel with loading cars and scenery.
+// Fall back to local generation if a browser blocks module workers.
+export function preparePaving(id,quality){
+  return new Promise((resolve,reject)=>{
+    const worker=new Worker(new URL('./paving-worker.js',import.meta.url),{type:'module'})
+    worker.onmessage=e=>{worker.terminate();resolve(e.data)}
+    worker.onerror=e=>{e.preventDefault();worker.terminate();reject(e)}
+    worker.postMessage({id,quality})
+  }).catch(()=>null)
 }
 
-function granite(rnd,q){
-  const n=q?512:256,data=new Uint8Array(n*n*4)
-  const broad=octave(6,6,rnd),salt=octave(62,62,rnd),pebble=octave(158,158,rnd)
-  for(let y=0,i=0;y<n;y++)for(let x=0;x<n;x++,i+=4){
-    const u=x/n,v=y/n,chip=pebble(u,v),r=rnd()
-    data[i]=clamp(121+chip*74+(r-.5)*111+salt(u,v)*29+(r>.976?51:0),0,255)
-    data[i+1]=clamp(117+88*broad(u,v)+41*salt(u,v),0,255)
-    data[i+2]=clamp(128+123*chip+101*(r-.5),0,255)
-    data[i+3]=255
-  }
+function granite(data,q){
+  const n=q?512:256
   const map=new T.DataTexture(data,n,n)
   map.wrapS=map.wrapT=T.RepeatWrapping
   map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
@@ -48,118 +40,9 @@ function granite(rnd,q){
   return map
 }
 
-// One continuous grain field drives paint wear, bump and specular breakup.
-// The RGB emission layer records the scattered light below the Tokyo signs.
-function paving(id,q) {
-  let seed=3581+id
-  const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
-  const n=q===0?512:1024, h=n*2
-  const wet=id===0,ice=id===2,stones=id===3
-  const palette=[[39,43,50],[82,75,68],[106,127,139],[107,96,83],[74,76,76],[71,71,70],[78,78,76],[67,70,72]][id]
-  const maps=Array.from({length:wet?4:3},()=>new Uint8Array(n*h*4))
-  const base=maps[0],rma=maps[1],norm=maps[2],glow=maps[3]
-  const strips=Array.from({length:38},(_,i)=>({
-    x:(.028+rnd()*.38)*(i%2?1:-1)+.5,y:rnd(),width:.004+rnd()*.032,len:.025+rnd()*.12,
-    tint:[[4,132,208],[153,11,77],[55,43,156],[139,177,196],[14,32,55]][i%5]
-  }))
-  const lights=wet?new Float32Array(256*512*3):null
-  if(wet)for(const s of strips) {
-    for(let row=0;row<512;row++){
-      const y=Math.abs(s.y-row/512)
-      const strength=Math.exp(-1.4*(Math.min(y,1-y)/s.len)**2)*(.46+rnd()*.54)
-      if(strength<.01)continue
-      const mid=s.x*256+(rnd()-.5)*8
-      for(let x=Math.max(0,Math.floor(mid-s.width*550));x<=Math.min(255,mid+s.width*550);x++){
-        const spec=strength*Math.exp(-((x-mid)**2)/(s.width*256)**2)
-        for(let c=0;c<3;c++)lights[(row*256+x)*3+c]+=spec*s.tint[c]
-      }
-    }
-  }
-  const roughField=octave(11,23,rnd),stain=octave(29,47,rnd),gravel=octave(137,254,rnd)
-  const wear=Float32Array.from({length:n},(_,x)=>{
-    let a=0
-    for(let l=0;l<lanes[id];l++) {
-      const track=Math.abs((x/n*lanes[id]-l-.5))
-      a+=Math.exp(-((track-.175)**2)/.0035)
-    }
-    return a*14+Math.max(0,Math.abs(x/n-.5)-.38)*98+rnd()*4
-  })
-  let t=0
-  for(let y=0;y<h;y++){
-    const v=y/h,phase=Math.sin(v*Math.PI*6)*.015
-    const aggregate=(rnd()-.5)*5
-    for(let x=0;x<n;x++,t+=4){
-      const u=x/n
-      const a=rnd()-.5,b=rnd()-.5
-      const fragments=gravel(u,v),spots=stain(u,v),swell=roughField(u,v)
-      const mottled=.58*swell+.24*spots+.13*fragments+.05*a
-      const pool=clamp((mottled+.025)*4.6)
-      const verge=clamp((Math.abs(u-.5)-.371+mottled*.057)*10)
-      const climate=verge*(ice?97:id===7?24:id===1?31:id===5?37:0)
-      const frozen=ice?(1-pool)*19:0
-      const edge=clamp((Math.abs(u-.5)-.45)*22)
-      const grooved=id===4&&y%(h/8)<3
-      const p=aggregate+32*a+12*b+10*fragments+(wet||ice?14:8)*mottled-wear[x]*.73+frozen
-        -edge*(wet?8:16)-(grooved?27:0)
-      const smooth=wet?1-pool*.86:ice?.55:1
-      for(let c=0;c<3;c++)base[t+c]=clamp(palette[c]+p+(ice?climate:climate*(1-c*.32))-(wet?pool*9:0),3,255)
-      norm[t]=127+(a*55+fragments*12)*smooth
-      norm[t+1]=127+(b*57+fragments*20)*smooth
-      norm[t+2]=252
-      const finish=wet?136-pool*104:ice?151-pool*77:stones?173+spots*32:190+spots*23
-      rma[t]=rma[t+1]=rma[t+2]=clamp(finish+a*47*smooth-wear[x]*1.35+verge*24,26,255)
-      if(stones){
-        // Uneven Istrian stone pavers. The staggered mortar and rounded
-        // bevels are encoded into both height gradients and albedo.
-        const row=Math.floor(v*119),sx=u*29+(row%2)*.5,sy=v*119
-        const a=sx-Math.floor(sx)-.5,b=sy-row-.5
-        const edge=Math.max(Math.abs(a),Math.abs(b))+.016*fragments
-        const separation=clamp((edge-.457)*28)
-        const tint=Math.sin(row*73+Math.floor(sx)*437)*10
-        for(let c=0;c<3;c++)base[t+c]=clamp(base[t+c]+tint-31*separation,4,255)
-        if(edge>.42){
-          norm[t]+=Math.sign(a)*clamp((Math.abs(a)-.419)*12)*52
-          norm[t+1]+=Math.sign(b)*clamp((Math.abs(b)-.419)*12)*43
-        }
-      }
-      if(wet){
-        const i=(Math.floor(512*v)*256+clamp(Math.floor((u+b*.012+phase)*256),0,255))*3
-        for(let c=0;c<3;c++)glow[t+c]=Math.min(255,lights[i+c]*(.18+pool*.92)*(.78+.58*a))
-        glow[t+3]=255
-      }
-      base[t+3]=rma[t+3]=norm[t+3]=255
-    }
-  }
-  if(!stones&&!ice){
-    // Saw-cut repairs follow the lanes. Shoulders have a narrow band of
-    // darker bitumen, while the interior has a newer, coarser aggregate.
-    for(let j=0;j<9;j++){
-      const w=n*(.024+.11*rnd()),len=h*(.016+.072*rnd())
-      const cx=n*(.05+.9*rnd()),cy=h*rnd(),tilt=(rnd()-.5)*.14
-      const shade=.68+.44*rnd()
-      for(let b=0;b<len;b++)for(let a=0;a<w;a++){
-        const x=Math.floor(cx+a+b*tilt+n)%n,y=Math.floor(cy+b+h)%h
-        const i=4*(y*n+x)
-        const dist=Math.min(a,w-a,b,len-b)+rnd()*2-1
-        if(dist<0)continue
-        const edge=dist<n*.0028,noise=(rnd()-.5)*19
-        for(let c=0;c<3;c++)base[i+c]=clamp(base[i+c]*(edge?.57:shade)+noise,3,255)
-        norm[i]+=edge?Math.sign(w*.5-a)*31:noise*1.82
-        rma[i+1]=edge?78:clamp(rma[i+1]*.91+noise,18,245)
-      }
-    }
-  }
-  // Irregular tar repairs and exposed aggregate around their edges.
-  if(!stones)for(let k=0;k<32;k++){
-    let x=rnd()*n,y=rnd()*h,angle=rnd()*Math.PI*2
-    for(let j=0,count=n*(.05+rnd()*.21);j<count;j++){
-      angle+=(rnd()-.5)*.48
-      x+=Math.cos(angle);y+=Math.sin(angle)
-      const i=((Math.floor(y+h)%h)*n+Math.floor(x+n)%n)*4
-      for(let c=0;c<3;c++)base[i+c]*=ice?.87:.53
-      norm[i+1]=85;rma[i+1]=97
-    }
-  }
+function paving(id,q,prepared){
+  const wet=id===0
+  const {n,h,maps,grain}=prepared??pavingData(id,q)
   const tex=maps.map((data,i)=>{
     const t=new T.DataTexture(data,n,h,T.RGBAFormat)
     if(i===0||i===3)t.colorSpace=T.SRGBColorSpace
@@ -169,19 +52,12 @@ function paving(id,q) {
     return t
   })
   const asphalt=new MeshStandardNodeMaterial({
-    map:tex[0],normalMap:tex[2],roughnessMap:tex[1],roughness:1,metalness:wet?.21:ice?.14:.045,
+    map:tex[0],normalMap:tex[2],roughnessMap:tex[1],roughness:1,metalness:0,
     emissiveMap:tex[3]??null,emissive:wet?0xffffff:0,emissiveIntensity:.82,vertexColors:true
   })
   // Multi-scale, independent of lane width and road-space UVs. World-space
   // sampling means cut-throughs meet the same mineral field as the main road.
-  asphalt.grainMap=granite(rnd,q)
-  const world=positionWorld.xz
-  const chip=texture(asphalt.grainMap,world.mul(.358)).r
-  const large=texture(asphalt.grainMap,world.mul(.0215)).g
-  const close=positionWorld.distance(cameraPosition).smoothstep(6,38).oneMinus()
-  const response=chip.sub(.48).mul(.6).mul(close).add(large.sub(.45).mul(.24)).add(1)
-  asphalt.colorNode=texture(tex[0]).rgb.mul(response)
-  asphalt.roughnessNode=texture(tex[1]).g.add(chip.sub(.48).mul(.19)).add(large.sub(.45).mul(.095)).clamp(.085,1)
+  asphalt.grainMap=granite(grain,q)
   return asphalt
 }
 
@@ -190,8 +66,8 @@ function graphics(id) {
   const sign=(w,h,draw)=>new T.MeshBasicMaterial({map:paint(w,h,draw),toneMapped:false,side:T.DoubleSide})
   const banner=sign(1024,144,(g,w,h)=>{
     g.fillStyle='#0a1421';g.fillRect(0,0,w,h)
-    g.font='italic 800 114px "Barlow Condensed",sans-serif';g.textAlign='right';g.fillStyle='#fff';g.fillText('APEX',w/2,113)
-    g.textAlign='left';g.fillStyle='#dbff2c';g.fillText('RUSH',w/2,113)
+    g.font='italic 800 114px Fz Montserrat,sans-serif';g.textAlign='right';g.fillStyle='#fff';g.fillText('APEX',w/2-3,113,292)
+    g.textAlign='left';g.fillStyle='#dbff2c';g.fillText('RUSH',w/2+3,113,292)
     for(let i=0;i<4;i++)for(const s of [-1,1]){
       g.fillStyle=i===3?'#d5ff29':accent
       g.setTransform(s,0,0,1,s<0?w:0,0)
@@ -199,20 +75,42 @@ function graphics(id) {
     }
   })
   function arrow(direction,shortcut=false) {
+    if(!shortcut){
+      const foil=paint(512,192,(g,w,h)=>{
+        const undercoat=g.createLinearGradient(0,0,0,h)
+        undercoat.addColorStop(0,'#4e514d');undercoat.addColorStop(.12,'#22252a')
+        undercoat.addColorStop(.91,'#13181c');undercoat.addColorStop(1,'#3a3d40')
+        g.fillStyle=undercoat;g.fillRect(0,0,w,h)
+        g.strokeStyle='#acbac1';g.lineWidth=4;g.strokeRect(3,3,506,186)
+        if(direction<0)g.setTransform(-1,0,0,1,w,0)
+        g.fillStyle=id===2?'#ffc24d':'#ffcc46'
+        for(let i=0;i<3;i++){
+          const x=36+i*153
+          g.beginPath();g.moveTo(x,20);g.lineTo(x+61,20);g.lineTo(x+139,96)
+          g.lineTo(x+61,172);g.lineTo(x,172);g.lineTo(x+78,96);g.fill()
+        }
+        for(let y=6;y<h;y+=5)for(let x=6;x<w;x+=5){
+          g.fillStyle=(x+y)%2?'#fffae448':'#10140e49'
+          g.fillRect(x,y,2,2)
+        }
+        for(const x of [14,498])for(const y of [16,176]){
+          g.fillStyle='#080b0d';g.beginPath();g.arc(x,y,6,0,Math.PI*2);g.fill()
+          g.fillStyle='#bfc4c7';g.beginPath();g.arc(x,y-1,4,0,Math.PI*2);g.fill()
+        }
+      })
+      return new T.MeshStandardMaterial({map:foil,roughness:.46,metalness:.16,emissiveMap:foil,
+        emissive:0xffffff,emissiveIntensity:id===0||id===2?.56:.26,side:T.DoubleSide})
+    }
     return sign(512,192,(g,w,h)=>{
-      g.fillStyle=shortcut?'#063541':'#10161d';g.fillRect(0,0,w,h)
-      g.fillStyle=shortcut==='charge'?'#4effed':shortcut?'#c1fc45':'#e3fc45'
+      g.fillStyle='#063541';g.fillRect(0,0,w,h)
+      g.fillStyle=shortcut==='charge'?'#4effed':'#c1fc45'
       g.fillRect(0,0,w,6);g.fillRect(0,h-6,w,6)
-      if(shortcut){
-        g.font='italic 800 87px "Barlow Condensed",sans-serif';g.textAlign='center'
-        g.fillText(shortcut==='charge'?'NITRO':'CUT',direction<0?344:168,128)
-      }
+      g.font='italic 800 87px Fz Montserrat,sans-serif';g.textAlign='center'
+      g.fillText(shortcut==='charge'?'NITRO':'CUT',direction<0?344:168,128,280)
       if(direction<0)g.setTransform(-1,0,0,1,w,0)
-      for(let i=0;i<(shortcut?1:3);i++){
-        const x=shortcut?344:27+i*160
-        g.beginPath();g.moveTo(x,21);g.lineTo(x+68,21);g.lineTo(x+147,96);g.lineTo(x+68,171)
-        g.lineTo(x,171);g.lineTo(x+79,96);g.fill()
-      }
+      const x=344
+      g.beginPath();g.moveTo(x,21);g.lineTo(x+68,21);g.lineTo(x+147,96);g.lineTo(x+68,171)
+      g.lineTo(x,171);g.lineTo(x+79,96);g.fill()
     })
   }
   const ramp=[0,1].map(roll=>sign(512,1024,(g,w,h)=>{
@@ -231,35 +129,19 @@ function graphics(id) {
       g.beginPath();g.moveTo(90,y);g.lineTo(256,y-112);g.lineTo(422,y);g.lineTo(422,y+55);g.lineTo(256,y-57);g.lineTo(90,y+55);g.fill()
     }
     if(roll){
-      g.fillStyle='#0c1925';g.fillRect(60,445,392,130);g.fillStyle='#55fff5';g.font='italic 800 110px "Barlow Condensed",sans-serif';g.textAlign='center';g.fillText('360°',256,548)
+      g.fillStyle='#0c1925';g.fillRect(60,445,392,130);g.fillStyle='#55fff5';g.font='italic 800 110px Fz Montserrat,sans-serif';g.textAlign='center';g.fillText('360°',256,548)
     }
   }))
   return {banner,ramp,arrows:[arrow(-1),arrow(1)],cuts:[arrow(-1,true),arrow(1,true)],charge:[arrow(-1,'charge'),arrow(1,'charge')]}
 }
 
-export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
+export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
   const {id,width,length,forks,ramps}=track,half=width/2
   const loader=new GLTFLoader()
   const assets=Promise.all([loader.loadAsync('/gate.glb'),loader.loadAsync('/light.glb')])
   const group=new T.Group();group.name='Raceway';scene.add(group)
-  const asphalt=paving(id,quality),art=graphics(id)
-  // Block baked city reflections under the roof while retaining live reflections
-  // from the overhead fixtures. Interpolate at the portals in road coordinates.
-  const cityGlow=id===0?texture(asphalt.emissiveMap).rgb.mul(attribute('outdoor','float')):null
-  if(cityGlow)asphalt.emissiveNode=cityGlow.mul(.82)
-  // A tangent-plane reflection probe follows the player's local grade.
-  // Fade into the roughness atlas before distant road sections change slope.
-  let mirror
-  if((id===0||id===2)&&quality>0){
-    mirror=reflector({resolutionScale:quality===2?.65:.4,generateMipmaps:true,bounces:false})
-    mirror.uvNode=mirror.uvNode.add(texture(asphalt.normalMap).rg.sub(.5).mul(vec2(.018,.088)))
-    group.add(mirror.target)
-    const pool=texture(asphalt.roughnessMap).g.mul(-2.85).add(1.42).clamp(.07,.82)
-    const falloff=positionWorld.distance(cameraPosition).smoothstep(9,52).oneMinus()
-    const fresnel=normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).abs().saturate().oneMinus().pow(5)
-    const reflection=mirror.level(1.65).rgb.mul(pool).mul(falloff).mul(fresnel.mul(.86).add(.035)).mul(id===0?.88:.59)
-    asphalt.emissiveNode=cityGlow?reflection.add(cityGlow.mul(.55)):reflection
-  }
+  const asphalt=paving(id,quality,await prepared),art=graphics(id)
+  const {mirror,tick,tilt,gradient,drops}=roadSurface(asphalt,track,quality,group)
   const cement=paint(512,192,(g,w,h)=>{
     let seed=173
     const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
@@ -291,9 +173,11 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
   const grain=texture(asphalt.grainMap,positionWorld.xz.mul(.79))
   const speck=texture(asphalt.grainMap,positionWorld.xz.mul(.123)).g
   const fringe=uv().x.sub(.5).abs().smoothstep(.26,.5)
-  const wear=grain.b.mul(.74).add(speck.mul(.57)).sub(fringe.mul(.18))
-  paintMat.colorNode=vec3(wear.mul(.53).add(.42))
+  const wear=grain.r.mul(.81).add(speck.mul(.56)).sub(fringe.mul(.22))
+  paintMat.colorNode=vec3(wear.mul(.47).add(.45))
   paintMat.opacityNode=wear
+  paintMat.roughnessNode=grain.r.mul(.18).add(track.precipitation==='rain'?.22:track.precipitation==='snow'?.36:.51)
+  paintMat.normalNode=normalViewGeometry.add(tilt(gradient.mul(.3))).normalize()
   const led=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false})
   const rubber=new T.MeshBasicMaterial({color:0x10131a,transparent:true,depthWrite:false,opacity:.31,side:T.DoubleSide})
   const urban=[0,3,4,5].includes(id),accent=sideColors[id]
@@ -312,6 +196,23 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
     return s
   }
   const anchors=Array.from({length:steps+1},(_,i)=>anchor(pitch*i))
+  const stations=[],spacing=[26,76,65,32,38,32,56,50][id]
+  const lighting=anchors.map(a=>[1-inTunnel(a.d),0,0])
+  for(let d=14;d<length-8;d+=spacing){
+    if(track.railAt(d)||id===0&&d<454||id===6&&d<163||inTunnel(d)>0||track.waterAt(d)||Math.abs(d-45)<6)continue
+    const a=anchor(d)
+    for(const s of [-1,1]){
+      if(!urban&&s!==(Math.floor(d/spacing)%2?-1:1))continue
+      stations.push({a,s})
+      if((id!==0&&id!==2&&id!==3)||boundary(a,s)>half+2)continue
+      const radius=id===3?5.1:7.25
+      for(let j=Math.ceil((d-17)/pitch);j*pitch<=d+17;j++){
+        const intensity=1/(1+((j*pitch-d)/radius)**2)**2
+        lighting[(j+steps)%steps][s<0?1:2]+=intensity
+      }
+    }
+  }
+  lighting[steps]=lighting[0]
   function vertex(a,x,y) {
     return [a.pos.x+a.right.x*x,a.pos.y+y,a.pos.z+a.right.z*x]
   }
@@ -324,9 +225,10 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
     data.verts.push(...p0,...p1,...p2,...p3)
     data.idx.push(j,j+1,j+2,j+2,j+1,j+3)
     data.uv.push(u0,v0,u1,v0,u0,v1,u1,v1)
-    if(mat===asphalt&&cityGlow){
-      const a=1-inTunnel(d),b=1-inTunnel(d+pitch)
-      data.outdoor.push(a,a,b,b)
+    if(mat===asphalt&&(track.precipitation||id===3)){
+      const row=Math.round(d/pitch)
+      const a=lighting[row],b=lighting[row+1]
+      data.outdoor.push(...a,...a,...b,...b)
     }
     if(mat.vertexColors) {
       const {r,g,b}=tint(c)
@@ -341,6 +243,7 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
   }
   const cycle=Math.round(length/36)
   function edge(a,b,s,xa,xb,dividing=false) {
+    if(track.waterAt((a.d+b.d)*.5))return
     // Cross-section dimensions relative to the actual collision boundary.
     function profile(mat,x0,y0,x1,y1,color){
       if(mat===concrete){
@@ -355,6 +258,18 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
     profile(concrete,.47,.12,.47,-2.4,0x565d64)
     profile(paintMat,-.58,.013,-.445,.013,id===1?0xffca53:0xe3e4dc)
     profile(paintMat,-.38,.012,0,.012,corner?(Math.floor(a.d/3.6)%2?0xe7e5d9:0xd34127):0x525962)
+    const station=(a.d+b.d)*.5
+    if(!dividing&&track.rails.some(r=>s===r.side&&station>=r.start-4&&station<r.end+40)){
+      // Extend the shoulder through the runout, with UVs across its width.
+      quad(concrete,a.d,vertex(a,xa+s*.47,.06),vertex(b,xb+s*.47,.06),
+        vertex(a,xa+s*8.9,-.12),vertex(b,xb+s*8.9,-.12),
+        urban?0x76757a:0x756b5d,a.d/4.5,b.d/4.5,0,1.87)
+      profile(concrete,8.9,-.12,8.9,-3,0x423f3b)
+      if(track.railAt(station,s))return
+    }else if(id===0&&!dividing&&a.d>470&&!inTunnel(a.d)){
+      profile(concrete,.47,.06,5.6,.06,0x6f747d)
+      profile(concrete,5.6,.06,5.6,-3,0x374455)
+    }
     if(id===3&&!dividing){
       profile(concrete,0,.12,.06,.32,0xb49b84)
       profile(concrete,.06,.32,.46,.32,0xffddba)
@@ -400,6 +315,68 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
       }else if(i%3===0)strip(led,a,b,s*(half-.42),s*(half-.26),.022,0x3be4d9)
     }
   }
+  // Flexible patches follow the camber and grade. The same ellipse is
+  // sampled independently at the tyres by the dynamics and spray systems.
+  if(track.puddles.length){
+    const waterMask=paint(256,256,g=>{
+      const img=g.createImageData(256,256)
+      for(let i=0;i<65536;i++){
+        const x=(i%256-128)/128,y=(Math.floor(i/256)-128)/128
+        const radius=x*x+y*y+.038*Math.sin(26*x+9*y)+.026*Math.sin(42*y-18*x)
+        img.data[i*4]=img.data[i*4+1]=img.data[i*4+2]=255
+        img.data[i*4+3]=Math.round(255*clamp((1-radius)*6))
+      }
+      g.putImageData(img,0,0)
+    })
+    // Preserve the already reflected road beneath the thin layer of water.
+    const puddle=new MeshPhysicalNodeMaterial({map:waterMask,color:id===0?0x202d3f:0x344550,
+      ior:1.333,roughness:.105,metalness:0,
+      transparent:true,depthWrite:false,opacity:.58,envMapIntensity:1.24})
+    puddle.normalNode=normalViewGeometry.add(tilt(gradient.mul(.058).add(drops.mul(2.7)))).normalize()
+    for(const site of track.puddles){
+      const {x,rx,rz,d}=site
+      for(let i=0;i<16;i++){
+        const v=i/16,w=(i+1)/16
+        const a=anchor(d+(2*v-1)*rz),b=anchor(d+(2*w-1)*rz)
+        quad(puddle,d,vertex(a,x-rx,.034),vertex(a,x+rx,.034),vertex(b,x-rx,.034),vertex(b,x+rx,.034),0xffffff,0,1,v,w)
+      }
+    }
+  }
+  let ripples
+  if(track.fords.length){
+    // Periodic normal field. Stream velocity is lateral, independent of lap progress.
+    ripples=paint(256,256,ctx=>{
+      const image=ctx.createImageData(256,256)
+      for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+        const a=x*Math.PI/128,b=y*Math.PI/128,i=(y*256+x)*4
+        const wave=5*a+Math.sin(b*3+2*a)+.56*Math.cos(8*b-a)+1.4*Math.sin(b*2-a*3)
+        const eddy=Math.cos(7*b+5*a)*Math.sin(3*a-b)*4
+        image.data[i]=128+22*Math.sin(wave)+13*Math.cos(17*a-11*b+eddy)
+        image.data[i+1]=128+17*Math.sin(7*b+wave)+11*Math.sin(26*b+3*a+eddy)
+        image.data[i+2]=249
+        image.data[i+3]=255
+      }
+      ctx.putImageData(image,0,0)
+    },true)
+    ripples.colorSpace=T.NoColorSpace
+    const stream=new T.MeshPhysicalMaterial({normalMap:ripples,color:0x629499,roughness:.19,
+      transparent:true,opacity:.68,depthWrite:false,ior:1.333,envMapIntensity:1.4,side:T.DoubleSide})
+    for(const f of track.fords){
+      for(let d=f.start;d<f.end;d++){
+        const a=anchor(d),b=anchor(d+1)
+        const bed=(row,x)=>{
+          const depth=track.waterAt(row.d)
+          const bank=Math.max(0,Math.abs(x)-half)
+          return vertex(row,x,.135*depth-.008-bank*(x>0?.065:.012))
+        }
+        const xs=[-24,-half,half,32]
+        for(let j=1;j<xs.length;j++){
+          const x=xs[j-1],u=xs[j]
+          quad(stream,d,bed(a,x),bed(a,u),bed(b,x),bed(b,u),0xffffff,x/5.7,u/5.7,d/7.9,(d+1)/7.9)
+        }
+      }
+    }
+  }
   // Deposits in braking zones follow the road surface and fade into the apex.
   for(let i=2;i<steps-34;i+=5){
     const a=anchors[i],turn=track.curvature(a.d+42)
@@ -434,7 +411,22 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
   const steel=new T.MeshStandardMaterial({roughness:.33,metalness:.65})
   const matte=new T.MeshStandardMaterial({roughness:.72,metalness:.08})
   const lit=new T.MeshBasicMaterial({toneMapped:false})
+  if(id===4){
+    for(let d=78;d<length-80;d+=13){
+      const a=anchor(d)
+      if(a.f||Math.abs(track.curvature(d))>.0018)continue
+      for(const s of [-1,1]){
+        const x=s*(half-.81)
+        model(cube,lit,a,x,.045,0,.22,.076,.31,0x33caff)
+        if(d%78===0)for(let j=0;j<4;j++){
+          const stripe=s*(half-1.4-j*.87)
+          strip(paintMat,a,anchor(d+6.3),stripe-.29,stripe+.29,.016,0xd3d6c8)
+        }
+      }
+    }
+  }
   if(id===3)for(let d=0;d<length;d+=3){
+    if(track.railAt(d))continue
     const a=anchor(d)
     for(const s of [-1,1])model(post,matte,a,s*(boundary(a,s)+.23),.53,0,.117,.48,.117,0x483732)
   }
@@ -474,6 +466,8 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
   }
   for(let i=1;i<track.checkpoints.length;i++){
     const a=anchor(track.checkpoints[i])
+    if(track.railAt(a.d))continue
+    if(id===0&&(a.d<460||inTunnel(a.d)))continue
     for(const s of [-1,1]){
       const x=s*(half+.36)
       model(cube,matte,a,x,2,0,.37,4.2,.51,0x1c2939)
@@ -515,8 +509,10 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
     }
   }
   for(let d=0;d<length;d+=4.5){
+    if(track.waterAt(d))continue
     const a=anchor(d)
     for(const s of [-1,1]){
+      if(track.railAt(d,s))continue
       const x=s*boundary(a,s)
       if(quality&&d%9===0){
         // Expansion covers, recessed rail fasteners and amber road studs.
@@ -541,27 +537,29 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
       }
       if(d%9===0)model(cube,lit,a,x+s*(urban?.18:0),.64,0,.055,.125,.39,s===1?0xff7046:0xe6f7f6)
     }
-    if(d%18===0&&Math.abs(track.curvature(d))>.0075){
-      const s=-Math.sign(track.curvature(d)),x=s*(boundary(a,s)+.49)
-      model(post,steel,a,x,.99,0,.14,2.14,.14,0x414751)
-      model(plane,art.arrows[s===1?0:1],a,x,1.88,.14,3.62,1.35,1,0xffffff,-s*.48)
+    if(d%18===0&&!track.railAt(d)&&Math.abs(track.curvature(d))>.0075){
+      const s=-Math.sign(track.curvature(d))
+      // Keep the face and both supports clear of the streetlight pole.
+      const shift=stations.some(l=>l.s===s&&Math.abs(l.a.d-d)<2.6)
+      const site=shift?anchor(d-4.5):a
+      if(shift&&(track.railAt(site.d,s)||track.waterAt(site.d)))continue
+      const x=s*(boundary(site,s)+.78)
+      const yaw=-s*.44
+      for(const u of [-.86,.86])
+        model(post,steel,site,x+u*Math.cos(yaw),.93,-u*Math.sin(yaw),.092,1.93,.092,0x9098a3)
+      model(cube,steel,site,x,1.87,0,3.04,1.15,.096,0x7c8389,yaw)
+      model(plane,art.arrows[s===1?0:1],site,x+.052*Math.sin(yaw),1.87,.052*Math.cos(yaw),3,1.11,1,0xffffff,yaw)
     }
   }
-  const spacing=[26,76,65,32,38,32,56,50][id]
   const fixtures=[]
   bulb.traverse(o=>{if(o.isMesh)fixtures.push(o)})
-  for(let d=14;d<length-8;d+=spacing){
-    if(inTunnel(d)>0||Math.abs(d-45)<6)continue
-    const a=anchor(d)
-    for(const s of [-1,1]){
-      if(!urban&&s!==(Math.floor(d/spacing)%2?-1:1))continue
+  for(const {a,s} of stations){
       const x=s*(boundary(a,s)+.58),y=id===3?5.1:7.25
       model(post,steel,a,x,y*.5,0,.205,y,.205,0x677384)
       model(post,matte,a,x,.72,0,.345,1.52,.345,0x323b44)
       model(cube,steel,a,x-s*.98,y-.11,0,2.13,.14,.15,0x748292)
       model(cube,steel,a,x-s*.49,y-.55,0,1.35,.085,.085,0x788897,0,-s*.72)
       for(const fixture of fixtures)model(fixture.geometry,fixture.material,a,x-s*2.55,y-.15,0,1,1,1)
-    }
   }
   const renderGroups=[]
   // Plain road surface for the car probe, without the wet-road mirror pass.
@@ -571,7 +569,7 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
     g.setIndex(idx)
     g.setAttribute('position',new T.Float32BufferAttribute(verts,3))
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-    if(outdoor.length)g.setAttribute('outdoor',new T.Float32BufferAttribute(outdoor,1))
+    if(outdoor.length)g.setAttribute('roadLight',new T.Float32BufferAttribute(outdoor,3))
     if(rgb.length)g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
     g.computeVertexNormals()
     const mesh=new T.Mesh(g,mat);mesh.receiveShadow=true;group.add(mesh)
@@ -582,17 +580,18 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
     }
     renderGroups.push({mesh,d:(chunk+.5)*length/chunks})
   }
+  batches.clear()
+  const near=[220,360,510][quality]
   for(const p of parts.values()){
-    p.mesh=new T.InstancedMesh(p.geo,p.mat,p.items.length)
-    p.mesh.frustumCulled=false
-    p.mesh.receiveShadow=quality>0&&!p.mat.isMeshBasicMaterial
-    p.mesh.castShadow=quality>0&&p.geo===post
-    p.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    group.add(p.mesh)
-    p.items.forEach((item,i)=>p.mesh.setColorAt(i,item.c))
+    const {mesh,update}=routeInstances(group,p.geo,p.mat,p.items,length,near,85)
+    mesh.receiveShadow=quality>0&&!p.mat.isMeshBasicMaterial
+    mesh.castShadow=quality>0&&p.geo===post
+    p.update=update
   }
   let previous=-Infinity
   function update(dt,time,d){
+    tick.value=time
+    if(ripples)ripples.offset.x=-time*.48
     if(mirror){
       const a=track.sample(d)
       mirror.target.position.copy(a.pos)
@@ -600,23 +599,12 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0){
     }
     if(Math.abs(d-previous)<16)return
     previous=d
-    const near=[220,360,510][quality]
     const current=((d%length)+length)%length
     for(const item of renderGroups){
       const delta=(item.d-current+length)%length
       item.mesh.visible=delta<near+length/chunks*.5+70||delta>length-115-length/chunks*.5
     }
-    for(const {mesh,items} of parts.values()){
-      let n=0
-      for(const item of items){
-        const delta=(item.d-current+length)%length
-        if(delta>near&&delta<length-85)continue
-        mesh.setMatrixAt(n,item.m)
-        mesh.setColorAt(n++,item.c)
-      }
-      mesh.count=n;mesh.visible=n>0
-      mesh.instanceColor.needsUpdate=mesh.instanceMatrix.needsUpdate=true
-    }
+    for(const p of parts.values())p.update(current)
   }
   update(0,0,0)
   return {group,update,dispose(){mirror?.dispose()}}

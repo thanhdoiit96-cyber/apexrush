@@ -4,10 +4,10 @@ import * as T from 'three'
 // UVs are in road metres so that expansion joints never drift apart through bends.
 export function lineTunnels(group,track,tunnels){
  if(!tunnels.length)return
- const japan=track.id===0,ice=track.id===2
+ const saigon=track.id===0,ice=track.id===2
  const c=document.createElement('canvas');c.width=1024;c.height=512
  const g=c.getContext('2d')
- const col=japan?'#698fa1':ice?'#8bc2d1':'#c09860'
+ const col=saigon?'#c6c7b7':ice?'#8bc2d1':'#c09860'
  const fill=g.createLinearGradient(0,0,0,512)
  fill.addColorStop(0,'#121922');fill.addColorStop(.16,'#4d5e67');fill.addColorStop(.29,col)
  fill.addColorStop(.65,'#62777c');fill.addColorStop(1,'#111a22')
@@ -33,7 +33,7 @@ export function lineTunnels(group,track,tunnels){
  }
  g.fillStyle='#192633';g.fillRect(0,0,7,512)
  g.fillStyle='#26313b';g.fillRect(0,350,1024,48)
- g.fillStyle=japan?'#20ebff':'#ffe1ad';g.fillRect(0,355,1024,7)
+ g.fillStyle=saigon?'#ffb839':'#ffe1ad';g.fillRect(0,355,1024,7)
  for(let j=0;j<8;j++){
   const x=j*128
   g.fillStyle='#111d25';g.fillRect(x,0,8,70)
@@ -44,7 +44,7 @@ export function lineTunnels(group,track,tunnels){
  tex.colorSpace=T.SRGBColorSpace;tex.wrapS=T.RepeatWrapping;tex.anisotropy=8
  const tiles=new T.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:0xffffff,emissiveIntensity:.145,bumpMap:tex,bumpScale:.009,roughness:.39,metalness:.19,side:T.DoubleSide})
  const roof=new T.MeshStandardMaterial({color:0x434c54,roughness:.54,metalness:.57,side:T.DoubleSide})
- const light=new T.MeshBasicMaterial({color:new T.Color(japan?.17:2.1,1.65,japan?2.7:.4),side:T.DoubleSide})
+ const light=new T.MeshBasicMaterial({color:new T.Color(2.1,saigon?1.15:1.65,.4),side:T.DoubleSide})
  const rows=new Map(),w=track.width/2+.78
  function strip(a,b,x,y,X,Y,material,u,v,t=0,T=1){
   if(!rows.has(material))rows.set(material,{p:[],i:[],uv:[]})

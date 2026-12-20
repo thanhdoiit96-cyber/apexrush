@@ -31,7 +31,7 @@ function markings(spec){
    c.fillStyle=color;c.fillRect(x,y,w,h)
   }
   function label(color,size,text,x,y){
-   c.font='italic 900 '+size+'px "Barlow Condensed",Arial,sans-serif'
+   c.font='italic 900 '+size+'px Fz Montserrat,sans-serif'
    c.textAlign='center';c.fillStyle=color;c.fillText(text,x,y)
   }
   for(const sign of [-1,1]){
@@ -141,7 +141,7 @@ export function finishPlate(badge,accent){
   badge.material.map=canvasMap(512,128,c=>{
    c.fillStyle='#0b1019';c.fillRect(0,0,512,128)
    c.fillStyle=accent;c.fillRect(6,6,10,116);c.fillRect(496,6,10,116)
-   c.font='italic 900 86px "Barlow Condensed",Arial,sans-serif'
+   c.font='italic 900 86px Fz Montserrat,sans-serif'
    c.fillStyle='#f8f9f7';c.textAlign='center';c.fillText('APEX RUSH',256,92,436)
   })
 }

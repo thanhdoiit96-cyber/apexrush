@@ -1,9 +1,11 @@
+import {roadProps} from './roadProps.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Lightweight roadside markers react to both AI and player contact.
 // Their trajectories are visual-only, so a second hit can't alter the race.
 export function trackLife(scene,t){
+ const props=roadProps(scene,t)
  const sites=[],temp=new T.Object3D()
  const parts=[]
  function band(geo,y,color){
@@ -19,7 +21,7 @@ export function trackLife(scene,t){
  const geo=mergeGeometries(parts)
  for(const g of parts)g.dispose()
  for(const [i,d] of t.checkpoints.entries()){
-  if(!i||i%2)continue
+  if(!i||i%2||t.rails.some(r=>d>=r.start-35&&d<r.end+20))continue
   const side=t.curvature(d+14)>0?-1:1
   for(let k=0;k<4;k++){
    const distance=d+5.4*k,offset=side*(t.width*.5-.52-.12*(k%2))
@@ -45,6 +47,7 @@ export function trackLife(scene,t){
   scene.add(group)
  }
  return (dt,race)=>{
+  props(race)
   const p=race.cars[0],d=p.distance%t.length
   let n=0
   for(const a of sites){

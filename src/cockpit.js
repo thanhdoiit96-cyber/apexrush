@@ -28,7 +28,7 @@ export function showSennaDisplays(root){
   ctx.restore()
  }
  function label(text,x,y,size,color='#e5faff'){
-  ctx.font='italic 800 '+size+'px "Barlow Condensed", sans-serif'
+  ctx.font='italic 800 '+size+'px Fz Montserrat, sans-serif'
   ctx.fillStyle=color;ctx.fillText(text,x,y)
  }
  label('P',0,-41,62,'#ffa143')
@@ -95,8 +95,8 @@ export function cockpit(root,radar){
    }
    ctx.save();ctx.rotate(2.37+4.68*t);ctx.fillStyle=color;ctx.fillRect(r-16,-2,20,4);ctx.restore()
    arc(r,1,1.14,1,'#344c5f');arc(r,1,1.14,aux,auxColor)
-   ctx.fillStyle='#fff';ctx.font='italic 800 '+Math.round(r*.76)+'px "Barlow Condensed",sans-serif';ctx.fillText(readout,0,5)
-   ctx.font='bold 13px Barlow,sans-serif';ctx.fillStyle='#c8d3df';ctx.fillText(label,0,21)
+   ctx.fillStyle='#fff';ctx.font='italic 800 '+Math.round(r*.76)+'px Fz Montserrat,sans-serif';ctx.fillText(readout,0,5,r*1.36)
+   ctx.font='bold 13px Fz Montserrat,sans-serif';ctx.fillStyle='#c8d3df';ctx.fillText(label,0,21)
    ctx.fillStyle=auxColor;ctx.fillText(name,0,r-11)
    ctx.restore()
   }

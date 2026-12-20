@@ -1,10 +1,14 @@
 const fields=['distance','offset','speed','yaw','pitch','roll','height','spin','steer','rpm','throttle']
-const limits=[20000,60,200,4,4,7,40,12,1,12000,1]
+const limits=[90000,60,200,4,4,7,40,12,1,12000,1]
 const flags=['nitro','drift','brake','jump']
 
 export function snapshot(car,seq){
  const packet={seq}
  for(const key of fields)packet[key]=Math.round(car[key]*1000)/1000
+ if(car.wreckRoll){
+  const angle=car.roll+car.wreckRoll
+  packet.roll=Math.round(Math.atan2(Math.sin(angle),Math.cos(angle))*1000)/1000
+ }
  for(const key of flags)packet[key]=!!car[key]
  return packet
 }
@@ -27,7 +31,13 @@ export function followRemote(car,dt,now){
   let target=sample[key]
   if(key==='distance')target+=sample.speed*Math.min(.27,age)
   if(key==='speed'&&age>1)target=0
-  car[key]+= (target-car[key])*(key==='distance'&&Math.abs(target-car[key])>45?1:blend)
+  const delta=target-car[key]
+  if(key==='roll'){
+   const angle=car.roll+Math.atan2(Math.sin(delta),Math.cos(delta))*blend
+   car.roll=Math.atan2(Math.sin(angle),Math.cos(angle))
+   continue
+  }
+  car[key]+=delta*(key==='distance'&&Math.abs(target-car[key])>45?1:blend)
  }
  for(const key of flags)car[key]=age<1&&sample[key]===true
  // Remote snapshots omit the local clutch animation. A moving car is

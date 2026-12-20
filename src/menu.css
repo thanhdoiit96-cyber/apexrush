@@ -11,8 +11,8 @@
  display:flex;align-items:center
 }
 #home header,#home footer{position:absolute;inset-inline:0;padding-inline:var(--edge);gap:1.4vw}
-#home header{top:0;height:var(--bar);background:#08121ef5;border-bottom:1px solid var(--line);backdrop-filter:blur(12px)}
-.logo{font:italic 900 clamp(16px,1.85vw,37px) var(--display);letter-spacing:-.065em}
+#home header{top:0;height:var(--bar);background:#08121ef5;border-bottom:1px solid var(--line)}
+.logo{font:italic 900 clamp(16px,1.85vw,37px) var(--display);letter-spacing:-.042em}
 .logo i,.logo svg{color:var(--acid)}
 .logo svg{width:1.7em;height:1.05em;stroke:none;margin-right:.29em}
 #home nav{margin:auto;height:100%;gap:.32vw}
@@ -41,7 +41,7 @@
 .series{font-size:var(--label);letter-spacing:.2em;color:#e6ebef}
 .series b{width:2.25em;height:1em;background:repeating-linear-gradient(90deg,var(--acid) 0 20%,transparent 20% 35%);transform:skewX(-24deg);margin-left:.25em}
 .series em{margin-left:auto;font:italic 800 1.18em var(--display);letter-spacing:.065em;white-space:nowrap}
-#city{font-size:min(5.7vw,10vh,114px);line-height:1.12;letter-spacing:-.06em;margin:.095em 0 .19em -.038em}
+#city{font-size:min(5.7vw,10vh,114px);line-height:1.12;letter-spacing:-.025em;word-spacing:.06em;margin:.095em 0 .19em -.038em}
 .tour,.circuit{position:relative;isolation:isolate;text-align:left;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;overflow:hidden;background:#111a23}
 .tour{width:100%;aspect-ratio:1.94;padding:5%;border:1px solid #b5cee44d}
 .tour img,.circuit img,.tour:before,.circuit:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;transition:transform .4s}
@@ -63,7 +63,7 @@
 #dots button{flex:1;transform:skewX(-21deg);padding:13px 0}
 #dots button:after{display:block;content:"";height:4px;background:#ffffff40}
 #dots button[aria-pressed=true]:after,#dots button:hover:after{background:var(--acid)}
-#home footer{bottom:0;height:var(--base);background:#08121eef;backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+#home footer{bottom:0;height:var(--base);background:#08121ef5;border-top:1px solid var(--line)}
 #carselect{display:grid;align-items:center;grid-template-columns:auto 1fr auto;gap:.23em 1.22vw;text-align:left;padding:0}
 #carselect svg{width:3.3vw;height:auto;grid-row:1/3;stroke:var(--acid);stroke-linejoin:round}
 #carselect .eyebrow{color:#bcc4ce;font-size:var(--label);letter-spacing:.16em}
@@ -72,7 +72,7 @@
 #hint{color:#ced5de;font-size:var(--label);gap:8px;margin-left:auto;margin-right:1.1vw}
 #hint svg{width:2.1em;height:1.58em}
 #inspect{border:1px solid #a3b3c190;background:#0b111b95;padding:1.17em 1.34em;font-size:var(--label);text-transform:uppercase;letter-spacing:.06em;font-weight:750;white-space:nowrap}
-#go{width:23vw;min-width:0;min-height:0;height:61%;padding:0 2.1vw 0 3vw;gap:1vw;font:italic 900 clamp(15px,1.47vw,32px) var(--display);letter-spacing:-.035em;isolation:isolate}
+#go{width:23vw;min-width:0;min-height:0;height:61%;padding:0 2.1vw 0 3vw;gap:1vw;font:italic 900 clamp(15px,1.47vw,32px) var(--display);letter-spacing:-.012em;word-spacing:.075em;isolation:isolate}
 #go:not(.locked){background:var(--start);color:#031c1d;box-shadow:0 4px 26px #25efb91c,inset 0 1px #ddfff9}
 #go:not(.locked):hover{background:#a5ffe6}
 #go:not(.locked):after{position:absolute;content:"";inset:0 3% 0 auto;width:35%;z-index:-1;background:repeating-conic-gradient(#19210026 0 25%,transparent 0 50%) 0 0/1.25em 1.25em;mask-image:linear-gradient(90deg,transparent,#000);transform:skew(-13deg)}
@@ -89,7 +89,8 @@
 #views button,.garageTabs button{font:700 var(--label) var(--ui);letter-spacing:.06em;text-transform:uppercase;padding:1em 1.42em;white-space:nowrap}
 #views button[aria-pressed=true],.garageTabs button[aria-pressed=true]{color:var(--acid);background:#50efd81c;box-shadow:inset 0 -2px var(--acid)}
 #tuning[hidden]~#views,#home.in-cabin :is(section,#views){display:none}
-#home section:not(#quick),#dialog,#online{background:var(--glass);backdrop-filter:blur(18px);box-shadow:0 16px 52px #0004;border:1px solid #c9d6e236;border-radius:14px}
+#home section:not(#quick),#dialog,#online{background:var(--glass);box-shadow:0 16px 52px #0004;border:1px solid #c9d6e236;border-radius:14px}
+#dialog,#online{backdrop-filter:blur(18px)}
 #home section:not(#quick){padding:clamp(14px,1.52vw,30px)}
 .ratings{margin:2vh 0}
 .ratings div{flex:1}

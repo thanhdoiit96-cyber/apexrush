@@ -1,6 +1,6 @@
 # APEX RUSH
 
-Game đua arcade cho PC. Đua nhanh với năm đối thủ AI hoặc chọn **Multiple** để đua trực tuyến với 2–4 người. Mỗi đường có hai lối tắt, một nhánh nạp nitro, hai dốc nhảy, các mốc cứu xe và bản đồ nhỏ. Chọn 1–3 vòng và ba độ khó trong phần cài đặt. Đăng nhập trong **Multiple** để đồng bộ hồ sơ với Cloudflare D1. Khi chơi khách, tiến độ nằm trong trình duyệt theo địa chỉ truy cập.
+Game đua arcade cho PC. Đua nhanh với năm đối thủ AI hoặc chọn **Multiple** để đua trực tuyến với 2–4 người. Mỗi đường có sáu lối tắt, hai nhánh nạp nitro, bốn dốc nhảy, các mốc cứu xe và bản đồ nhỏ. Mặc định đua hai vòng. Có thể chọn 1–3 vòng và ba độ khó trong phần cài đặt. Đăng nhập trong **Multiple** để đồng bộ hồ sơ với Cloudflare D1. Khi chơi khách, tiến độ nằm trong trình duyệt theo địa chỉ truy cập.
 
 ## Thành tựu và chỉ số xe
 
@@ -110,11 +110,19 @@ Toyota GR Supra thay Sirocco V ở ô 04 với giá 36.000 CR. Trong mục **Ngo
 
 Trong lúc đếm ngược, nhấp **W** hoặc **↑** để đưa kim vào vạch xanh khi xuất phát. Với xe xăng, vùng này nằm khoảng 2.700–3.600 vòng/phút. Với xe điện, nhìn vạch xanh trên cung ga. Khi thấy **NHẢ GA**, nhả phím trong khoảng 0,1–0,15 giây rồi vào ga lại. Hộp số vẫn tự chuyển nếu giữ ga, nhưng xe dễ trượt bánh khi đề-pa và mất lực kéo lâu hơn lúc lên số.
 
-Khi nhả phím lái, xe vẫn trượt ngang theo quán tính. Nhả ga hoặc phanh trước cua, đánh lái sớm và trả lái dần khi ra khỏi cua. Lốp mất bám sớm hơn khi vừa tăng tốc vừa đổi hướng, đặc biệt trên đường ướt và mặt băng. Ở lối tắt, người lái cần chủ động giữ xe trong làn. Giữ ga vẫn cần chọn làn, phanh và xử lý lực trượt ở cua để giữ tốc độ. Bám đuôi, drift và đáp đất giúp nạp nitro. Lái về mép có biển **CUT** trước điểm chia làn. Dốc xanh ngọc có ký hiệu 360° cho phép lộn vòng ở tốc độ trên 112 km/h. Cọc tiêu chỉ là vật trang trí có thể bị hất văng.
+Khi nhả phím lái, xe vẫn trượt ngang theo quán tính. Nhả ga hoặc phanh trước cua, đánh lái sớm và trả lái dần khi ra khỏi cua. Lốp mất bám sớm hơn khi vừa tăng tốc vừa đổi hướng, đặc biệt trên đường ướt và mặt băng. Ở lối tắt, người lái cần chủ động giữ xe trong làn. Giữ ga vẫn cần chọn làn, phanh và xử lý lực trượt ở cua để giữ tốc độ. Bám đuôi, drift và đáp đất giúp nạp nitro. Lái về mép có biển **CUT** trước điểm chia làn. Dốc xanh ngọc có ký hiệu 360° cho phép lộn vòng ở tốc độ trên 112 km/h. Cọc tiêu nhẹ có thể bị hất văng.
+
+Biển cảnh báo và rào tạm sọc cam trắng có thể làm xe lệch hướng khi đâm trúng. Rào nặng hơn nên xe mất nhiều tốc độ hơn. Vũng nước chỉ xuất hiện trên đường có mưa ở TP.HCM và Đà Lạt. Khi chỉ một bên bánh lăn qua vũng nước, xe bị kéo về phía đó.
+
+Các đoạn lan can có sọc cam có thể vỡ khi xe đâm mạnh từ bên hông. Trên dốc nhảy, xe có thể bay qua lan can nếu lệch hướng. Sau tai nạn, xe trở lại điểm kiểm tra gần nhất sau 2,4 giây và được bảo vệ trong 1,75 giây. Trong chế độ Multiple, mỗi máy tính riêng trạng thái vật cản và lan can.
 
 Chọn **McLaren Senna** ở ô 01 và nhấn **Xem nội thất** để xem khoang lái. Chọn **Lamborghini Huracán STO** ở ô 08 và nhấn **Mở khoang V10** để xem cụm động cơ minh họa của Apex Rush. Tem STO trên hai cửa có thể bật hoặc tắt trong phần **Ngoại hình**. Kéo để xoay góc nhìn. Khi đua, đường xanh vàng có biển **CUT** ngắn hơn đường chính. Nhánh xanh ngọc có biển **NITRO** dài hơn, có nhiều khúc chuyển hướng và nạp thêm 21,5% dung lượng bình mỗi giây.
 
 Đồng hồ lớn hiển thị tốc độ theo km/h và lượng nitro còn lại. Đồng hồ nhỏ hiển thị vòng tua, số đang gài và mức ga. Các xe điện dùng một tỉ số truyền.
+
+Lửa nitro thay đổi theo kích thước miệng xả, ga, vòng tua và côn. Khi bắt đầu tăng áp, sang số hoặc nhả nitro ở vòng tua cao, xe động cơ đốt trong có thể phát ra tiếng nổ ngắn kèm chớp lửa. Xe điện giữ hiệu ứng ánh sáng và không có tiếng nổ ống xả.
+
+Nhạc về đích có ba giai điệu cho hạng nhất, hạng hai đến ba và các hạng còn lại. Trong chế độ trực tuyến, nhạc tiếp tục phát khi bảng kết quả mở.
 
 Khi xe rời dốc, tiếng động cơ lắng xuống, tiếng gió nổi lên và chuyển động của thân xe, bánh cùng vệt tốc độ chậm lại gần đỉnh cú nhảy. Thời gian, quãng đường, tính điểm và đồng bộ mạng vẫn chạy bình thường. Khi đáp, tiếng chạm đất phụ thuộc tốc độ rơi và khoảng cách giữa hai trục bánh.
 
@@ -126,19 +134,37 @@ Mức **Cân bằng** và **Chi tiết cao** bật hậu kỳ HDR, bóng tiếp 
 
 | Chặng | Chiều dài một vòng | Điểm dễ nhận biết |
 |---|---:|---|
-| Tokyo Neon City | 3,15 km | Mưa, neon, hầm, cao tốc nhiều tầng |
-| Nevada Desert | 3,60 km | Sa thạch, turbine và cầu giàn |
-| Iceland Frozen Wilderness | 3,83 km | Băng, tuyết, cực quang và hồ |
-| Venice Historic City | 2,40 km | Cầu vòm, phố cổ và kênh nước |
-| Orbital Launch Facility | 3,83 km | Bệ phóng, tên lửa, hơi nước và đường ống |
-| Dubai Luxury Metropolis | 4,68 km | Cao ốc kính, đại lộ và cát bụi |
-| Riviera Mediterranean Coast | 3,44 km | Biển, thuyền, hải đăng và đường hầm |
-| Alpine Mountain Pass | 4,28 km | Rừng thông, thác, cầu và chênh cao khoảng 116 m |
+| TP.HCM · Ba Son và Thủ Thiêm | 7,03 km | Cầu Ba Son, Bitexco, Landmark 81, chợ Bến Thành và hầm Thủ Thiêm trong mưa đêm |
+| Moab · Red Canyon | 8,50 km | Vòm sa thạch, gió cát và nắng gắt |
+| Tromsø · Polar Fjord | 8,11 km | Bến cá, băng, tuyết và cực quang |
+| Hội An · Sông Hoài | 6,98 km | Chùa Cầu, Hội quán Phước Kiến, dãy nhà phố và đèn lồng bên sông Hoài |
+| Cape Canaveral · Launch Complex | 8,74 km | Đường băng bê tông, radar và bệ phóng |
+| Doha · West Bay | 8,64 km | Vòm đồng, cao ốc kính và bụi cát |
+| Đà Nẵng · Hải Vân | 8,40 km | Cầu Rồng, cầu Sông Hàn, khách sạn ven sông và đường đèo qua hầm |
+| Đà Lạt · Đèo Prenn | 8,34 km | Ga Đà Lạt, quảng trường Lâm Viên, rừng thông và ba đoạn lội suối |
+
+Các tuyến lấy cảm hứng từ địa danh thật. Chiều dài tính dọc tim đường chính. Khi qua suối ở Đà Lạt, giảm tốc trước hàng cọc trắng cam và giữ thẳng lái. Nước làm giảm độ bám và tăng lực cản theo tốc độ. Lần đầu mở phiên bản có các tuyến mới, game đặt lại số vòng về hai. Các lần sau game dùng lựa chọn của người chơi.
+
+## Đồ họa đường đua
+
+Chọn **Chi tiết cao** để xem phản chiếu mặt đường ở TP.HCM, Tromsø và Đà Lạt, giọt nước trên sơn xe trong mưa và bóng cây dọc đường. Mức **Cân bằng** tự chỉnh độ phân giải khi đua. Cả hai mức đều tính ánh sáng xuyên sương theo chiều sâu của cảnh và hướng đèn pha. Độ phản chiếu phụ thuộc độ nhám và nước trên từng bề mặt. Phản chiếu dùng mặt phẳng cục bộ và bản đồ môi trường nên có thể lệch trên dốc gắt.
+
+Để đo trên Windows với Microsoft Edge, chạy `node tools/visual-profile.mjs --drive w=1280 0 7`. Lệnh giữ ga trong 120 khung hình sau khi xuất phát và báo tốc độ khung hình trung bình cùng thời gian khung hình ở phân vị 95. Thêm `--gl` để thử WebGL 2 hoặc `q=1` để thử mức Cân bằng.
+
+Để so sánh tại các mốc cố định theo mét, chạy `node tools/visual-profile.mjs --grid w=1280 frames=12 0:152:760:4040 7:1300`. Giá trị `ms` là trung vị thời gian dựng hình có chờ GPU hoàn tất. Ảnh kiểm tra nằm trong thư mục tạm `apex-frames` của hệ điều hành. Dùng `node tools/track-posters.mjs` để cập nhật ảnh chọn chặng.
+
+Chạy `node tools/frame-spikes.mjs` để đo khung hình chậm nhất khi mở garage, đổi camera đếm ngược, xuất phát, va chạm và hồi sinh. Công cụ dùng cuộc đua ở TP.HCM và kích hoạt hai va chạm cùng một lần nổ xe. Thêm `--gl` để đo WebGL 2 hoặc `--high` để chọn Chi tiết cao. Thời gian chờ GPU trong màn tải được ghi riêng. Hai luồng nền tạo vật liệu mặt đường và xử lý biến dạng xe. Trình duyệt chặn Web Worker sẽ tính trên luồng chính.
+
+Lệnh `blender -b --factory-startup --python-exit-code 1 -P tools/verge.py` tạo lại thân cây, tán lá, bụi cây và đá ven đường trong `public/verge.glb`. Chạy lại bản dựng sau khi thay tài nguyên.
+
+## Phông chữ
+
+Game dùng Fz Montserrat do FontZin.Com Việt hóa theo [SIL Open Font License](public/FzMontserrat-OFL.txt). Tệp `src/fonts/FzMontserrat-VF.woff2` được nén từ `Fz Montserrat-VF.ttf` trong `FzMontserrat.zip` và chứa các độ đậm từ 100 đến 900. Trình duyệt tạo độ nghiêng cho tiêu đề và đồng hồ.
 
 ## Phát triển và tái tạo
 
 - Dùng Node.js với `npm ci`, `npm run dev`, `npm test` và `npm run build`. Dev server mặc định ở http://127.0.0.1:5188/. Bản dựng đã thử bằng Node 26 trên Windows.
-- `src/tracks.js` chứa các điểm khống chế của tám đường cong riêng biệt. `src/race.js` và `src/vehicleDynamics.js` mô phỏng theo quãng đường và độ lệch ngang với bước 1/120 giây. `src/cars.js` và `src/vehicleRig.js` sinh lưới xe và mô-đun động. `src/road.js`, `world*.js`, `geology.js`, `trees.js` và `trackLife.js` tạo môi trường. `sky.js` có hàm WGSL và GLSL riêng. `audio.js` phối tiếng động cơ theo vòng tua, tải ga và ly hợp. `engineSound.js` chọn cấu hình theo động cơ. Hai [bản thu CC BY 3.0](public/engine-credits.txt) của Supra A80 và 911 Turbo được cắt thành đoạn lặp dùng chung cho xe xăng và hybrid. Xe điện dùng âm thanh tổng hợp. Chạy `node tools/engine-samples.mjs` với hai tệp gốc để tạo lại các đoạn WAV. Khi máy chủ phát triển chạy ở cổng 5188, dùng `node tools/audio-check.mjs` để kiểm tra mức tín hiệu, va chạm, tắt tiếng và âm thanh không gian.
+- `src/tracks.js` chứa các điểm khống chế của tám đường cong riêng biệt. `src/race.js` và `src/vehicleDynamics.js` mô phỏng theo quãng đường và độ lệch ngang với bước 1/120 giây. `src/cars.js` và `src/vehicleRig.js` sinh lưới xe và mô-đun động. `src/roadSites.js` bố trí chướng ngại vật, `src/roadImpact.js` xử lý va chạm và `src/roadProps.js` dựng chuyển động của vật thể. `src/road.js`, `saigon.js`, `vietnam.js`, `world*.js`, `geology.js`, `trees.js` và `trackLife.js` tạo môi trường. `sky.js` có hàm WGSL và GLSL riêng. `audio.js` phối tiếng động cơ theo vòng tua, tải ga và ly hợp. `engineSound.js` chọn cấu hình theo động cơ. Hai [bản thu CC BY 3.0](public/engine-credits.txt) của Supra A80 và 911 Turbo được cắt thành đoạn lặp dùng chung cho xe xăng và hybrid. Xe điện dùng âm thanh tổng hợp. Chạy `node tools/engine-samples.mjs` với hai tệp gốc để tạo lại các đoạn WAV. Khi máy chủ phát triển chạy ở cổng 5188, dùng `node tools/audio-check.mjs` để kiểm tra mức tín hiệu, va chạm, tắt tiếng và âm thanh không gian.
 - Game sử dụng xe tự dựng và các model CC BY 4.0 được phục vụ cùng bản build. Xem [xe thể thao](public/modern-cars.txt), [Collect Cars](public/collect-cars.txt) và [giấy phép Three.js](public/THREE-LICENSE.txt).
 - Dùng `blender -b --factory-startup --python-exit-code 1 -P tools/powertrain.py` trong thư mục dự án để tạo lại `tools/vesper-v10.blend` và `public/vesper.glb`. Lệnh ghi lại hai tệp này. Chạy `npm run build` sau khi thay mô hình.
 - Cổng thời gian được tạo từ `tools/gantry.py`. Có thể chạy bằng Blender ở thư mục gốc dự án với `blender -b -P tools/gantry.py`. Bản thư viện đối tượng là `tools/timing-gate.blend`. Đèn đường do Forma tạo với `npx forma eval --strict --scene --out public/light.glb tools/light.forma`.

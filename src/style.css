@@ -1,9 +1,11 @@
-:root{--ui:"Be Vietnam Pro",sans-serif;--display:var(--ui);color-scheme:dark;--acid:#58f3cc;--start:linear-gradient(112deg,#87ffdb,#42e7c3);--line:#bbd8f02e;--glass:linear-gradient(128deg,#142534f7,#091521f7 75%);--radius:8px;--edge:5vw;font:600 16px var(--ui);color:#fff;background:#070d14}
+@import "./fonts/montserrat.css";
+:root{--ui:"Fz Montserrat",sans-serif;--display:var(--ui);color-scheme:dark;--acid:#58f3cc;--start:linear-gradient(112deg,#87ffdb,#42e7c3);--line:#bbd8f02e;--glass:linear-gradient(128deg,#142534f7,#091521f7 75%);--radius:8px;--edge:5vw;font:600 16px var(--ui);color:#fff;background:#070d14}
 *{box-sizing:border-box}
 [hidden]{display:none!important}body{margin:0;overflow:hidden;user-select:none;touch-action:none}
 button,select{border-radius:var(--radius);font:inherit;color:inherit;background:none;border:0;cursor:pointer;transition:color .18s,background .18s,transform .18s}
 button:hover,button:focus-visible{color:var(--acid)}button:active{transform:scale(.97)}svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
-#view,#home,#hud,#overlay,#boot,#impact{position:fixed;inset:0;width:100%;height:100%}
+#view,#home,#hud,#overlay,#boot{position:fixed;inset:0;width:100%;height:100%}
+#impact{width:32%;height:113.78%;will-change:transform,opacity}
 @media(min-aspect-ratio:5/3){
  #hud.in-cabin :is(#meter,#radar,#guide){display:none}
 }
@@ -13,7 +15,7 @@ button:hover,button:focus-visible{color:var(--acid)}button:active{transform:scal
 nav button,.eyebrow,small,#weather,.primary,.choice,.row label,.choose,.meta,#hint,.secondary{font-weight:700;font-size:clamp(11px,.91vw,18px);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
 .actions{gap:1.2vw}.actions button,#pause{display:grid;place-items:center;width:43px;height:43px;border:1px solid var(--line);background:#101d2b80;border-radius:50%}
 .eyebrow{gap:.85em;letter-spacing:.19em}.eyebrow b{width:2.2em;height:.3em;transform:skewX(-25deg);background:var(--acid)}.eyebrow span{opacity:.5}em{font-style:normal}
-h1,h2,h3,strong,#rank,#count,#pos i,#clock strong{font-family:var(--display);font-style:italic;font-weight:900;text-transform:uppercase;margin:0;line-height:1.2;letter-spacing:-.035em}
+h1,h2,h3,strong,#rank,#count,#pos i,#clock strong{font-family:var(--display);font-style:italic;font-weight:900;text-transform:uppercase;margin:0;line-height:1.2;letter-spacing:-.016em;word-spacing:.055em}
 small{color:#afbaca}
 .primary{background:var(--acid);color:#080e14;justify-content:space-between;gap:3vw;padding:0 2.3em;min-height:clamp(55px,8.3vh,108px);border-radius:var(--radius);font:bold italic clamp(18px,1.52vw,35px) var(--display);letter-spacing:-.035em;min-width:22vw}
 .primary:focus-visible{color:#080e14;outline:0;box-shadow:inset 0 0 0 3px var(--acid),inset 0 0 0 5px #080e14}
@@ -45,7 +47,7 @@ h3{font-size:clamp(27px,2.75vw,60px)}.choose{justify-content:space-between;margi
 @media(min-width:540px){#loadMusic[aria-pressed=true]::before{content:attr(data-track);color:white;margin-right:1em;padding-right:1em;border-right:1px solid #ffffff42}}
 .load-brand{top:7%;font:800 clamp(10px,1vw,18px) var(--ui);letter-spacing:.32em;display:flex;align-items:center;gap:1em}
 .load-brand svg{width:3.1em;height:auto;color:var(--acid);stroke:none}
-.load-title{top:46%;transform:translateY(-50%);font:italic 900 min(7.3vw,16vh)/.98 var(--display);letter-spacing:-.075em;text-shadow:0 4px 40px #0009;text-transform:uppercase}
+.load-title{top:46%;transform:translateY(-50%);font:italic 900 min(7.3vw,16vh)/.98 var(--display);letter-spacing:-.035em;text-shadow:0 4px 40px #0009;text-transform:uppercase}
 .load-title strong,.load-title em{display:block;font-weight:900;transform:skewX(-6deg)}
 .load-title em{color:var(--acid)}
 .load-title small,.load-title p{display:none}
@@ -86,7 +88,7 @@ h3{font-size:clamp(27px,2.75vw,60px)}.choose{justify-content:space-between;margi
  #hud #message{top:max(28%,calc(15% + 102px))}
  #hud #meter,#hud #radar{bottom:max(10%,calc(13vw + 4vh))}
 }
-#meter #speed,#meter #gear{font-family:"Barlow Condensed",sans-serif;font-weight:800}
+#meter #speed,#meter #gear{font-family:var(--display);font-weight:800}
 #meter #gear{transition:fill .1s}
 #meter #gear.shift,#meter #gear.shift+#gearMode{fill:var(--acid)}
 @media(max-aspect-ratio:1/1){#meter{width:55vw;bottom:12%}}

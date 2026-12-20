@@ -1,7 +1,8 @@
 import {tr,lapCount} from './i18n.js'
 import {events} from './lighting.js'
 import {cars} from './cars.js'
-import {switchPlayer,flushPlayer} from './player.js'
+import {credits} from './career.js'
+import {switchPlayer,flushPlayer,currentUser,syncedRevision,playerStatus} from './player.js'
 import {$,format,settings,selectedCarLocked,save} from './ui.js'
 import {liveRace} from './liveRace.js'
 
@@ -28,7 +29,9 @@ const menuTabs=page=>'<div class="garageTabs">'+[tr('Tạo phòng'),tr('Vào ph�
 
 export function setupOnline(game){
  const dialog=$('online')
- let user,page=0,nick='',room,live,timer,busy=false,started=false,ended=false,loaded=false
+ let user=currentUser(),destination='rooms',page=0,nick='',room,live,timer,busy=false,started=false,ended=false,loaded=false
+ const ref=new URL(location.href).searchParams.get('ref')
+ let invitation=/^[a-f0-9]{20}$/.test(ref)?ref:null
  let requestId=0,lastSuccess=0,scheduled=false,listTimer
  async function account(session){
   user=session?.user
@@ -37,7 +40,9 @@ export function setupOnline(game){
  }
  function show(title,body,back=close){
   clearTimeout(listTimer)
-  dialog.innerHTML='<div class="eyebrow"><b></b> '+tr('Chơi trực tuyến')+' <span>/</span> 02 – 04</div>'+
+  dialog.setAttribute('aria-label',title)
+  const heading=destination==='rooms'?tr('Chơi trực tuyến')+' <span>/</span> 02 – 04':tr('Hồ sơ tay đua')
+  dialog.innerHTML='<div class="eyebrow"><b></b> '+heading+'</div>'+
    '<h3>'+title+'</h3>'+body+'<div role="status" id="onlineStatus"></div>'+
    (back?button('exitOnline','×','closeOnline'):'')
   if(back){
@@ -59,7 +64,7 @@ export function setupOnline(game){
   const controls=[...dialog.querySelectorAll('button:enabled')]
   controls.forEach(b=>b.disabled=true)
   status(tr('Đang kết nối…'))
-  try{await task()}catch(e){if(e.message==='login'){user=null;entry()}status(message(e))}
+  try{await task()}catch(e){if(e.message==='login'){await account(null);entry()}status(message(e))}
   finally{busy=false;controls.forEach(b=>b.disabled=false)}
  }
  function tabs(){
@@ -100,7 +105,7 @@ export function setupOnline(game){
     if(!rooms.length)list.textContent=tr('Chưa có phòng công khai còn chỗ. Bạn có thể tạo phòng hoặc nhập ID bên dưới.')
    }catch(e){
     if(!active()||busy)return
-    if(e.message==='login'){user=null;entry();status(message(e));return}
+    if(e.message==='login'){await account(null);entry();status(message(e));return}
     list.textContent=tr('Chưa tải được danh sách. Hãy làm mới hoặc nhập ID phòng.')
    }finally{
     refresh.disabled=false
@@ -111,14 +116,25 @@ export function setupOnline(game){
   list.textContent=tr('Đang tìm phòng…')
   listTimer=setTimeout(refreshList,0)
  }
+ function signOut(){
+  submitOnce(async()=>{
+   await flushPlayer()
+   await api('logout')
+   await account(null)
+   entry()
+  })
+ }
  function entry(){
-  if(!configured){
-   show(tr('Đua cùng bạn'),menuTabs(page)+note(page?tr('Nhập ID và mật khẩu do chủ phòng chia sẻ.'):tr('Chọn đường đua, số vòng và mời bạn bằng ID phòng.'))+
-    note(tr('Máy chủ Multiple chưa được cấu hình. Cần thêm VITE_APEX_API_URL trước khi build. Bạn vẫn có thể đua nhanh.')))
-   tabs()
+  if(!user)return auth(false)
+  if(destination==='invite')return share()
+  if(destination==='profile'){
+   show(tr('Tài khoản'),'<div class="identity"><span></span>'+button('signOut',tr('Đăng xuất'))+'</div>'+
+    note(playerStatus())+button('profileInvite',tr('Mời bạn'),'primary'))
+   dialog.querySelector('.identity span').textContent=user.email
+   $('signOut').onclick=signOut
+   $('profileInvite').onclick=share
    return
   }
-  if(!user)return auth(false)
   const track='<label>'+tr('Đường đua')+'<select id="onlineTrack">'+events.map(([a,b],i)=>'<option value="'+i+'">'+a+' · '+b+'</option>').join('')+'</select></label>'
   const laps='<label>'+tr('Số vòng')+'<select id="onlineLaps"><option>1</option><option>2</option><option>3</option></select></label>'
   const directory='<div class="roomBrowser"><div class="roomBar"><b>'+tr('Phòng còn chỗ')+'</b>'+button('refreshRooms',tr('↻ Làm mới'),'reloadRooms')+'</div><div id="available" aria-live="polite"></div></div>'
@@ -138,12 +154,7 @@ export function setupOnline(game){
   $('nickname').value=nick||tr('Tay đua')+' '+user.id.slice(0,4).toUpperCase()
   if(!page){$('onlineTrack').value=settings.track;$('onlineLaps').value=settings.laps}
   else roomDirectory()
-  $('signOut').onclick=()=>submitOnce(async()=>{
-   await flushPlayer().catch(()=>{})
-   await api('logout')
-   await account(null)
-   entry()
-  })
+  $('signOut').onclick=signOut
   dialog.querySelector('form').onsubmit=e=>{
    e.preventDefault()
    submitOnce(async()=>{
@@ -167,18 +178,31 @@ export function setupOnline(game){
   }
  }
  function auth(register){
-  show(register?tr('Đăng ký'):tr('Đăng nhập'),menuTabs(page)+note(tr('Dùng tài khoản để')+' '+(page?tr('vào phòng.'):tr('tạo phòng. Bạn có thể đặt mật khẩu riêng cho phòng.')))+
+  const notice=destination==='rooms'?tr('Đăng nhập để tạo phòng hoặc tham gia cùng bạn bè.'):tr('Đồng bộ xe, thành tựu và tiền thưởng trên các thiết bị.')
+  show(register?tr('Đăng ký'):tr('Đăng nhập'),note(notice)+
+   (invitation?note(tr('Bạn đã nhận được lời mời. Đăng ký tài khoản mới để tham gia.')):'')+
+   (!configured?note(tr('Máy chủ tài khoản chưa được cấu hình. Bạn vẫn có thể đua nhanh với hồ sơ khách.')):'')+
    '<form>'+input('Email','id="loginEmail" type="email" required autocomplete="email"')+
    input(tr('Mật khẩu tài khoản'),'id="loginPass" type="password" required minlength="8" maxlength="128" autocomplete="'+(register?'new':'current')+'" placeholder="'+tr('Tối thiểu 8 ký tự')+'"')+
    submit(register?tr('Tạo tài khoản'):tr('Đăng nhập'))+'</form>'+button('toggleAuth',register?tr('Đã có tài khoản · Đăng nhập'):tr('Chưa có tài khoản · Đăng ký')))
-  tabs()
-  $('toggleAuth').onclick=()=>auth(!register)
+  $('toggleAuth').onclick=()=>{
+   const email=$('loginEmail').value
+   auth(!register)
+   $('loginEmail').value=email
+  }
+  if(!configured){
+   dialog.querySelectorAll('form input,form button').forEach(el=>el.disabled=true)
+   return
+  }
   dialog.querySelector('form').onsubmit=e=>{
    e.preventDefault()
    submitOnce(async()=>{
     const credentials={email:$('loginEmail').value.trim(),password:$('loginPass').value}
+    if(register&&invitation)credentials.invite=invitation
     const data=await api(register?'signup':'login',credentials)
+    invitation=null
     await account(data)
+    if(destination==='profile'){dialog.close();return}
     entry()
    })
   }
@@ -262,8 +286,9 @@ export function setupOnline(game){
    if(id!==requestId)return
    if(['alone','host'].includes(e.message)){status(message(e))}
    else if(e.message==='login'||e.message==='closed'||e.message==='realtime'||(live&&!loaded)||performance.now()-lastSuccess>18000){
-    if(e.message==='login')user=null
-    leave(message(e));return
+    leave(message(e))
+    if(e.message==='login')await account(null)
+    return
    }else{
     status(tr('Đang thử kết nối lại…'))
     timer=setTimeout(()=>update(action),1500)
@@ -336,18 +361,79 @@ export function setupOnline(game){
   if(!room)close()
   else if(started&&!ended)confirmExit()
  }
- async function open(){
+ async function share(){
+  destination='invite'
+  const native=typeof navigator.share==='function'
+  show(tr('Mời bạn'),'<img class="inviteArt" src="/share.jpg" alt="Apex Rush">'+
+   '<div id="rewardInfo"></div>'+input(tr('Liên kết mời'),'id="inviteURL" readonly')+
+   button('copyURL',tr('Sao chép liên kết'),native?'secondary':'primary')+
+   (native?button('shareURL',tr('Chia sẻ'),'primary'):'')+
+   (!user?button('inviteLogin',tr('Đăng nhập để nhận thưởng')):''))
+  const field=$('inviteURL'),info=$('rewardInfo')
+  const link=new URL(import.meta.env.VITE_APEX_PUBLIC_URL||'https://apexrush-kohl.vercel.app/')
+  const copy=$('copyURL'),send=$('shareURL')
+  copy.disabled=true
+  if(send)send.disabled=true
+  field.onclick=()=>field.select()
+  if(!user){
+   info.innerHTML=note(tr('Đăng nhập để tạo liên kết cá nhân và nhận CR khi bạn bè tham gia.'))
+   $('inviteLogin').onclick=()=>auth(false)
+  }else{
+   status(tr('Đang kết nối…'))
+   try{
+    await flushPlayer()
+    const data=await api('invites',{owner:user.id})
+    if(!field.isConnected||!dialog.open)return
+    status('')
+    link.searchParams.set('ref',data.code)
+    info.innerHTML=note('+'+credits(data.bonus)+' · '+tr('Mỗi bạn mới đăng ký qua liên kết và hoàn thành một cuộc đua đơn sau lần đồng bộ đầu tiên.'))+
+     '<b>'+tr('Đã nhận')+'　'+data.paid+' / '+data.limit+'</b>'+
+     (data.ready?button('claimInvite',tr('Nhận thưởng')+'  +'+credits(data.bonus),'primary'):'')
+    if(data.ready)$('claimInvite').onclick=()=>submitOnce(async()=>{
+     await flushPlayer()
+     const reward=await api('claimInvite',syncedRevision())
+     await account(reward)
+     await share()
+    })
+   }catch(e){
+    if(!field.isConnected||!dialog.open)return
+    if(e.message==='login'){
+     await account(null)
+     if(field.isConnected&&dialog.open)auth(false)
+     return
+    }
+    status(tr('Chưa lấy được mã mời. Liên kết chung sẽ không có thưởng.'))
+   }
+  }
+  field.value=link.href
+  copy.disabled=false
+  copy.onclick=async()=>{
+   try{await navigator.clipboard.writeText(field.value);copy.textContent=tr('Đã sao chép')}
+   catch{field.focus();field.select();status(tr('Hãy sao chép liên kết đã chọn.'))}
+  }
+  if(send){
+   send.disabled=false
+   send.onclick=async()=>{
+    try{await navigator.share({title:'Apex Rush | World Series',text:tr('Dám đua một vòng cùng tôi?'),url:field.value})}
+    catch(e){if(e.name!=='AbortError')status(tr('Hãy dùng nút sao chép liên kết.'))}
+   }
+  }
+ }
+ async function open(target){
   if(busy||room)return
+  destination=target
   if(!configured)return entry()
-  show(tr('Đua cùng bạn'),note(tr('Đang kiểm tra tài khoản…')),null)
+  show(tr('Tài khoản'),note(tr('Đang kiểm tra tài khoản…')),null)
   try{
-   await flushPlayer().catch(()=>{})
+   await flushPlayer().catch(error=>{if(error.message!=='login')throw error})
    const session=await api('session')
    if(!dialog.open)return
    await account(session)
    entry()
-  }catch(e){show(tr('Đăng nhập'),note(message(e)))}
+  }catch(e){if(dialog.open)show(tr('Tài khoản'),note(message(e)))}
  }
- $('multiple').onclick=open
+ $('account').onclick=()=>open('profile')
+ $('multiple').onclick=()=>open('rooms')
+ $('invite').onclick=share
  return {finish,confirmExit,standings}
 }

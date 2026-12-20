@@ -365,7 +365,7 @@ export function createCar(index=0,options={},low=false,course=-1){
     // Open the cabin before capturing the undamaged geometry for restarts.
     if(raceFinish&&spec.key==='wedge')openWindscreen(body)
     if(spec.team)finishConcept(body,spec,rig.wheels,options,low,glass,wheelMat)
-    for(const [x,y] of spec.ports)jets.push([x,y,L-(spec.tipInset??0)])
+    for(const [x,y] of spec.ports)jets.push([x,y,L-(spec.tipInset??0),exhaustTrim[spec.key]?.radius])
     const car=animateCar({root,body,wheelsData:rig.wheels,R:spec.tires[0][1],low,wheelMat,wheels,spokeCount:spec.spokes,rotor,paint,
       flame,jets,length,width,red,white,raceFinish,residue,dusty,salt,electric,actuate:rig.actuate,contactY:spec.contactY})
     return {...car,openDoors:rig.openDoors}
@@ -823,7 +823,7 @@ function animateCar({root,body,wheelsData,R,low,wheelMat,wheels,spokeCount,rotor
   const original=paint.color.clone()
   const {roughness,clearcoat,clearcoatRoughness}=paint
   const animate=suspension(root,body,wheelsData,R,low,wheelMat,spokeCount??[5,7,10][wheels]??5)
-  const scar=low?null:createDamage(body,length,width,contactY)
+  const scar=low?null:createDamage(body,length,width,contactY,raceFinish)
   const engine=body.getObjectByName('STO V10')??body.getObjectByName('Vesper R9 powertrain')
   let heat=0
   function update(dt,state={}){
@@ -847,7 +847,9 @@ function animateCar({root,body,wheelsData,R,low,wheelMat,wheels,spokeCount,rotor
       if(!state.jump)residue.value=Math.min(.58,residue.value+dt*speed*(dusty?.00015:salt?.000098:.000046)*(1+(state.slip||0)*1.5))
     }
     paint.roughness=min(1,roughness+.195*damage+.092*(residue?.value??0)+.64*burnt)
-    paint.clearcoat=clearcoat*(1-burnt)*(1-.55*(residue?.value??0))
+    // Crossing zero switches Three's physical lighting model and recompiles
+    // the paint, shadow and mirror passes in the middle of the explosion.
+    paint.clearcoat=clearcoat*Math.max(.0001,1-burnt)*(1-.55*(residue?.value??0))
     paint.clearcoatRoughness=min(1,clearcoatRoughness+.18*damage+.32*(residue?.value??0))
     exhaust.update(dt,state)
   }

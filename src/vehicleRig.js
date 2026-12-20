@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js'
+import {dent} from './dents.js'
 
 const {sin,cos,sqrt,atan2,hypot,min,max,abs,PI}=Math
 const clamp=(v,a,b)=>min(b,max(a,v))
@@ -50,6 +50,7 @@ export function suspension(root,body,wheels,R,low,finish,spokes){
     for(const w of wheels){
       const blur=new T.Mesh(disk,blurMat)
       blur.name='Spoke speed envelope'
+      blur.userData.standby=true
       blur.position.x=w.side*(w.blurOffset??.166)
       blur.scale.setScalar((w.radius??R)/R)
       blur.rotation.y=Math.PI/2
@@ -151,21 +152,80 @@ function scour(){
 
 // Calculate dents in body-local coordinates. Trim receives the same
 // displacement as the skin so attached lights and vents follow it.
-export function createDamage(body,length,width,contactY=.398){
-  const panels=body.children.filter(o=>o.isMesh&&o.name!=='Inspection canopy')
-  const coat=panels.find(m=>m.name==='Coachwork')
-  const rest=panels.map(o=>o.geometry.attributes.position.array.slice())
+export function createDamage(body,length,width,contactY=.398,background=false){
+  const panels=body.children.filter(o=>o.isMesh&&o.name!=='Inspection canopy'&&!o.userData.standby)
+  const coat=panels.findIndex(m=>m.name==='Coachwork')
+  if(coat<0)return ()=>{}
+  const rest=panels.map(o=>{
+    const {position,normal}=o.geometry.attributes
+    return {positions:position.array.slice(),normals:normal?.array.slice(),dirty:false}
+  })
   const scars=[]
-  let previous=0,wear
+  const wear=scour()
+  const sample=new T.Mesh(new T.PlaneGeometry(.01,.01).toNonIndexed(),wear)
+  sample.userData.standby=true;sample.visible=false;body.add(sample)
+  let previous=0,worker,generation=0
+  const pending=[]
+  function addMark(geo){
+    const mark=new T.Mesh(geo,wear)
+    mark.name='Contact scrape';mark.renderOrder=1;body.add(mark);scars.push(mark)
+  }
+  function local(hit){
+    const parts=[...panels,...scars].map(m=>m.geometry)
+    const {changed,mark}=dent(parts,coat,scars.length,hit)
+    for(const i of changed)if(i<panels.length)rest[i].dirty=true
+    if(mark)addMark(mark)
+  }
+  function apply({data}){
+    if(data.generation!==generation)return
+    pending.shift()
+    for(const {i,p,n,uv} of data.changes){
+      if(uv){
+        const geo=new T.BufferGeometry()
+        geo.setAttribute('position',new T.BufferAttribute(p,3))
+        geo.setAttribute('normal',new T.BufferAttribute(n,3))
+        geo.setAttribute('uv',new T.BufferAttribute(uv,2))
+        addMark(geo)
+      }else{
+        const part=i<panels.length?panels[i]:scars[i-panels.length]
+        const {position,normal}=part.geometry.attributes
+        position.array.set(p);normal.array.set(n)
+        position.needsUpdate=normal.needsUpdate=true
+        if(i<panels.length)rest[i].dirty=true
+      }
+    }
+  }
+  function stop(){
+    worker?.terminate()
+    worker=null
+  }
+  // Snapshot the player's mesh once. Only damaged panels come back.
+  const supported=a=>a?.array instanceof Float32Array&&!a.isInterleavedBufferAttribute&&a.itemSize===3
+  if(background&&typeof Worker!=='undefined'&&panels.every(({geometry:{attributes:a}})=>supported(a.position)&&supported(a.normal))){
+    try{
+      worker=new Worker(new URL('./dents-worker.js',import.meta.url),{type:'module'})
+      worker.onmessage=apply
+      worker.onerror=e=>{
+        e.preventDefault();stop()
+        for(const hit of pending.splice(0))local(hit)
+      }
+      worker.postMessage({coat,base:rest.map((part,i)=>({...part,index:panels[i].geometry.index?.array}))})
+      sample.geometry.addEventListener('dispose',stop)
+    }catch{stop()}
+  }
   function reset(){
+    generation++
+    pending.length=0
+    worker?.postMessage({reset:true})
     panels.forEach((m,i)=>{
-      const g=m.geometry
-      g.attributes.position.array.set(rest[i])
-      g.attributes.position.needsUpdate=true;g.computeVertexNormals()
+      const snapshot=rest[i]
+      if(!snapshot.dirty)return
+      const {position,normal}=m.geometry.attributes
+      position.array.set(snapshot.positions);position.needsUpdate=true
+      if(snapshot.normals){normal.array.set(snapshot.normals);normal.needsUpdate=true}
+      snapshot.dirty=false
     })
     for(const m of scars){body.remove(m);m.geometry.dispose()}
-    if(wear)wear.dispose()
-    wear=undefined
     scars.length=0
   }
   return state=>{
@@ -173,35 +233,11 @@ export function createDamage(body,length,width,contactY=.398){
     if(damage<previous)reset()
     const change=damage-previous
     previous=damage
-    if(change<.00001||!coat)return
-    const side=impactSide
-    const power=clamp(.26+hit*.38+impactSpeed*.013,.29,1)
-    const z=side?sin(scars.length*7.1-1.4)*.58:-length*.5
-    const x=side?width*.435*side:sin(scars.length*2.91+.72)*width*.295
-    const y=contactY+.113*sin(scars.length*2.79)
-    const p=vec(x,y,z)
-    const r=.29+power*.33
-    for(const m of [...panels,...scars]){
-      const g=m.geometry,a=g.attributes.position
-      let touched=false
-      for(let i=0;i<a.count;i++){
-        const xx=a.getX(i),yy=a.getY(i),zz=a.getZ(i)
-        const d=((xx-x)**2+((yy-y)*1.18)**2+(zz-z)**2)/(r*r)
-        if(d>1)continue
-        const wrinkling=.91+.14*sin(yy*56+zz*16+xx*22)+.071*sin(yy*105-zz*22)
-        const depth=power*.133*(1-d)**2*wrinkling
-        a.setXYZ(i,xx-side*depth,yy+depth*.17*sin(yy*29),zz+(side?0:depth))
-        touched=true
-      }
-      if(touched){a.needsUpdate=true;g.computeVertexNormals()}
-    }
-    if(scars.length>=8)return
-    // Project only on the coachwork, never across a wheel opening or glass.
-    const target=new T.Mesh(coat.geometry,coat.material)
-    const geo=new DecalGeometry(target,p,new T.Euler(0,side?side*PI/2:PI,.13*cos(scars.length*4)),vec(.63,.29,.57))
-    if(!geo.attributes.position.count){geo.dispose();return}
-    wear??=scour()
-    const mark=new T.Mesh(geo,wear)
-    mark.name='Contact scrape';mark.renderOrder=1;body.add(mark);scars.push(mark)
+    if(change<.00001)return
+    const event={side:impactSide,power:clamp(.26+hit*.38+impactSpeed*.013,.29,1),length,width,contactY}
+    if(worker){
+      pending.push(event)
+      worker.postMessage({generation,hit:event})
+    }else local(event)
   }
 }

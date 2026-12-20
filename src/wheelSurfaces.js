@@ -38,7 +38,7 @@ function tooling(disc){
   ctx.putImageData(new ImageData(new Uint8ClampedArray(data.buffer),size,size),0,0)
   ctx.translate(half,half)
   ctx.textAlign='center'
-  ctx.font='italic 900 36px Arial'
+  ctx.font='italic 900 36px Fz Montserrat'
   for(const [j,label] of ['APEX','R A D I A L','RUSH','S P O R T'].entries()){
    ctx.save()
    ctx.rotate(j*Math.PI/2-.041*(label.length-1))

@@ -31,6 +31,15 @@ test('online grid agrees between clients, no bots, contact or drafting',()=>{
  assert.equal(me.name,'Driver 2')
 })
 
+test('remote rollover follows the short arc through the wrap at pi',()=>{
+ const [me,rival]=raceFor(1).cars
+ rival.roll=Math.PI-.1
+ const state=snapshot({...me,wreckRoll:Math.PI+.1},1)
+ assert.ok(Math.abs(state.roll)<Math.PI)
+ receive(rival,state,0)
+ followRemote(rival,.05,50)
+ assert.ok(Math.abs(rival.roll)>3.1)
+})
 test('network updates are bounded, ordered and extrapolate only briefly',()=>{
  const [me,car]=raceFor(1).cars
  const packet=snapshot({...me,distance:50,speed:40,nitro:true},2)
@@ -47,4 +56,7 @@ test('network updates are bounded, ordered and extrapolate only briefly',()=>{
  followRemote(car,2,5000)
  assert.ok(car.distance<=61)
  assert.equal(car.nitro,false)
+ receive(car,{...packet,seq:5,distance:63000},5100)
+ followRemote(car,.1,5100)
+ assert.equal(car.distance,63000)
 })

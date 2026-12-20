@@ -111,7 +111,7 @@ export class RaceRoom extends DurableObject {
     const row=await this.env.DB.prepare(
      'INSERT INTO races(id,room_code,host_id,track,laps,start_at) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET start_at=races.start_at RETURNING start_at'
     ).bind(room.match,code,room.host,room.track,room.laps,Date.now()+4000).first()
-    room.phase='race';room.startAt=row.start_at;room.expires=now+20*minute
+    room.phase='race';room.startAt=row.start_at;room.expires=now+60*minute
    }
   }
   await this.publish(room,now)

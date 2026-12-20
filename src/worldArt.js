@@ -63,6 +63,15 @@ export function facade(kind,rng) {
         g.fillStyle=night?'#151f4488':'#32598f77'
         g.fillRect(x+2,y+2,29,3+rng()*9);g.fillRect(x+15,y,1,26)
         if(lit)g.fillRect(x+6+rng()*12,y+16,4+rng()*7,9)
+        // Floor-to-ceiling blinds, curtains, reveals and diffuse reflections.
+        const blind=(row*83+x*7)%21
+        g.fillStyle=night?'#19213968':'#23395255'
+        for(let dy=3;dy<blind;dy+=2)g.fillRect(x+3,y+dy,26,1)
+        g.fillStyle='#faf0d438'
+        if((x+row)%5===1)g.fillRect(x+3,y+3,7,22)
+        g.fillStyle='#08122c88'
+        g.fillRect(x+1,y+2,2,26);g.fillRect(x+3,y+24,26,3)
+        g.fillStyle='#ffffff37';g.fillRect(x+4,y+4,1,17)
         g.fillStyle=night?'#627c9733':'#ffffff77'
         g.fillRect(x,y+28,32,1); g.fillRect(x,y,1,32)
       }
@@ -90,6 +99,7 @@ export function facade(kind,rng) {
     const j=((h-1-y)*w+x)*4
     relief[j]=52+116*reveal+(pane?0:grain*25)+(historic&&edge>1&&edge<9?42:0)
     relief[j+1]=pane?44+grain*13:historic?218+grain*25:137+grain*22
+    relief[j+2]=pane?186:21
     relief[j+3]=255
   }
   g.putImageData(pixels,0,0)
@@ -98,16 +108,20 @@ export function facade(kind,rng) {
   surface.magFilter=T.LinearFilter;surface.minFilter=T.LinearMipmapLinearFilter
   surface.wrapS=surface.wrapT=T.RepeatWrapping;surface.anisotropy=4;surface.needsUpdate=true
   return new T.MeshStandardMaterial({map:tex,emissiveMap:night?tex:null,emissive:night?0xffffff:0,emissiveIntensity:1.09,
-    roughness:1,roughnessMap:surface,bumpMap:surface,bumpScale:historic?.16:.093,metalness:historic?.035:.31})
+    roughness:1,roughnessMap:surface,bumpMap:surface,bumpScale:historic?.16:.093,metalnessMap:surface,metalness:historic?.27:.51,envMapIntensity:1.28})
 }
 
 const labels=[
-  ['深夜高速','NIGHT RUN','09','#ec185e','#620844'],
-  ['流星','METEOR','新宿','#007ef0','#003070'],
-  ['電光','E L E C T R I C','東京','#02b0ad','#003b5a'],
-  ['超音速','SUPERSONIC','77','#fc5323','#b21536'],
-  ['銀河','ORBITAL','速','#752be5','#340c87'],
-  ['首都環状','C I R C U I T','東','#0f8fdb','#172565']
+  ['BẾN THÀNH','NIGHT MARKET','01','#ea2443','#4c0e2a'],
+  ['THỦ THIÊM','RIVERFRONT','02','#0b93ef','#003070'],
+  ['SÀI GÒN','CÀ PHÊ SỮA ĐÁ','24','#02b0ad','#003b5a'],
+  ['CHỢ ĐÊM','FOOD STREET','77','#fc5323','#b21536'],
+  ['BẠCH ĐẰNG','WATERBUS','B1','#752be5','#340c87'],
+  ['NHÀ SÁCH','NGUYỄN HUỆ','Q1','#0f8fdb','#172565'],
+  ['BÁNH MÌ','NÓNG GIÒN','36','#d07a1f','#7b2914'],
+  ['CÀ PHÊ','PHIN SÀI GÒN','68','#267766','#18322d'],
+  ['PHỞ BÒ','GÂN • TÁI • NẠM','07','#bb4121','#531725'],
+  ['CƠM TẤM','SƯỜN BÌ CHẢ','88','#3376bc','#0c3154']
 ]
 
 export function shopWindow() {
@@ -116,11 +130,26 @@ export function shopWindow() {
     sky.addColorStop(0,'#344858');sky.addColorStop(.24,'#172c49')
     sky.addColorStop(.75,'#546377');sky.addColorStop(1,'#152333')
     g.fillStyle=sky;g.fillRect(0,0,w,h)
+    for(let k=0;k<4;k++){
+      const cx=64+128*k,cy=98+12*(k%2)
+      const lamp=g.createRadialGradient(cx,cy,2,cx,cy,114)
+      lamp.addColorStop(0,'#ffda8d');lamp.addColorStop(1,'#e6881400')
+      g.fillStyle=lamp;g.fillRect(cx-115,cy-115,230,230)
+      g.fillStyle='#342819';g.fillRect(cx,0,3,cy)
+      g.beginPath();g.arc(cx,cy,19,Math.PI,2*Math.PI);g.fill()
+      g.fillStyle='#fff6bc';g.fillRect(cx-16,cy,32,4)
+    }
     for(let k=0;k<8;k++){
       g.fillStyle='#101929';g.fillRect(k*66,0,9,h)
       g.fillStyle='#d9f5ff';g.fillRect(k*66+13,36,47,5)
       g.fillStyle='#75ffff';g.fillRect(k*66+13,42,47,2)
       g.fillStyle='#121e29';g.fillRect(k*66+18,129,39,153)
+      if(k===3||k===4){
+        g.fillStyle='#da9e63';g.fillRect(k*66+12,125,48,161)
+        g.fillStyle='#3a231a';g.fillRect(k*66+14,203,44,12)
+        g.fillRect(k*66+30,212,9,79)
+        continue
+      }
       for(let r=0;r<4;r++){
         g.fillStyle='#4f667a';g.fillRect(k*66+16,149+r*39,42,5)
         g.fillStyle=['#badaf0','#f7be80','#dd6850','#568aaf'][(k+r)%4]
@@ -139,33 +168,36 @@ export function shopWindow() {
 }
 
 export function signage(vertical=false) {
-  const count=6, cellW=vertical?128:512,cellH=vertical?512:192
+  const count=labels.length, cellW=vertical?128:384,cellH=vertical?512:192
   const tex=paint(cellW*count,cellH,(g,w,h)=>{
-    labels.forEach(([jp,en,num,hot,dark],i)=>{
+    labels.forEach(([label,en,num,hot,dark],i)=>{
       g.save();g.translate(i*cellW,0)
       g.beginPath();g.rect(0,0,cellW,h);g.clip()
       const grad=g.createLinearGradient(0,0,cellW,h)
+      if(!vertical)g.scale(.75,1)
       grad.addColorStop(0,hot);grad.addColorStop(1,dark)
-      g.fillStyle=grad;g.fillRect(0,0,cellW,h)
+      g.fillStyle=grad;g.fillRect(0,0,vertical?cellW:512,h)
       g.strokeStyle='#ffffff40';g.lineWidth=3
       for(let r=0;r<12;r++){
         g.beginPath();g.arc(462,40,20+18*r,0,Math.PI*2);g.stroke()
       }
-      g.strokeStyle='#ffffffcc';g.strokeRect(6,6,cellW-12,h-12)
+      g.strokeStyle='#ffffffcc';g.strokeRect(6,6,(vertical?cellW:512)-12,h-12)
       g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff'
       if(vertical) {
-        g.font='900 86px "Yu Gothic",sans-serif'
-        ;[...jp].forEach((s,j)=>g.fillText(s,64,55+(j+.5)*355/jp.length,102))
-        g.font='italic 900 48px Arial';g.fillText(num,64,459,104)
+        const chars=[...label]
+        const step=361/chars.length
+        g.font='900 '+Math.min(84,step*.88)+'px Fz Montserrat,sans-serif'
+        chars.forEach((s,j)=>g.fillText(s,64,49+(j+.5)*step,102))
+        g.font='italic 900 48px Fz Montserrat';g.fillText(num,64,459,104)
         g.fillRect(30,30,68,5)
       }else{
-        g.font='italic 900 95px "Yu Gothic",sans-serif'
-        g.fillText(jp,183,79,320)
-        g.font='italic 900 32px Arial';g.fillText(en,180,150,313)
-        g.font='italic 900 98px Arial'; g.fillText(num,420,100,125)
+        g.font='italic 900 95px Fz Montserrat,sans-serif'
+        g.fillText(label,183,79,320)
+        g.font='italic 900 32px Fz Montserrat';g.fillText(en,180,150,313)
+        g.font='italic 900 98px Fz Montserrat'; g.fillText(num,420,100,125)
       }
       g.fillStyle='#09132a21'
-      for(let y=0;y<h;y+=4)g.fillRect(0,y,cellW,1)
+      for(let y=0;y<h;y+=4)g.fillRect(0,y,vertical?cellW:512,1)
       g.restore()
     })
   })

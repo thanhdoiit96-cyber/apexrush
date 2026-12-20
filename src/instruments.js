@@ -47,12 +47,12 @@ function twinDials(){
   <defs><radialGradient id="face" cx=".46" cy=".35" r=".75">
    <stop stop-color="#223342" stop-opacity=".87"/><stop offset=".72" stop-color="#080f18" stop-opacity=".96"/><stop offset="1" stop-color="#192632"/>
   </radialGradient></defs>
-  <g text-anchor="middle" fill="white" font-family="Barlow, sans-serif" font-weight="bold">
+  <g text-anchor="middle" fill="white" font-family="Fz Montserrat, sans-serif" font-weight="bold">
    <g transform="translate(81 139)">${dial('rpm',79,9,1,'#ff5438',
-    '<text y="-23" font-size="10" fill="#c8d3df">RPM × 1000</text><text id="gear" y="17" font-size="49" font-style="italic">1</text><text id="gearMode" y="32" font-size="11" letter-spacing="1">AUTO</text>',
+    '<text y="-23" font-size="9" fill="#c8d3df">RPM × 1000</text><text id="gear" y="17" font-size="49" font-style="italic">1</text><text id="gearMode" y="32" font-size="11" letter-spacing="1">AUTO</text>',
     'throttle',tr('GA'))}</g>
    <g transform="translate(269 111)">${dial('velocity',108,8,50,'#58f3cc',
-    '<text id="speed" x="-2" y="17" font-size="66" font-style="italic" letter-spacing="-1">0</text><text y="39" font-size="13" letter-spacing="2" fill="#d0dbe4">KM/H</text>',
+    '<text id="speed" x="-4" y="17" font-size="51" font-style="italic" letter-spacing="-1">0</text><text y="39" font-size="13" letter-spacing="2" fill="#d0dbe4">KM/H</text>',
     'fuel','ϟ NITRO')}</g>
   </g></svg>`
 }
@@ -88,14 +88,14 @@ function raceDash(compact){
  let separators=''
  if(!compact)for(let i=1;i<36;i++)separators+='<path stroke="#081422" stroke-width="2" d="M'+(24+312*i/36)+' 32v16"/>'
  return `<svg viewBox="${compact?'0 0 244 278':'0 0 360 192'}" role="img" aria-label="${gaugeLabel()}">
- <g transform="${compact?'translate(122 120)':'translate(0 0)'}" text-anchor="middle" font-family="Barlow,sans-serif" font-weight="700" fill="white">
+ <g transform="${compact?'translate(122 120)':'translate(0 0)'}" text-anchor="middle" font-family="Fz Montserrat,sans-serif" font-weight="700" fill="white">
   ${face}${ticks}
   ${track('rpmArc',scale,mint,compact?7:14)}
   ${separators}
   <path id="zone" fill="none" stroke="#ffcc58" stroke-width="4"/>
   <text x="${compact?0:277}" y="${compact?-48:68}" font-size="12" letter-spacing="1" fill="#b3c6db">RPM × 1000</text>
-  <text id="speed" x="${compact?0:101}" y="${compact?15:124}" font-size="${compact?76:92}" font-style="italic">0</text>
-  <text x="${compact?0:204}" y="${compact?32:123}" font-size="14" letter-spacing="1" fill="#b3c6db">KM/H</text>
+  <text id="speed" x="${compact?-4:98}" y="${compact?15:124}" font-size="${compact?59:76}" font-style="italic">0</text>
+  <text x="${compact?0:215}" y="${compact?32:123}" font-size="14" letter-spacing="1" fill="#b3c6db">KM/H</text>
   <g transform="translate(${compact?'0 63':'280 101'})">
    <rect x="-30" y="-24" width="60" height="48" rx="9" fill="#182e40" stroke="#426372"/>
    <text id="gear" y="14" font-size="41" font-style="italic">1</text>

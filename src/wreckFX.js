@@ -42,6 +42,8 @@ function fragment(root,name,count,panel){
   const mat=new T.MeshStandardMaterial({side:T.DoubleSide,metalness:panel?.67:.38,roughness:panel?.29:.16,flatShading:true})
   const mesh=new T.InstancedMesh(geom,mat,count)
   mesh.name=name;mesh.count=0;mesh.visible=false;mesh.frustumCulled=false
+  mesh.userData.standby=true
+  mesh.setColorAt(0,new T.Color())
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);root.add(mesh)
   return mesh
 }

@@ -1,0 +1,99 @@
+#home .actions{display:flex;align-items:center;gap:clamp(5px,.55vw,10px)}
+#home :is(#account,#invite){
+ display:flex;align-items:center;justify-content:center;gap:.56em;padding:0 .88em;
+ white-space:nowrap;width:auto;height:clamp(34px,3vw,54px);border-radius:8px;font-size:var(--label)
+}
+#home :is(#account,#invite) svg{width:1.58em;height:1.58em}
+#home #account{background:var(--acid);color:#081920}
+#home #account.signed{background:#173a38;color:var(--acid);border-color:#58f3cc77}
+#home #invite:hover{border-color:var(--acid)}
+#home #account:hover{filter:brightness(1.2)}
+#online .inviteArt{width:100%;display:block;border-radius:8px}
+#rewardInfo{font-size:13px;color:#ffda78}
+#online #inviteURL{font-size:12px}
+#online #inviteLogin{white-space:normal}
+@media(max-width:1380px){
+ #home nav button{padding-inline:.67vw}
+}
+@media(max-width:1220px){
+ #home #invite span{display:none}
+ #home #invite{padding:0;width:clamp(34px,3vw,54px)}
+}
+@media(max-width:1120px){
+ #home header{gap:1vw}
+ #home nav button{letter-spacing:0}
+ #home #account{padding:0;width:34px}
+ #home #account span{display:none}
+}
+@media(max-width:960px){
+ #home nav button svg{display:none}
+ #home :is(#invite,#account,#settings){width:30px;height:30px}
+ #home .logo{font-size:15px}
+}
+@media(max-width:805px){
+ #home nav button{font-size:9px}
+ #home .logo svg{display:none}
+ #home #wallet{font-size:11px}
+}
+@media(orientation:portrait),(max-width:690px){
+ #home header{gap:2vw}
+ #home nav button{font-size:clamp(7px,2.09vw,12px)}
+ #home header .logo{font-size:clamp(12px,3.72vw,17px)}
+ #home #wallet{font-size:clamp(9px,2.65vw,13px)}
+}
+@media(orientation:portrait) and (min-width:455px) and (max-width:1120px){
+ #home #account{width:auto;padding-inline:.72em}
+ #home #account span{display:block}
+}
+body:has(#awards[open]) #home{visibility:hidden}
+#awards{
+ --case:min(61vw,101dvh);width:max-content;max-width:98vw;max-height:98dvh;
+ padding:0;border:0;background:transparent;color:white;overflow:visible
+}
+#awards::backdrop{background:transparent}
+#awards .awardHead{
+ background:linear-gradient(110deg,#07121efa,#0e1b28f5);border-radius:8px;
+ padding:1.5vh 1.5vw;margin-bottom:3.6vh;border-bottom:1px solid var(--line)
+}
+#awards h3{font-size:clamp(17px,3.3vh,34px)}
+.gallery{display:flex;gap:3.5vw;align-items:stretch}
+#prizeGrid{
+ width:var(--case);aspect-ratio:4/3;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);
+ box-shadow:0 0 0 100vmax #020811a8
+}
+#awards .medal{
+ position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;
+ color:#d0dbea;padding:6% 4% 1%;border-radius:0;font-size:clamp(9px,calc(var(--case)*.017),17px)
+}
+#awards .medal.earned{color:#ffdf95}
+#awards .medal[aria-pressed=true],#awards .medal:hover,#awards .medal:focus-visible{
+ outline:2px solid var(--acid);outline-offset:-3px;background:linear-gradient(0deg,#58f3cc1a,transparent 38%)
+}
+.medal span{padding:.22em .4em;background:#091522cc;border-radius:4px;font-size:.87em}
+.medal b{align-self:stretch;text-align:center;padding:.32em .12em;background:#050d19e8;line-height:1.2;border-radius:4px}
+#prizeInfo,.awardHead{position:relative;z-index:1}
+#prizeInfo{
+ display:flex;flex-direction:column;justify-content:center;width:min(27vw,380px);padding:2.1vw;
+ background:linear-gradient(140deg,#1d3444fa,#071221fa);border:1px solid #b1d7ff42;border-radius:12px
+}
+#prizeInfo small{color:var(--acid)}
+#prizeInfo>svg{width:10vh;height:10vh;margin:3vh 0;color:#ffdf95;stroke-linejoin:round}
+#prizeInfo h4{font-size:clamp(17px,2vw,36px);margin:0;font-style:italic}
+#prizeInfo p{font-size:clamp(12px,1.06vw,20px);color:#bccfdb;line-height:1.5;margin:1em 0 2em}
+#prizeInfo .completion{flex:0 0 4px;color:var(--acid)}
+#prizeInfo .tally{gap:8px;margin-top:.6em;font-size:13px;color:#ffe6ae}
+@media(orientation:portrait){
+ #awards{--case:min(89vw,70dvh)}
+ .gallery{flex-direction:column;gap:3vh}
+ #prizeInfo{width:var(--case);padding:2vh 4vw}
+ #prizeInfo small,#prizeInfo>svg{display:none}
+ #prizeInfo p{margin:.5em 0 1em}
+ #awards .awardHead{padding:1.5vh 3vw;gap:.5em}
+ #awards .awardHead small{font-size:8px}
+}
+@media(max-width:540px),(max-height:465px){
+ #awards .medal b{display:none}
+ #prizeInfo>svg{display:none}
+ #prizeInfo p{margin:.5em 0 1em}
+ #awards .awardHead{margin-bottom:3vh}
+}

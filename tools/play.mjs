@@ -2,7 +2,7 @@ import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {extname} from 'node:path'
 import {spawn} from 'node:child_process'
-const type={'.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.glb':'model/gltf-binary','.jpg':'image/jpeg','.png':'image/png'}
+const type={'.wav':'audio/wav','.webp':'image/webp','.mp3':'audio/mpeg','.ogg':'audio/ogg','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.glb':'model/gltf-binary','.jpg':'image/jpeg','.png':'image/png'}
 const host='127.0.0.1'
 const app=createServer(async (req,res)=>{
   const file=req.url.split('?')[0]||'/'
@@ -27,7 +27,7 @@ const app=createServer(async (req,res)=>{
     return
   }
   const key=file==='/'?'/index.html':file
-  if(!/^\/(index\.html|(collect|modern)-cars\.txt|THREE-LICENSE\.txt|Barlow(Condensed)?-OFL\.txt|launch\.jpg|light\.glb|gate\.glb|vesper\.glb|fleet\/[a-z0-9-]+\.(glb|png)|assets\/[\w.-]+\.(css|js))$/.test(key)){
+  if(!/^\/(index\.html|(collect|modern)-cars\.txt|THREE-LICENSE\.txt|FzMontserrat-OFL\.txt|(launch|share)\.jpg|circuits\/[0-7]\.jpg|garage\/[a-z0-9-]+\.webp|audio\/[\w.-]+\.(mp3|ogg|wav)|light\.glb|gate\.glb|vesper\.glb|verge\.glb|fleet\/[a-z0-9-]+\.(glb|png)|assets\/[\w.-]+\.(css|js|woff2))$/.test(key)){
     res.writeHead(404);res.end();return
   }
   try{

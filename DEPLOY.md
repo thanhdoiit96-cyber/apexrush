@@ -4,15 +4,22 @@
 
 ## Hệ thống đang dùng
 
-- Cloudflare D1 **apexrush** tại APAC lưu tài khoản, phiên đăng nhập, chặng đã xuất phát và kết quả. Các [migration 0001–0004](cloudflare/migrations) bao gồm bảng hồ sơ và kết quả cho 16 mẫu xe. Bảng `open_rooms` lưu tạm các phòng công khai còn chỗ. Máy chủ kiểm tra lại khi người chơi chọn phòng. Không tạo lại database này khi cập nhật game.
+- Cloudflare D1 **apexrush** tại APAC lưu tài khoản, phiên đăng nhập, chặng đã xuất phát và kết quả. Các [migration 0001–0005](cloudflare/migrations) bao gồm bảng hồ sơ và kết quả cho 16 mẫu xe. Bảng `open_rooms` lưu tạm các phòng công khai còn chỗ. Máy chủ kiểm tra lại khi người chơi chọn phòng. Không tạo lại database này khi cập nhật game.
 - Vercel chuyển các yêu cầu `/apex-api` đến `https://apexrush-api.thanhdoi-it96.workers.dev/browser` để sử dụng cookie cùng tên miền. WebSocket kết nối trực tiếp tới Worker. URL Worker là địa chỉ backend, không phải link chơi.
 - Mỗi phòng có một [Durable Object](https://developers.cloudflare.com/durable-objects/best-practices/websockets/) tên lớp `RaceRoom`. Phòng chờ, danh sách xe và mật khẩu phòng đã băm được lưu tạm ở đây. Vé WebSocket dùng một lần, hết hạn sau 15 giây. Xe gửi tối đa 5 bản tin/giây. Không ghi tọa độ vào D1.
 - Vercel **doi96/apexrush** phục vụ game Vite và các tệp 3D. Máy người chơi chỉ cần trình duyệt hỗ trợ WebGL 2 hoặc WebGPU. Sau khi deploy, chủ phòng không phải chạy máy chủ trên PC.
 
+## Tủ cúp, tài khoản và lời mời
+
+- Trong **Garage** hoặc **Nhiệm vụ**, chọn **Tủ cúp** để xem 12 vật phẩm. Chọn từng ô để xem điều kiện, tiến độ và trạng thái. Vật phẩm dùng trực tiếp thành tựu trong hồ sơ.
+- **Đăng nhập** trên thanh chính sẽ đưa bạn về menu sau khi xác thực. Khách vẫn có thể chơi đơn. Lần đầu trên thiết bị, tài khoản mới có thể tiếp nhận hồ sơ khách theo quy tắc nhập dữ liệu hiện có.
+- **Mời bạn** cho phép sao chép hoặc chia sẻ liên kết. Liên kết cá nhân chỉ chứa mã mời ngẫu nhiên. Sau khi người mới đăng ký qua liên kết, đồng bộ lần đầu và hoàn thành một cuộc đua đơn, người mời có thể mở lại **Mời bạn** và chọn **Nhận thưởng**. Mỗi tài khoản mới chỉ được tính một lần, tối đa 10 lượt × 1.500 CR cho mỗi người mời. Cuộc đua nhập từ hồ sơ khách không tính. Việc xác thực vẫn dựa trên hồ sơ chơi đơn và tài khoản, chưa xác minh từng người ngoài đời.
+- Trước khi phát hành, áp dụng migration D1 `0005_invites.sql`, cập nhật Worker rồi build và phát hành web. Nếu thiếu API mới, nút chia sẻ cung cấp liên kết chung và thông báo không có thưởng. Khi đổi tên miền, đặt `VITE_APEX_PUBLIC_URL` cho đường dẫn mời và sửa URL ảnh xem trước trong `index.html`. Dùng `node tools/share-card.mjs` để dựng lại ảnh 1200 × 630.
+
 ## Cách chơi
 
-1. Mở game ở hai trình duyệt hoặc thiết bị, dùng hai tài khoản khác nhau. Chọn xe trong **Garage** trước khi bấm **Multiple**.
-2. Đăng ký với email và mật khẩu riêng 8–128 ký tự. Đăng ký thành công sẽ vào thẳng màn hình tạo hoặc vào phòng. Khi mở lại **Multiple** trên cùng trình duyệt và tên miền, game khôi phục phiên tối đa 30 ngày bằng cookie HttpOnly. Các tab cùng hồ sơ dùng chung tài khoản. Dùng **Đăng xuất** để hủy phiên trên máy chủ, nhất là khi chơi trên máy dùng chung. Nếu xóa cookie, dùng cửa sổ riêng tư mới hoặc phiên hết hạn thì cần đăng nhập lại.
+1. Mở game ở hai trình duyệt hoặc thiết bị, dùng hai tài khoản khác nhau. Chọn xe trong **Garage** trước khi bấm **Trực tuyến**.
+2. Đăng ký với email và mật khẩu riêng 8–128 ký tự. Nếu mở từ **Trực tuyến**, đăng ký hoặc đăng nhập thành công sẽ đưa bạn vào màn hình chọn phòng. Khi mở lại **Trực tuyến** trên cùng trình duyệt và tên miền, game khôi phục phiên tối đa 30 ngày bằng cookie HttpOnly. Các tab cùng hồ sơ dùng chung tài khoản. Dùng **Đăng xuất** để hủy phiên trên máy chủ, nhất là khi chơi trên máy dùng chung. Nếu xóa cookie, dùng cửa sổ riêng tư mới hoặc phiên hết hạn thì cần đăng nhập lại.
 3. Chủ phòng chọn **Tạo phòng**, nhập tên tay đua, chọn một trong tám chặng, 1–3 vòng và mật khẩu phòng nếu muốn. Phòng không có mật khẩu sẽ công khai tên tay đua của chủ phòng, ID, chặng, số vòng và số người trong mục Join. Đặt mật khẩu để ẩn phòng. Chia sẻ ID 8 ký tự với bạn bè. Chỉ chia sẻ mật khẩu phòng.
 4. Những người còn lại chọn **Join** rồi bấm **Vào** ở một trong tối đa ba phòng còn chỗ. Danh sách tự cập nhật mỗi 10 giây khi tab đang hiển thị hoặc khi bấm **Làm mới**. Bạn cũng có thể nhập ID và mật khẩu nếu có. Khi có 2–4 người, chủ phòng bấm **Bắt đầu đua**. Đợi các máy tải xong và đếm ngược. Dùng W hoặc ↑ để tăng ga.
 5. **Esc** mở lựa chọn rời cuộc đua. Đồng hồ vẫn chạy. Khi về đích, bảng kết quả cập nhật theo thời gian máy chủ nhận thông báo. Chọn **Về garage** và tạo phòng mới để đua lại.

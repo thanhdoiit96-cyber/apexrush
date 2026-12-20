@@ -2,24 +2,25 @@ import * as T from 'three/webgpu'
 import {workshop} from './workshop.js'
 import {bayFloor} from './bayFloor.js'
 export const events=[
- ['Tokyo','Neon City','Mưa đêm',0x07132d,0x36496a,0x9ccaff,.0036],
- ['Nevada','Desert','Nắng gắt',0x2069ad,0xffdfbd,0xffdfad,.002],
- ['Iceland','Frozen Wilderness','Tuyết nhẹ',0x061731,0x7cabc2,0xaffaff,.0028],
- ['Venice','Historic City','Hoàng hôn',0x5373a8,0xffb489,0xffbd87,.0026],
- ['Orbital','Launch Facility','Gió biển',0x1c66b1,0xccedff,0xfff6dc,.0018],
- ['Dubai','Luxury Metropolis','Bụi vàng',0x508acc,0xffddab,0xffce8f,.0024],
- ['Riviera','Mediterranean Coast','Trời trong',0x0658a5,0xc4edff,0xfff6d9,.0016],
- ['Alpine','Mountain Pass','Mây thấp',0x254d7b,0xd0dfe9,0xffeed3,.0026]
+ ['TP.HCM','Ba Son · Thủ Thiêm','Mưa đêm',0x070e25,0x273854,0xb5d5ff,.00138],
+ ['Moab','Red Canyon','Nắng gắt',0x195799,0xffdfbc,0xffd7a4,.00178],
+ ['Tromsø','Polar Fjord','Tuyết nhẹ',0x040d24,0x6087a3,0xb8e9ff,.00245],
+ ['Hội An','Sông Hoài','Hoàng hôn',0x674a81,0xffb18c,0xffbe78,.00265],
+ ['Cape Canaveral','Launch Complex','Gió biển',0x185c98,0xc6e6f5,0xfff1cf,.00165],
+ ['Doha','West Bay','Bụi vàng',0x508acc,0xffddab,0xffce8f,.0024],
+ ['Đà Nẵng','Hải Vân','Trời trong',0x0658a5,0xc4edff,0xfff6d9,.0016],
+ ['Đà Lạt','Đèo Prenn','Mưa nhẹ',0x536779,0xb7c8cf,0xe9f3ff,.0028]
 ]
 function canvasMap(w,h,draw){
  const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h)
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t
 }
-export function probe(id,bearing){
+export function probe(id,bearing,clouds){
  const W=id<0?2048:1024,H=W/2,buf=new Uint16Array(W*H*4)
  const night=id===0||id===2,studio=id===-1
  const hi=new T.Color(studio?0x465975:events[id][3]),lo=new T.Color(studio?0x8794a6:events[id][4]),c=new T.Color()
  const warm=new T.Color(studio?0xfff2dd:events[id][5])
+ const vapor=lo.clone().multiplyScalar(night?.42:id===7?.56:.76)
  const clamp=T.MathUtils.clamp
  const city=[0,3,4,5,6].includes(id)
  const azimuth=Array.from({length:W},(_,i)=>{
@@ -58,14 +59,18 @@ export function probe(id,bearing){
      if(Math.abs(Math.max(a,b)-6.35)<.15&&Math.min(a,b)%3<2.8)c.setRGB(5.6,6.2,7.1)
     }
    }else{
-    c.copy(lo).lerp(hi,clamp(Math.max(0,up)**.52*1.26,0,1))
+    c.copy(lo).lerp(hi,clamp(Math.max(0,up)**.569*1.32,0,1))
+    // Low-frequency cloud cover at race start for the rough PMREM lobes.
+    // The cube probe on the car captures the moving sky at higher frequencies.
+    const cover=clouds&&up>.004?clouds.coverage(dx,up,dz)*Math.min(1,up*12):0
+    if(cover)c.lerp(vapor,cover)
     if(up<0)c.setRGB(.069,.078,.092).multiplyScalar(night?.39:1)
     if(up>-.055&&up<skyline)c.multiplyScalar(night?.23:.19)
     if(id===0&&y>.48&&up<skyline&&i%33<3)c.setRGB(...(i%66<4?[4,.045,.7]:[.04,2,4]))
     if(id===2&&up>.2&&up<aurora)c.g+=.17
     if(bearing&&up>0){
      const dot=clamp(dx*bearing.x+dz*bearing.z+up*bearing.y,0,1)
-     const glow=(night?.13:1)*(.54*dot**64+9*dot**1500)
+     const glow=(night?.13:1)*(.54*dot**64+9*dot**1500)*(1-.9*cover)
      c.r+=warm.r*glow;c.g+=warm.g*glow;c.b+=warm.b*glow
     }
    }
@@ -76,22 +81,26 @@ export function probe(id,bearing){
  t.mapping=T.EquirectangularReflectionMapping;t.needsUpdate=true;return t
 }
 export function shadow(scene,root,spec){
- const width=spec?.compact?spec.width+1.28:3.25
- const length=spec?.compact?spec.length+1.55:6.1
- const m=canvasMap(256,512,(g,w,h)=>{
-  // Bake the chassis penumbra and four contact patches into one draw per car.
-  for(let j=0;j<48;j++){
-   g.fillStyle='rgba(0,0,0,.045)'
-   g.beginPath();g.roundRect(14+j*1.09,32+j*1.56,w-28-j*2.18,h-64-j*3.12,59);g.fill()
+ const w=spec?.width??1.92,l=spec?.length??4.56
+ const width=w+1.62,length=l+1.74
+ const wheels=root.children.filter(o=>/knuckle|carrier/.test(o.name))
+ const m=canvasMap(192,320,(g,x,y)=>{
+  // Integrate a soft, rounded underbody umbra. Axle and tire terms are
+  // tighter than the chassis and use the actual mesh hub positions.
+  const data=g.createImageData(x,y)
+  for(let j=0;j<y;j++)for(let i=0;i<x;i++){
+   const u=((i+.5)/x-.5)*width,v=((j+.5)/y-.5)*length
+   const dx=Math.max(0,Math.abs(u)-w*.312),dz=Math.max(0,Math.abs(v)-l*.31)
+   const r=dx*dx+dz*dz*.69
+   let transmission=1-.45*Math.exp(-r*2.4)-.33*Math.exp(-r*10)
+   for(const wheel of wheels){
+    const a=u-wheel.position.x,b=v-wheel.position.z
+    if(Math.abs(a)>.75||Math.abs(b)>.98)continue
+    transmission*=1-.54*Math.exp(-14*a*a-8*b*b)-.45*Math.exp(-72*a*a-34*b*b)
+   }
+   data.data[(j*x+i)*4+3]=Math.round(255*(1-transmission))
   }
-  for(const wheel of root.children.filter(o=>/knuckle|carrier/.test(o.name))){
-   g.save()
-   g.translate(w*(.5+wheel.position.x/width),h*(.5+wheel.position.z/length))
-   g.scale(24,39)
-   const contact=g.createRadialGradient(0,0,0,0,0,1)
-   contact.addColorStop(0,'#000');contact.addColorStop(.33,'#000e');contact.addColorStop(1,'#0000')
-   g.fillStyle=contact;g.fillRect(-1,-1,2,2);g.restore()
-  }
+  g.putImageData(data,0,0)
  })
  const o=new T.Mesh(new T.PlaneGeometry(width,length),new T.MeshBasicMaterial({map:m,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}))
  o.rotation.x=-Math.PI/2;scene.add(o);return o

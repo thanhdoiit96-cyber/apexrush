@@ -92,11 +92,11 @@ const spaces = [
   [ 270, 5600, .085, .19], // Tokyo: rain and a distant double horn
   [ 510, 2900, .238, .15], // Nevada: sand washing across the road
   [ 190, 3600, .171, .11], // Iceland: wind, ice fractures
-  [ 430, 1840, .062, .22], // Venice: water, bell tower
+  [ 430, 1840, .062, .22], // Hoi An: river and temple bell
   [ 125, 5100, .119, .10], // Launch: turbines and steam
-  [ 350, 2380, .092, .14], // Dubai: traffic, aircraft
+  [ 350, 2380, .092, .14], // Doha: traffic, aircraft
   [ 610, 3750, .188, .05], // Coast: surf and gulls
-  [ 285, 1450, .280, .18]  // Alpine: forest and waterfalls
+  [ 285, 1450, .280, .18]  // Da Lat: forest and waterfalls
 ]
 
 function noiseBuffer(ctx) {
@@ -343,7 +343,7 @@ export class AudioEngine {
     }
   }
 
-  finish(rank = 1) {
+  finish(rank = 1, online = false) {
     if (!this.active || this.fanfare) return
     const key = rank === 1 ? 1 : rank <= 3 ? 2 : 4
     if (!this.scores.has(key)) this.addScore(key, podium(this.ctx.sampleRate, key))
@@ -352,6 +352,15 @@ export class AudioEngine {
     set(this.dry.gain, .4, t, .16)
     if (this.themePlaying) set(this.backing.gain, 0, t, .055)
     this.fanfare = this.bufferSource(this.scores.get(key), gain(this.ctx, .61, this.music))
+    if(online){
+      // The results panel opens immediately online. Fade the frozen engine
+      // and keep the music alive until this race's last sample has played.
+      set(this.effects.gain,0,t,.09)
+      const clip=this.fanfare
+      clip.addEventListener('ended',()=>{
+        if(this.fanfare===clip)this.stop()
+      },{once:true})
+    }
   }
 
   // All persistent and transient sources belong to one race. Old onended
@@ -545,17 +554,28 @@ export class AudioEngine {
     set(this.compressor.level,power*(this.electric?.016*speed*electricLoad:.012*this.spool),t,.04)
     set(this.jet.level, p.nitro && !p.wreck ? (.12 + .2 * load) * (.55 + .45 * coupled) : 0, t, .085)
     set(this.jet.cutoff, 770 + speed * 1150, t)
-    if (p.nitro && !last.nitro && !p.jump) {
-      this.shot('sine', 138, 38, .26, .53)
-      this.shot(null, 310, 4530, .58, .9, 0, 0, .11)
+    if(p.nitro&&!last.nitro&&!p.jump){
+      this.shot('sine',126,46,.16,.29)
+      this.shot(null,420,2960,.23,.48,0,0,.042)
     }
+    if(p.popCount!==last.popCount&&p.flash>.035&&!this.electric&&!p.wreck&&!p.jump){
+      const pan=p.popCount%2?.23:-.23
+      const pressure=.54+.46*p.flash
+      const rate=1+.1*Math.sin(p.popCount*5.73)
+      // Brief pressure wave, sharp crack and the softer return off the road.
+      this.shot('sine',218*rate,63,.23*pressure,.089,pan,0,.001,this.powertrain)
+      this.shot(null,2880*rate,510,.31*pressure,.066,pan,0,.0008,this.powertrain)
+      this.shot(null,840,175,.116*pressure,.124,-pan,.022,.003,this.powertrain)
+    }
+    last.popCount=p.popCount
     last.gear = gear
     last.throttle = load
   }
 
   collisionSound({kind,speed,side},t){
     const rail=kind==='rail',rear=kind==='rear',headOn=kind==='traffic'
-    const energy=clamp(speed/(rail?13:rear?12:headOn?54:25))
+    const sign=kind==='sign',barrier=kind==='barrier'
+    const energy=clamp(speed/(sign?3:barrier?12:rail?13:rear?12:headOn?54:25))
     if(t<this.nextCollision&&energy<.8)return
     this.nextCollision=t+.11
     const hit=.09+.91*energy
@@ -567,6 +587,13 @@ export class AudioEngine {
       output.pan.value=position
       output.connect(this.bus)
       this.bufferSource(buffer,gain(this.ctx,level*hit,output),false,rate,delay)
+    }
+    if(sign||barrier){
+      this.shot(null,sign?4030:830,sign?720:140,.24*hit,.092,pan,0,.001)
+      layer(this.materials.panel,sign?.34:.46,rate*(sign?2.25:1.17),pan,.005)
+      if(sign)this.shot('sine',1300+variation*95,870,.065*hit,.22,pan,.009,.002)
+      else layer(this.materials.crumple,.19,rate*1.43,pan*.62,.038)
+      return
     }
     // A short local strike precedes the low chassis resonance. The second
     // fold and fragments arrive later and spread away from the contact.
@@ -588,7 +615,8 @@ export class AudioEngine {
     const rear = clamp(Math.abs(p.rearSlip || 0) * 2.9 + (p.slide || 0) * .23)
     const slip = rolling * clamp(Math.max(p.slip || 0, front * .77, rear,
       p.drift ? .34 + .46 * Math.abs(p.steer) : 0))
-    const wet = (this.track === 0 ? 1 : this.track === 2 ? .4 : .04) * (1 - tunnel * .88)
+    const water = p.water || 0
+    const wet = water || (this.track === 0 ? 1 : this.track === 2 ? .4 : .04) * (1 - tunnel * .88)
     const shoulder = (p.fork?.width || track.width) / 2
     const off = p.offset - (p.fork?.offset(p.distance % track.length) || 0)
     const loose = [0, 1, .54, .15, .3, .78, .55, .88][this.track] * (1 - tunnel)
@@ -610,8 +638,8 @@ export class AudioEngine {
     set(this.air.pan, spinning ? .89 * Math.sin(p.roll) : -.32 * p.steer, t, .027)
     set(this.road.level, p.jump ? 0 : speed * this.surface[0], t)
     set(this.road.cutoff, 360 + speed * 1060 + braking * 430, t)
-    set(this.spray.level, rolling * (.024 + wet * (.135 + slip * .115)) * Math.sqrt(speed), t)
-    set(this.spray.cutoff, this.surface[1] * (.7 + .47 * speed + .13 * slip), t)
+    set(this.spray.level, rolling * (.024 + water * .32 + wet * (.135 + slip * .115)) * Math.sqrt(speed), t)
+    set(this.spray.cutoff, this.surface[1] * (.7 + .47 * speed + .13 * slip + water * .74), t)
     set(this.spray.pan, -.55 * stress, t)
     set(this.gravel.rate, .68 + .59 * speed + .1 * slip, t)
     set(this.gravel.level, .55 * gravel, t)
@@ -800,7 +828,7 @@ export class AudioEngine {
       this.scenicCue(0)
     }
     const age = firing ? race.time - this.ignitions[closest] : 0
-    const height = rocket ? 2.6 * Math.min(age, 14) ** 2 + 2 : [8, 36, 36, 23, 0, 24, 11, 9][this.track]
+    const height = rocket ? 2.6 * Math.min(age, 14) ** 2 + 2 : [8, 36, 36, 5, 0, 24, 11, 9][this.track]
     locate(this.site, listener, centre, height - p.height, t)
     const nearby = clamp((195 - Math.abs(gap)) / 105)
     const mark = gap < 62 && gap > -12 ? closest : -1

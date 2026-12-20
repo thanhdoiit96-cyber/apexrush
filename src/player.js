@@ -19,6 +19,11 @@ function status(text){
 function cache(state){
  return put(key(state.owner),{revision:state.revision,profile:state.current,pending:state.current!==state.synced})
 }
+export function currentUser(){return active?.user}
+export function syncedRevision(){
+ if(active&&active.current===active.synced)return {owner:active.owner,revision:active.revision}
+ throw new Error('conflict')
+}
 export function playerStatus(){
  if(!active)return tr('Khách · Lưu trên máy này')
  return active.current===active.synced?tr('Tài khoản · Đã đồng bộ'):tr('Tài khoản · Chờ đồng bộ')
@@ -47,7 +52,7 @@ export function flushPlayer(){
  const state=active
  if(!state||state.current===state.synced)return Promise.resolve()
  if(!state.sending)state.sending=send(state).catch(error=>{
-  status(error.message==='conflict'?tr('Có bản lưu mới hơn trên máy khác · Tải lại trang'):tr('Chưa đồng bộ · Kiểm tra kết nối trong Multiple'))
+  status(error.message==='conflict'?tr('Có bản lưu mới hơn trên máy khác · Tải lại trang'):tr('Chưa đồng bộ · Mở tài khoản để thử lại'))
   throw error
  }).finally(()=>{state.sending=null})
  return state.sending
@@ -71,7 +76,7 @@ export function switchPlayer(settings,session){
   selected=remote??(!claimed||claimed===owner?guest:profile())
   if(cached?.pending&&cached.revision===revision)selected=profile(cached.profile)
   if(!claimed)put('apex-imported',owner)
-  active={owner,revision,current:selected,synced:remote}
+  active={user:session.user,owner,revision,current:selected,synced:remote}
  }else active=null
  // The menu keeps a reference to the career object between tab changes.
  const bank=settings.career,copy=profile(selected)
@@ -88,6 +93,6 @@ export async function restorePlayer(settings){
   const session=await api('session')
   switchPlayer(settings,session)
  }catch{
-  status(tr('Đang chơi với bản lưu khách · Mở Multiple để kết nối lại'))
+  status(tr('Đang chơi với bản lưu khách · Mở tài khoản để kết nối lại'))
  }
 }

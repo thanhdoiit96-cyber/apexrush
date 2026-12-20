@@ -30,7 +30,7 @@ export function drivetrain(stats={},id=0,difficulty=1,upgrades={}){
     electric:type==='Electric', spring:(type==='Track Racing'?21.8:18.4)*Math.sqrt(1430/mass)}
 }
 export function instruments(){
-  return {throttle:0,rpm:900,gear:1,shift:0,slip:0,traction:1,impactSpeed:0,impactSide:0,
+  return {flash:0,popDelay:0,popCount:0,throttle:0,rpm:900,gear:1,shift:0,slip:0,traction:1,impactSpeed:0,impactSide:0,
     suspension:[0,0,0,0],springSpeed:[0,0,0,0],wheelLoad:[0,0,0,0],loadX:0,loadZ:0,
     tireAngle:0,stunt:false,heave:0,drag:0,downforce:0,slide:0,slipAngle:0,steerAngle:0,
     frontSlip:0,rearSlip:0,branchesTaken:0,chargeTime:0,
@@ -145,7 +145,10 @@ export function suspension(c,s,track,d,dt){
 export function integrate(c,s,track,cmd,d,bend,dt){
   const v=c.speed,turn=clamp(cmd.steer||0,-1,1)
   const manual=c.id===0
-  const roadGrip=track.grip*s.grip*(manual?.86:1)
+  const left=c.jump?0:(track.waterAt?.(d,c.offset-s.track*.5)??0)
+  const right=c.jump?0:(track.waterAt?.(d,c.offset+s.track*.5)??0)
+  const water=c.water=(left+right)*.5
+  const roadGrip=track.grip*s.grip*(manual?.86:1)*(1-water*.32)
   c.steer=damp(c.steer,turn,(turn?10.8:8.9)*Math.sqrt(s.grip),dt)
   c.brake=!!cmd.brake
   const pedal=c.brake?0:saturate(Number(cmd.gas||0))
@@ -158,12 +161,28 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   c.drift=!!cmd.drift&&v>16&&!c.jump&&(Math.abs(c.steer)>.12||Math.abs(bend)>.003)
   c.driftTime=c.drift?c.driftTime+dt:0
   c.slide=damp(c.slide,c.drift?1:0,c.drift?6.7:5.4,dt)
+  const boosted=c.nitro, shifting=c.shift>0
   c.nitro=!!cmd.nitro&&!(c.contact&&c.hit>.12)&&c.boost>(c.nitro?0:.085)&&!c.brake&&v>3
   const charging=c.fork?.type==='charge'&&v>3
   const gain=(c.drift?.19:c.jump?.12:c.draft?.1:.008*saturate(v/12))+(charging?.215:0)
   c.boost=clamp(c.boost+dt*(gain-(c.nitro?s.boostDrain:0)),0,1)
   if(charging)c.chargeTime+=dt
   shift(c,s,dt,pedal)
+
+  // Discrete combustion events live on the physics clock. A render frame can
+  // span several ticks, so audio observes a counter and light uses a decay.
+  c.popDelay=Math.max(0,c.popDelay-dt)
+  c.flash*=Math.exp(-dt*25)
+  if(!s.electric&&!c.jump&&!c.recovery&&v>5){
+    const cut=boosted&&(!c.nitro||!shifting&&c.shift>0)
+    const load=c.throttle*saturate(c.rpm/6500)
+    const onset=!boosted&&c.nitro
+    if((cut&&c.rpm>3100)||(onset&&c.throttle>.18)||(c.nitro&&load>.57&&c.popDelay===0)){
+      c.popCount++
+      c.flash=cut?.94:onset?.77:.28+.27*load
+      c.popDelay=.19+.18*(1-load)+.13*(1+Math.sin(c.popCount*17.2+c.id))
+    }
+  }
 
   // Aerodynamic drag and downforce use the same dynamic pressure. Engine
   // output tapers at speed, with shift cuts and a short traction-limited launch.
@@ -174,7 +193,7 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   const torque=s.electric?1:1.05-.16*((c.rpm-5650)/4600)**2
   const drive=s.mass*s.accel*c.throttle*torque*(1-.52*clamp((v/s.top)**2,0,1))*c.clutch
   const brake=s.mass*c.brakePressure*25
-  const resistance=c.drag+s.mass*(.16+3.3*(1-c.throttle)+track.grade(d)*G)
+  const resistance=c.drag+s.mass*(.16+3.3*(1-c.throttle)+track.grade(d)*G+water*Math.min(12,.004*v*v))
   const traction=gripLoad*1.58*s.mass
   const thrust=clamp(drive-brake,-traction*1.63,traction)
   const boostForce=c.nitro?s.mass*s.boostForce*(.38+.62*c.throttle)*(.58+.42*c.clutch):0
@@ -218,7 +237,8 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   const responseRate=manual?(turn?9.1:2.55)*(1-.14*saturation):8.7
   const response=(desired-c.lateral)*(c.jump?1.2:responseRate*roadGrip*(1-.43*c.slide))
   const lateralForce=clamp(response,-steerForce,steerForce)
-  c.lateral+=lateralForce*dt
+  // Unequal drag on the tyres pulls toward the submerged side.
+  c.lateral+=(lateralForce+(right-left)*Math.min(6,.002*v*v))*dt
   if(v<.01)c.lateral=0
   c.loadX=damp(c.loadX,c.jump?0:clamp((demand*.31+lateralForce*.4)/G,-1.45,1.45),8,dt)
   c.tireAngle=damp(c.tireAngle,clamp(Math.atan(s.base*bend)+steerAngle*.65-oversteer*.43,-.56,.56),15,dt)

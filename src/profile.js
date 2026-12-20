@@ -16,9 +16,11 @@ export function currentFinishes(saved={}){
  }
  return result
 }
+export const recordKey=id=>id===0?'saigon7':'sprint'+id
 export function profile(v={}){
  const best={},finishes={}
- for(let i=0;i<8;i++){
+ // Numeric keys belong to the original short tracks. Retain them on sync.
+ for(const i of Array.from({length:8},(_,i)=>[i,'tour'+i,recordKey(i)]).flat()){
   const lap=v?.best?.[i]
   if(Number.isFinite(lap)&&lap>0&&lap<86400)best[i]=lap
  }
