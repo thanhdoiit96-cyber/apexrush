@@ -1,3 +1,4 @@
+import {courseCount} from '../src/career.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createTrack,wrap} from '../src/tracks.js'
@@ -6,7 +7,7 @@ import {Race} from '../src/race.js'
 import {steerTo} from '../tools/simulated-driver.js'
 import {approaching,createTraffic,gapTo,meetTraffic,moveTraffic,trafficLane} from '../src/traffic.js'
 
-const circuits=Array.from({length:8},(_,id)=>createTrack(id))
+const circuits=Array.from({length:courseCount},(_,id)=>createTrack(id))
 
 test('traffic is reproducible per match, stays off the grid and travels against race direction',()=>{
  for(const t of circuits){

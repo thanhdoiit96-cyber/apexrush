@@ -1,11 +1,11 @@
 import {recordKey} from './profile.js'
 import {achievements,newAwards} from './achievements.js'
-import {awardNotice} from './milestones.js'
+import {raceAwards} from './milestones.js'
 import {tr} from './i18n.js'
 import * as T from 'three/webgpu'
 import {credits,missions,settle} from './career.js'
 import {$,format,modal,settings,save} from './ui.js'
-import {events} from './lighting.js'
+import {eventName} from './lighting.js'
 
 let earned,receipt,record,saved,side,lastTick=-1,lastKills=0,alertUntil=0
 const ease=x=>T.MathUtils.smoothstep(x,0,1)
@@ -27,11 +27,7 @@ export function showProgress(race,p){
  }
  if(p.kills>lastKills){alertUntil=race.time+1.65;lastKills=p.kills}
  $('hud').classList.toggle('wrecked',!!p.wreck)
- if(p.wreck){
-  const left=Math.max(0,p.wreck.duration-p.wreck.age)
-  $('message').textContent=(p.speed>1?tr('MẤT KIỂM SOÁT'):tr('HỒI SINH'))+'　'+left.toFixed(1)+' s'
- }else if(p.recovery>1.1)$('message').textContent=tr('ĐÃ HỒI SINH')
- else if(race.time<alertUntil)$('message').textContent=tr('PHÁ XE')+'　× '+lastKills
+ return race.time<alertUntil?lastKills:0
 }
 export function crossLine(race){
  const p=race.cars[0],track=race.track.id
@@ -43,7 +39,7 @@ export function crossLine(race){
  if(record)settings.best[key]=p.bestLap
  saved=save()
  side=p.offset>0?-1:1
- $('arrivalCity').textContent=events[track][0]+'　/　'+format(receipt.finishTime)
+ $('arrivalCity').textContent=eventName(track)+'　/　'+format(receipt.finishTime)
  $('arrivalRank').textContent=receipt.rank===1?tr('Chiến thắng'):tr('Về đích')+'　#'+receipt.rank
  $('arrivalPay').textContent='+'+credits(receipt.total)
  $('hud').classList.add('coasting')
@@ -71,10 +67,11 @@ export function showResults(race,actions){
  const p=race.cars[0],r=receipt
  const standings=r.table.map(c=>'<div class="placing '+(c.id?'':'you')+'"><b>'+c.rank+'</b><span>'+(c.id?c.name:tr('BẠN'))+'</span><em>'+(c.time===null?'− '+c.gap+' m':format(c.time))+'</em></div>').join('')
  const list=r.goals.map(g=>'<div class="breakdown '+(g.ok?'met':'')+'"><div>'+g.title+'<small>'+g.value+' / '+g.target+'</small></div><b>'+(g.ok?'+'+credits(g.pay):'—')+'</b></div>').join('')
- const html='<div class="eyebrow">'+events[race.track.id][0]+' / '+(record?tr('Kỷ lục vòng mới'):tr('Kết quả'))+'</div>'+
+ const html='<div class="eyebrow">'+eventName(race.track.id)+' / '+(record?tr('Kỷ lục vòng mới'):tr('Kết quả'))+'</div>'+
   '<div class="summary"><h3>'+tr('Hạng')+' '+r.rank+' / 6</h3><strong>+'+credits(r.total)+'</strong></div>'+
+  raceAwards(earned)+
   '<div class="boards"><div>'+standings+'<p>'+tr('Vòng tốt nhất')+'　'+format(p.bestLap)+'</p></div>'+
   '<div><div class="breakdown"><div>'+tr('Thưởng về đích')+'</div><b>+'+credits(r.base)+'</b></div>'+list+
   '<p>'+tr('Số dư')+'　'+credits(r.balance)+(saved?'':' · '+tr('Chưa lưu'))+'</p></div></div>'
- modal(html+awardNotice(earned),actions)
+ modal(html,actions)
 }

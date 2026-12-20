@@ -1,3 +1,9 @@
+#drivers .placing em small{display:block;font-size:11px;color:#ffcb84;text-align:right;letter-spacing:.02em;margin-top:3px}
+#goals .ping{margin-left:.9em;letter-spacing:.025em;font-variant-numeric:tabular-nums;white-space:nowrap;text-transform:none}
+#goals .ping:before{content:"";display:inline-block;width:.54em;height:.54em;margin-right:.42em;border-radius:50%;background:currentColor}
+#goals .ping.good{color:#67eac6}
+#goals .ping.fair{color:#ffce70}
+#goals .ping.poor{color:#ff8775}
 #online {width:min(454px,94vw);max-height:92dvh;color:white;padding:clamp(18px,3vw,32px);border:1px solid var(--line);border-top:4px solid var(--acid);background:linear-gradient(145deg,#172638,#0a131e 85%);box-shadow:0 24px 100px #0009;touch-action:pan-y;scrollbar-width:thin}
 #online::backdrop {background:#030a139e;backdrop-filter:blur(10px)}
 #online h3 {margin:14px 0 22px;font-size:clamp(26px,4vw,36px)}
@@ -13,6 +19,14 @@
 #online .aside,#onlineStatus,.identity {font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 #onlineStatus:not(:empty) {color:#ffcd81;margin-top:14px}
 #online .share,#online .identity {display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;color:#bfccdd}
+#online .roomLink{display:flex;gap:8px;margin-block:12px;align-items:center}
+#online .roomLink input{margin:0;min-width:0;flex:1;font-size:12px;color:#bfd5e0;user-select:all}
+#online .roomLink button{font-size:12px;margin:0;width:auto;padding-inline:10px}
+.roomRoute{position:relative;display:flex;align-items:end;overflow:hidden;min-height:98px;border-radius:8px;isolation:isolate;padding:14px;background:#13212c}
+.roomRoute img,.roomRoute:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.roomRoute:before{content:"";z-index:-1;background:linear-gradient(0deg,#030c16f0,transparent),linear-gradient(90deg,#07131bae,transparent)}
+.roomRoute strong{display:block;font-size:clamp(17px,3vw,22px)}
+.roomRoute small{display:block;color:#d3e3f3;margin-top:6px}
 #online .share strong {display:block;user-select:all;font:900 italic clamp(22px,5vw,30px) var(--display);letter-spacing:.08em;color:var(--acid)}
 #online .identity button {border:0;background:none;min-height:28px;padding:0}
 #online .placing span {overflow-wrap:anywhere}

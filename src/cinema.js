@@ -71,9 +71,10 @@ export function cinema(renderer,scene,camera,id,quality){
     camera.updateMatrixWorld()
     air.update(camera,ground,tunnel)
     pulse.value=tick
-    heat.value=outlets.length&&!p.wreck
-      ? .0014*p.throttle+.003*outlets[0].userData.power+.002*(p.flash||0) : 0
-    for(let i=0;i<2&&outlets.length;i++){
+    const flow=outlets?.[0]?.userData
+    heat.value=flow&&!p.wreck
+      ? .001*p.throttle+.0024*flow.pressure+.0017*flow.burst : 0
+    for(let i=0;i<2&&flow;i++){
      const jet=outlets[i*(outlets.length-1)]
      exhaustPoint(jet,projected,.26+.18*jet.userData.power,.035).project(camera)
      tail[i].value.set(.5+.5*projected.x,.5-.5*projected.y)

@@ -1,5 +1,30 @@
 # Xe thể thao và xe đua
 
+## Quy trình thêm xe vào garage
+
+1. Đối chiếu tên xe, đời xe, tác giả, nguồn tải và điều kiện dùng bản đã chỉnh sửa trong game trên web. Lưu liên kết, giấy phép, tác giả và thay đổi trong [ghi công xe](public/modern-cars.txt) hoặc [Collect Cars](public/collect-cars.txt). Kiểm tra nút thông tin trong garage dẫn tới đúng tài liệu.
+2. Chọn mã xe duy nhất gồm tối đa 16 chữ cái thường và chữ số. Đăng ký nguồn, mã kiểm tra SHA-256 khi có và quy tắc tách vật liệu trong [trình nhập](tools/fleet/import-supercars.mjs). Lệnh `node tools/fleet/import-supercars.mjs senna` dựng lại riêng Senna. BMW M4 dùng `node tools/fleet/import-m4.mjs`. Bộ Collect Cars dùng `node tools/fleet/import-collect.mjs endurance` với mã mẫu tương ứng. Không chạy lại cả bộ khi chỉ đổi thông số đua.
+3. Đặt đầu xe theo trục −Z và đo kích thước bằng mét. Kiểm tra tâm bánh, khoảng cách trục, bề rộng vệt bánh và bán kính lốp. Tách vành, lốp, cùm phanh, đĩa phanh, sơn, kính và cụm đèn. Xuất bản người chơi và bản đối thủ `-low.glb` có nén Meshopt. Giữ tên ảnh trong `extras.texture` trùng với tệp tại `public/fleet`.
+4. Khai báo thông số mẫu trong [danh sách xe](src/cars.js) hoặc nhóm cấu hình được nhập ở đó. Thêm cặp mã xe và giá **ở cuối** danh sách `slots` trong [career.js](src/career.js). Vị trí là mã lưu quyền sở hữu, nâng cấp và xe trong phòng online. Khi thay mẫu cũ, giữ nguyên vị trí và chuyển mã màu sơn trong [profile.js](src/profile.js). Dùng cùng danh sách ở trình duyệt và máy chủ khi phát hành.
+5. Căn ghế trong [driver.js](src/driver.js), cấu hình âm thanh, đèn, ống xả, camera và các tùy chọn ngoại thất. Xe điện không có lửa ống xả. Chạy `node tools/fleet/thumbnails.mjs senna` với mã cần dựng để chỉ cập nhật một ảnh. Công cụ cũng nhận số thứ tự bắt đầu từ 0.
+6. Chạy `npm run fleet:audit`, `node tools/vehicle-v2-check.mjs` và `npm test`. Xem xe từ trước, sau, bên hông và khi đua. Kiểm tra bánh, đèn, va chạm, hồi sinh và bản đối thủ. Khi đã dựng bản phát hành theo [DEPLOY.md](DEPLOY.md), dùng `npm run fleet:audit -- --dist` để so sánh từng tài nguyên với bản gốc. Lệnh kiểm kê chỉ báo tệp thừa để người phát triển xem xét.
+
+## Cân bằng trước khi thêm xe
+
+Giá trong game nằm ở [career.js](src/career.js). Hai xe khởi đầu là Z Proto và Challenger. Các mức tham chiếu hiện tại là 18.000–52.000 CR cho xe phổ thông, 69.000–112.000 CR cho xe thể thao, 132.000–195.000 CR cho xe chuyên biệt và 210.000–300.000 CR cho nhóm đầu bảng. Một lần về nhất hai vòng được 1.200 CR tiền hạng, cộng thưởng nhiệm vụ. Ba nhánh nâng cấp tối đa tốn tổng cộng 37.200 CR.
+
+So xe mới với những xe cùng tầm giá bằng tốc độ cuối, thời gian tăng tốc, độ bám và khả năng vào cua. Giữ chỗ tăng chỉ số đến cấp 3. Với hệ số hiện tại, điểm nguyên tối đa khi xe còn nguyên bản là 89 tốc độ, 84 tăng tốc và 86 độ bám. Chạy thử cả đường thẳng và đường đèo vì khối lượng, lực ép và hộp số khác nhau.
+
+Các số dưới đây được đo trong mô phỏng ở 120 Hz, đường thẳng khô, cùng thời gian mớm ga, không nitro và không núp gió. Cột điểm lần lượt là tốc độ, tăng tốc và độ bám. Đây là số liệu trong game.
+
+| Xe | Giá CR | Điểm gốc sau chỉnh | 400 m trước | 400 m sau | 400 m nâng tối đa |
+|---|---:|---:|---:|---:|---:|
+| VF 3 | 18.000 | 49 / 58 / 69 | 9,32 s | 9,55 s | 8,74 s |
+| Lux A2.0 | 22.000 | 59 / 60 / 69 | 9,68 s | 9,56 s | 8,76 s |
+| VF 9 | 32.000 | 60 / 64 / 54 | 9,04 s | 9,13 s | 8,37 s |
+| BMW M4 Competition | 48.000 | 68 / 65 / 70 | 9,32 s | 9,32 s | 8,54 s |
+| Tesla Model X | 52.000 | 62 / 71 / 59 | 8,85 s | 8,92 s | 8,19 s |
+
 ## Ô 01 · McLaren Senna
 
 [Model của LiteBeet](https://sketchfab.com/3d-models/mclaren-senna-42a67f79f3d64ba58c7746b6d48d0ab7) dùng giấy phép [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Đây là ngoại lệ cho ưu tiên xe đời 2020 trở về sau. Senna thay Vesper R9 ở ô 01 với giá 185.000 CR và dùng lại màu sơn, nâng cấp cùng thông số đua của ô này. Chế độ xem nội thất thay cho chức năng mở khoang V10. Lamborghini Huracán STO ở ô 08 giữ chức năng mở khoang V10.

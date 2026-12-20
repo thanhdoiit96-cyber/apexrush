@@ -1,5 +1,6 @@
 // Run against a locally served ApexRush build with source modules (npm run dev).
 // The probe observes every rendered stereo frame after the dynamics compressor.
+import {courseCount} from '../src/career.js'
 import { chromium } from 'playwright-core'
 import { mkdir,writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
@@ -24,7 +25,7 @@ try {
     }
   })
   await page.click('#race')
-  const report = await page.evaluate(async () => {
+  const report = await page.evaluate(async courseCount => {
     const {audio: a, Race, createTrack, cars, createWorld} = window.test
     const ctx = a.ctx
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
@@ -98,7 +99,7 @@ try {
     mixer.forEach(m=>m.close())
     a.setVolumes({masterVolume:100,musicVolume:60,effectsVolume:100})
     a.start(0,0)
-    for(let id=0;id<8;id++) {
+    for(let id=0;id<courseCount;id++) {
       const car = id % cars.length
       if (id) a.start(id,car)
       pools.push(a.sources)
@@ -261,7 +262,7 @@ try {
     report.remaining = pools.map(p=>p.size)
     await ctx.close()
     return report
-  })
+  },courseCount)
   report.errors = errors
   report.edge = browser.version()
   report.notes = 'Real Race inputs advance at accelerated time. Stress uses injected telemetry. Direction is measured directly at one HRTF emitter. Output is digital, with no loudspeaker or headphone assessment.'
@@ -278,7 +279,7 @@ try {
   assert.ok(onlyMusic[0]>.001 && onlyMusic[1]>.001 && onlyMusic[2]<.0002)
   assert.ok(onlyEffects[0]>.001 && onlyEffects[1]<.0002 && onlyEffects[2]>.001)
   assert.ok(masterOff[0]<.0002 && masterOff[1]>.001 && masterOff[2]>.001)
-  assert.equal(report.results.length,8)
+  assert.equal(report.results.length,courseCount)
   for(const r of report.results) {
     assert.ok(r.flight.motor<.18&&r.flight.wind.every(v=>v>.04)&&r.flight.resumed>.9)
     assert.ok(r.id===6?r.recording===0:r.recording>0,'Engine layer for '+r.car)

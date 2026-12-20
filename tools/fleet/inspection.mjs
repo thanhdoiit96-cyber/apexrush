@@ -41,7 +41,7 @@ try{
  }
  await page.goto(base+'tools/car-review.html?gpu')
  await page.waitForFunction(()=>window.review)
- for(const i of cars.slice(0,13).keys()){
+ for(const i of cars.keys()){
   for(const [side,angle] of [['front',9],['rear',10]]){
    const stat=await page.evaluate(([i,a])=>review(i,a),[i,angle])
    if(side==='front')rows.push(stat)
@@ -49,20 +49,20 @@ try{
   }
  }
  await page.setViewportSize({width:960,height:100})
- for(const [j,first] of [0,4,8].entries()){
+ for(let j=0,first=0;first<cars.length;j++,first+=4){
   await page.setContent('<style>body{margin:0;background:#090f19;color:white;font:700 13px Arial}img{width:480px;vertical-align:top}div{padding:6px 12px}</style>'+
-   cars.slice(first,first+(j===2?5:4)).map((car,k)=>'<div>'+car.name+'</div>'+['front','rear'].map(s=>'<img src="'+base+folder+'/'+(first+k)+'-'+s+'.jpg">').join('')).join(''))
+   cars.slice(first,first+4).map((car,k)=>'<div>'+car.name+'</div>'+['front','rear'].map(s=>'<img src="'+base+folder+'/'+(first+k)+'-'+s+'.jpg">').join('')).join(''))
   await page.screenshot({path:folder+'/sheet-'+j+'.jpg',fullPage:true,quality:93})
  }
  if(!process.argv.includes('before')){
   const template=await readFile(new URL('compare.html',import.meta.url),'utf8')
   const path='evidence/detail/compare.html'
-  await writeFile(path,template.replace('CAR_NAMES',JSON.stringify(cars.slice(0,13).map(c=>c.name))))
+  await writeFile(path,template.replace('CAR_NAMES',JSON.stringify(cars.map(c=>c.name))))
   await page.goto(base+path)
-  await page.selectOption('select','12')
+  await page.selectOption('select',String(cars.length-1))
   await page.click('[data-side=rear]')
   await page.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(m=>m.decode())))
-  assert.ok(await page.locator('img').last().evaluate(m=>m.src.endsWith('after/12-rear.jpg')))
+  assert.ok(await page.locator('img').last().evaluate((m,i)=>m.src.endsWith('after/'+i+'-rear.jpg'),cars.length-1))
  }
  console.table(rows)
  await writeFile(folder+'/render.json',JSON.stringify({rows,errors},null,2))

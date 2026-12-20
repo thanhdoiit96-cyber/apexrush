@@ -32,7 +32,7 @@ export function trackLife(scene,t){
  cones.castShadow=true;cones.frustumCulled=false;scene.add(cones)
  let previous=0
  const flock=[]
- if([3,6,7].includes(t.id)){
+ if([3,6,7,8,9,10].includes(t.id)){
   const group=new T.Group(),mat=new T.MeshStandardMaterial({color:t.id===7?0x342b28:0xf2e9d8,side:T.DoubleSide})
   const wing=new T.BufferGeometry()
   wing.setAttribute('position',new T.Float32BufferAttribute([0,0,0,.48,.13,-.04,.92,-.08,.13,.55,.09,.11,0,0,.19],3))

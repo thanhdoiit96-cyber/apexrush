@@ -1,4 +1,4 @@
-import {prices,credits,parts} from '../src/career.js'
+import {courseCount,prices,credits,parts} from '../src/career.js'
 import {chromium} from 'playwright-core'
 import {createServer} from 'vite'
 import assert from 'node:assert/strict'
@@ -31,8 +31,21 @@ try{
  assert.equal(await page.locator('#city').evaluate(c=>c.scrollWidth<=c.clientWidth),true)
  assert.equal((await page.locator('#quick').boundingBox()).height,panel.height)
  await page.click('#openTracks')
- assert.equal(await page.locator('#tracks [data-map]').count(),8)
+ assert.equal(await page.locator('#tracks [data-map]').count(),courseCount)
  await page.evaluate(()=>Promise.all([...document.querySelectorAll('#tracks img')].map(img=>img.decode())))
+ for(const [i,city] of [[8,'Mù Cang Chải'],[9,'Mã Pì Lèng'],[10,'Quy Nhơn']]){
+  await page.click('[data-map="'+i+'"]')
+  assert.equal(await page.textContent('#city'),city)
+  assert.equal(await page.getAttribute('#poster','src'),'/circuits/'+i+'.jpg')
+  assert.ok(await page.locator('#city').evaluate(c=>c.scrollWidth<=c.clientWidth),city+' overflows')
+  await page.click('#openTracks')
+ }
+ await page.click('[data-map="10"]')
+ await page.click('#next')
+ assert.equal(await page.textContent('#city'),'TP.HCM')
+ await page.click('#prev')
+ assert.equal(await page.textContent('#city'),'Quy Nhơn')
+ await page.click('#openTracks')
  await page.click('[data-map="5"]')
  assert.equal(await page.textContent('#city'),'Doha')
  assert.equal(await page.getAttribute('#poster','src'),'/circuits/5.jpg')
@@ -76,7 +89,24 @@ try{
  await page.click('[data-prize="11"]')
  assert.match(await page.innerText('#prizeInfo'),/Huyền thoại Apex/i)
  await page.click('[data-prize="0"]')
- assert.match(await page.innerText('#prizeInfo'),/0 \/ 1/)
+ assert.match(await page.innerText('#prizeInfo'),/0 \/ 10/)
+ assert.match(await page.innerText('.awardCount'),/0 \/ 120/)
+ await page.click('[data-shelf="1"]')
+ assert.equal(await page.locator('#awards .medal').count(),12)
+ await page.click('[data-prize="4"]')
+ await page.click('[data-tier="4"]')
+ assert.match(await page.innerText('#prizeInfo'),/Kim cương/i)
+ assert.match(await page.innerText('#prizeInfo'),/Thắng 60 trận bằng cấu hình gốc/i)
+ for(const [width,height] of [[320,568],[390,844],[844,390],[1280,720]]){
+  await page.setViewportSize({width,height})
+  await page.waitForTimeout(320)
+  if(process.env.APEX_AWARDS_DIR)await page.screenshot({path:process.env.APEX_AWARDS_DIR+'/awards-'+width+'.jpg',quality:93})
+  const fits=await page.evaluate(()=>[...document.querySelectorAll('#awards button,#prizeInfo')].every(el=>{
+   const r=el.getBoundingClientRect()
+   return r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1
+  }))
+  assert.ok(fits,'Trophy cabinet overflow '+width)
+ }
  await page.keyboard.press('Escape')
  assert.ok(await page.locator('#awards').isHidden())
  await page.click('[data-tab="1"]')
@@ -100,7 +130,7 @@ try{
  }
  await page.keyboard.press('g')
  await page.evaluate(()=>Promise.all([...document.querySelectorAll('#carGrid img')].map(i=>i.decode())))
- assert.equal(await page.locator('#carGrid button').count(),24)
+ assert.equal(await page.locator('#carGrid button').count(),prices.length)
  await page.click('[data-owned="1"]')
  assert.equal(await page.locator('[data-car="4"]').isVisible(),false)
  await page.click('[data-owned="0"]')
@@ -176,11 +206,21 @@ try{
  assert.ok(+after[0]>+before[0]&&+after[1]>+before[1]&&after[2]===before[2])
  assert.equal(after.length,4)
  assert.ok(await page.locator('.ratings i').evaluateAll(bars=>bars.every(b=>b.getBoundingClientRect().width>50)))
+ await page.click('#stockSetup')
+ assert.deepEqual(await ratings(),before)
+ await page.click('#stockSetup')
+ assert.deepEqual(await ratings(),after)
  await page.click('#honors')
- assert.equal(await page.locator('#awards .earned').count(),1)
+ assert.equal(await page.locator('#awards .earned').count(),0)
+ await page.click('[data-prize="1"]')
+ assert.match(await page.innerText('#prizeInfo'),/1 \/ 5/)
  await page.click('#awards button')
  assert.equal(await page.evaluate(()=>qa.settings.career.balance),0)
  assert.match(await page.locator('#go').textContent(),/Bắt đầu đua/)
+ // Cross the old eight-track boundary through the actual results button.
+ await page.click('[data-tab="0"]')
+ await page.click('#dots [data-index="7"]')
+ await page.evaluate(()=>{qa.settings.career.races=5;qa.settings.career.records.laps=9})
  await page.click('#go')
  await wait('race')
  await page.keyboard.press('m')
@@ -195,6 +235,11 @@ try{
  await page.evaluate(()=>Object.assign(qa.race.cars[0],{distance:qa.race.goal-.01,speed:40}))
  await wait('done')
  assert.match(await page.innerText('#dialog .awardNotice'),/Chào đường đua/)
+ const medal=page.locator('#dialog .raceAwards .prizeSeal').first()
+ await medal.waitFor()
+ assert.equal(await medal.evaluate(el=>getComputedStyle(el).animationName),'prize-turn')
+ await page.waitForTimeout(1500)
+ if(process.env.APEX_UNLOCK_SCREEN)await page.screenshot({path:process.env.APEX_UNLOCK_SCREEN,quality:93})
  await page.mouse.move(0,0)
  const next=page.locator('#dialog .primary')
  assert.equal(await next.textContent(),'Chặng tiếp theo')
@@ -218,7 +263,7 @@ try{
  }
  await next.click()
  await wait('count')
- assert.equal(await page.evaluate(()=>qa.race.track.id),1)
+ assert.equal(await page.evaluate(()=>qa.race.track.id),8)
  assert.deepEqual(errors,[])
  await mkdir('evidence',{recursive:true})
  await writeFile('evidence/career.json',JSON.stringify({errors,tests:['locked preview','purchase','pause','focus','next stage']},null,2))

@@ -1,3 +1,4 @@
+import {courseCount} from '../src/career.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
@@ -40,7 +41,7 @@ test('the original Blender kit has normals, UVs and vertex colours for every mes
 })
 
 test('all weather presets sample a finite, periodic cloud field across camera moves',()=>{
- for(let id=0;id<8;id++){
+ for(let id=0;id<courseCount;id++){
   const clouds=cloudField(id,127)
   const sample=x=>clouds.coverage(.45,.56,-.85,x,53,-210)
   for(const time of [0,76,1497]){

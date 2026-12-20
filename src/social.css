@@ -47,53 +47,94 @@
 }
 body:has(#awards[open]) #home{visibility:hidden}
 #awards{
- --case:min(61vw,101dvh);width:max-content;max-width:98vw;max-height:98dvh;
+ --case:min(59vw,96dvh);width:max-content;max-width:98vw;max-height:98dvh;
  padding:0;border:0;background:transparent;color:white;overflow:visible
 }
 #awards::backdrop{background:transparent}
+#awards .awardHead,.shelves,#prizeInfo{position:relative;z-index:1}
 #awards .awardHead{
- background:linear-gradient(110deg,#07121efa,#0e1b28f5);border-radius:8px;
- padding:1.5vh 1.5vw;margin-bottom:3.6vh;border-bottom:1px solid var(--line)
+ background:linear-gradient(110deg,#07121efa,#0e1b28f5);border-radius:10px 10px 0 0;
+ padding:1.25vh 1.5vw;border-bottom:1px solid var(--line)
 }
-#awards h3{font-size:clamp(17px,3.3vh,34px)}
+#awards h3{font-size:clamp(17px,3.15vh,34px)}
+.shelves{display:flex;padding:0 1vw;gap:.5em;background:#091725f5;border-radius:0 0 8px 8px;margin-bottom:2.8vh}
+.shelves button{
+ border-radius:0;padding:.78em 1.1em;color:#afc0d2;font-size:clamp(11px,1.1vw,16px);
+ text-transform:uppercase;letter-spacing:.05em;border-bottom:3px solid transparent
+}
+.shelves button[aria-pressed=true]{background:linear-gradient(transparent,#58f3cc17);border-color:var(--acid);color:var(--acid)}
+.shelves b{font-size:.87em;color:#edf5ff;margin-left:.5em;font-variant-numeric:tabular-nums}
 .gallery{display:flex;gap:3.5vw;align-items:stretch}
 #prizeGrid{
- width:var(--case);aspect-ratio:4/3;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);
+ width:var(--case);height:calc(var(--case)*.75);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));
  box-shadow:0 0 0 100vmax #020811a8
 }
 #awards .medal{
  position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;
- color:#d0dbea;padding:6% 4% 1%;border-radius:0;font-size:clamp(9px,calc(var(--case)*.017),17px)
+ color:#d0dbea;padding:5% 4% 1%;border-radius:0;font-size:clamp(9px,calc(var(--case)*.017),17px)
 }
 #awards .medal.earned{color:#ffdf95}
 #awards .medal[aria-pressed=true],#awards .medal:hover,#awards .medal:focus-visible{
  outline:2px solid var(--acid);outline-offset:-3px;background:linear-gradient(0deg,#58f3cc1a,transparent 38%)
 }
-.medal span{padding:.22em .4em;background:#091522cc;border-radius:4px;font-size:.87em}
+.medal span{padding:.22em .4em;background:#091522df;border-radius:4px;font-size:.9em;min-width:2em}
 .medal b{align-self:stretch;text-align:center;padding:.32em .12em;background:#050d19e8;line-height:1.2;border-radius:4px}
-#prizeInfo,.awardHead{position:relative;z-index:1}
 #prizeInfo{
- display:flex;flex-direction:column;justify-content:center;width:min(27vw,380px);padding:2.1vw;
- background:linear-gradient(140deg,#1d3444fa,#071221fa);border:1px solid #b1d7ff42;border-radius:12px
+ display:flex;flex-direction:column;justify-content:center;width:min(30vw,420px);padding:clamp(12px,1.8vw,34px);
+ background:linear-gradient(140deg,#1d3444fa,#071221fa);border:1px solid #b1d7ff42;border-radius:12px;
+ font-size:clamp(12px,1.06vw,17px);gap:1.15em
 }
-#prizeInfo small{color:var(--acid)}
-#prizeInfo>svg{width:10vh;height:10vh;margin:3vh 0;color:#ffdf95;stroke-linejoin:round}
-#prizeInfo h4{font-size:clamp(17px,2vw,36px);margin:0;font-style:italic}
-#prizeInfo p{font-size:clamp(12px,1.06vw,20px);color:#bccfdb;line-height:1.5;margin:1em 0 2em}
-#prizeInfo .completion{flex:0 0 4px;color:var(--acid)}
-#prizeInfo .tally{gap:8px;margin-top:.6em;font-size:13px;color:#ffe6ae}
+.discipline{display:flex;gap:1em;align-items:center}
+.discipline svg{flex:none;width:3.25em;height:3.25em;color:var(--metal);stroke-linejoin:round}
+#prizeInfo small{color:var(--acid);text-transform:uppercase;letter-spacing:.1em;font-size:.8em}
+#prizeInfo h4{font-size:clamp(17px,1.86vw,32px);margin:.12em 0 0;font-style:italic;line-height:1.16}
+.raceRule,.tierNote{font-size:.92em;color:#b6c8da;line-height:1.4}
+.raceRule{padding:.6em .78em;background:#07111d7a;border-left:2px solid var(--acid)}
+.tierRow{display:grid;grid-template-columns:repeat(5,1fr);gap:.45em}
+.tierRow button{
+ color:#b6c5d3;background:#081522;border:1px solid #365067;padding:.74em 0;
+ border-radius:5px;font-size:1em;font-weight:850;position:relative
+}
+.tierRow .unlocked{background:var(--metal);color:#112331}
+.tierRow button[aria-pressed=true],.tierRow button:hover{outline:2px solid var(--metal);outline-offset:1px}
+#prizeInfo p{color:#e2ebf3;line-height:1.48;margin:.9em 0 0}
+#prizeInfo .completion{height:5px;color:var(--metal)}
+#prizeInfo .tally{gap:6px;font-size:1.05em;margin-bottom:.75em;color:var(--metal);font-variant-numeric:tabular-nums}
+#prizeInfo .tally strong{margin-right:auto}
+#prizeInfo .tally svg{width:1.15em;height:1.15em}
+#prizeInfo .tierDetail .tierNote{margin-top:.5em}
+#stockSetup{font-size:var(--label);color:var(--acid);padding:.55em .8em;border:1px solid var(--line);margin-bottom:6px}
+#stockSetup[aria-pressed=true]{background:#214c49}
 @media(orientation:portrait){
- #awards{--case:min(89vw,70dvh)}
- .gallery{flex-direction:column;gap:3vh}
- #prizeInfo{width:var(--case);padding:2vh 4vw}
- #prizeInfo small,#prizeInfo>svg{display:none}
- #prizeInfo p{margin:.5em 0 1em}
- #awards .awardHead{padding:1.5vh 3vw;gap:.5em}
+ #awards{--case:min(89vw,60dvh)}
+ .gallery{flex-direction:column;gap:2.2vh}
+ #prizeInfo{width:var(--case);padding:1.7vh 4vw;gap:.72em}
+ #awards .awardHead{padding:1.2vh 3vw;gap:.5em}
  #awards .awardHead small{font-size:8px}
+ .shelves{margin-bottom:2.1vh;padding:0;gap:0}
+ .shelves button{flex:1;padding:.8em 0;font-size:clamp(9px,2.55vw,13px)}
 }
-@media(max-width:540px),(max-height:465px){
- #awards .medal b{display:none}
- #prizeInfo>svg{display:none}
- #prizeInfo p{margin:.5em 0 1em}
- #awards .awardHead{margin-bottom:3vh}
+@media(max-width:540px),(max-height:500px){
+ #awards .medal b{font-size:8px;line-height:1.1;padding:.18em .08em;white-space:normal;text-wrap:balance}
+ #prizeInfo{font-size:11px;gap:.55em;padding:10px 12px}
+ #prizeInfo h4{font-size:15px}
+ #prizeInfo p{margin:.55em 0 0}
+ #prizeInfo .tally{margin-bottom:.48em}
+ .discipline svg{height:2.25em;width:2.25em}
+ .tierRow button{padding:.62em 0}
+}
+@media(orientation:landscape) and (max-height:500px){
+ #awards{--case:min(54vw,91dvh)}
+ #prizeInfo{width:min(37vw,380px)}
+ #awards .awardHead{padding:.75vh 1.5vw}
+ #awards .awardHead button{height:30px;width:30px}
+ #awards .awardHead small{display:none}
+ .shelves button{padding:.52em .8em}
+ .raceRule{padding:.33em .55em}
+}
+@media(max-height:610px) and (orientation:portrait){
+ #awards{--case:min(90vw,49dvh)}
+ #awards .awardHead small{display:none}
+ #awards .awardHead h3{font-size:16px}
+ .shelves b{display:none}
 }

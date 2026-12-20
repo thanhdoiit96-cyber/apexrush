@@ -35,7 +35,7 @@
     "sound": 6,
     "ports": [],
     "speed": 49,
-    "accel": 64,
+    "accel": 58,
     "handling": 69,
     "dynamics": [
       1050,
@@ -78,8 +78,8 @@
     "caliper": "#df2624",
     "sound": 6,
     "ports": [],
-    "speed": 60,
-    "accel": 76,
+    "speed": 62,
+    "accel": 71,
     "handling": 59,
     "dynamics": [
       2350,
@@ -126,8 +126,8 @@
     "caliper": "#df2624",
     "sound": 6,
     "ports": [],
-    "speed": 58,
-    "accel": 68,
+    "speed": 60,
+    "accel": 64,
     "handling": 54,
     "dynamics": [
       2790,

@@ -31,6 +31,33 @@ test('online grid agrees between clients, no bots, contact or drafting',()=>{
  assert.equal(me.name,'Driver 2')
 })
 
+test('opponents interpolate bursty steering, suspension and tyre slip on the sender timeline',()=>{
+ const [me,car]=raceFor(1).cars
+ const send=(seq,sent,at,distance,steer)=>receive(car,{
+  ...snapshot({...me,distance,speed:52,steer,tireAngle:.4*steer,slip:Math.abs(steer),
+   frontSlip:.1*steer,brakePressure:.35,drift:true},seq),sent
+ },at)
+ send(1,50100,100,12,-1)
+ send(2,50200,284,17.2,1)
+ send(3,50300,300,22.4,1)
+ followRemote(car,.3,300)
+ assert.ok(car.distance>12&&car.distance<17.2)
+ assert.ok(car.steer>-1&&car.steer<1)
+ assert.ok(Math.abs(car.tireAngle-car.steer*.4)<.0001)
+ assert.ok(car.drift&&car.frontSlip>0&&car.brakePressure>.34)
+ const old=car.distance
+ followRemote(car,.033,333)
+ assert.ok(car.distance>old)
+ receive(car,{...snapshot(me,4),tireAngle:Infinity},400)
+ assert.equal(car.sample.seq,3)
+ for(let i=4;i<=24;i++)send(i,50000+100*i,100*i,6.8+i*5.2,.3)
+ assert.ok(car.history.length<=6)
+ send(25,52500,2500,4,0)
+ assert.equal(car.history.length,1,'recovery drops stale samples')
+ followRemote(car,.5,4100)
+ assert.ok(!car.drift&&car.speed<.1)
+})
+
 test('remote rollover follows the short arc through the wrap at pi',()=>{
  const [me,rival]=raceFor(1).cars
  rival.roll=Math.PI-.1

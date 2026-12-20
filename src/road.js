@@ -1,3 +1,4 @@
+import {campusFront} from './quyHoa.js'
 import {routeInstances} from './routeInstances.js'
 import {roadSurface} from './roadSurface.js'
 import {lanes,pavingData} from './paving.js'
@@ -7,7 +8,7 @@ import {texture,normalViewGeometry,positionWorld,vec2,vec3,uv} from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const clamp = (x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x))
-const sideColors=[0x1de9ff,0xfda431,0x59edff,0xec6440,0xc2ed32,0xffd03f,0x29ccd6,0xfa4846]
+const sideColors=[0x1de9ff,0xfda431,0x59edff,0xec6440,0xc2ed32,0xffd03f,0x29ccd6,0xfa4846,0xe66191,0xfbbc44,0x13cbba]
 
 function paint(w,h,draw,repeat=false) {
   const c=document.createElement('canvas')
@@ -196,12 +197,13 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
     return s
   }
   const anchors=Array.from({length:steps+1},(_,i)=>anchor(pitch*i))
-  const stations=[],spacing=[26,76,65,32,38,32,56,50][id]
+  const stations=[],spacing=[26,76,65,32,38,32,56,50,76,93,40][id]
   const lighting=anchors.map(a=>[1-inTunnel(a.d),0,0])
   for(let d=14;d<length-8;d+=spacing){
     if(track.railAt(d)||id===0&&d<454||id===6&&d<163||inTunnel(d)>0||track.waterAt(d)||Math.abs(d-45)<6)continue
     const a=anchor(d)
     for(const s of [-1,1]){
+      if(id===10&&campusFront(d,s))continue
       if(!urban&&s!==(Math.floor(d/spacing)%2?-1:1))continue
       stations.push({a,s})
       if((id!==0&&id!==2&&id!==3)||boundary(a,s)>half+2)continue
@@ -266,6 +268,14 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
         urban?0x76757a:0x756b5d,a.d/4.5,b.d/4.5,0,1.87)
       profile(concrete,8.9,-.12,8.9,-3,0x423f3b)
       if(track.railAt(station,s))return
+    }else if(id===10&&!dividing&&(
+      station<179||station>1120&&station<1660||station>2260&&station<2590||
+      station>2840&&station<4390||station>5200&&station<5450)){
+      // Kerbed promenade and contrasting granite border above the bank.
+      profile(concrete,.47,.06,1.05,.06,0x998f84)
+      profile(concrete,1.05,.06,3.85,.06,0xc7bdb0)
+      profile(concrete,3.85,.06,4.11,.06,0x847d77)
+      profile(concrete,4.11,.06,4.11,-3,0x746d63)
     }else if(id===0&&!dividing&&a.d>470&&!inTunnel(a.d)){
       profile(concrete,.47,.06,5.6,.06,0x6f747d)
       profile(concrete,5.6,.06,5.6,-3,0x374455)

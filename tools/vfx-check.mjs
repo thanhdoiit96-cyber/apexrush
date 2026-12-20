@@ -1,3 +1,4 @@
+import {courseCount} from '../src/career.js'
 import {chromium} from 'playwright-core'
 import {createServer} from 'vite'
 import assert from 'node:assert/strict'
@@ -12,7 +13,7 @@ try{
   const snap=name=>p.screenshot({path:'evidence/vfx-'+(gl?'gl-':'')+name+'.jpg',quality:95})
   await p.goto(server.resolvedUrls.local[0]+'?qa'+(gl?'&gl':''))
   await p.waitForFunction(()=>window.qa?.mode==='home')
-  for(const id of process.argv.includes('--all')?[0,1,2,3,4,5,6,7]:[0,1]){
+  for(const id of process.argv.includes('--all')?Array.from({length:courseCount},(_,i)=>i):[0,1]){
     await p.evaluate(id=>{qa.settings.track=id;qa.settings.muted=true},id)
     await p.click('#go')
     await p.waitForFunction(()=>qa.mode==='race')

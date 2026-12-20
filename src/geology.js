@@ -85,5 +85,8 @@ function escarpment(id,seed,q){
 export function geology(id,q,atlas){
  const surfaces=mineralSurface(id,q,atlas)
  const shapes=Array.from({length:5},(_,i)=>escarpment(id,i,q))
- return {surfaces,shapes}
+ // Riverbank rocks never approach the car. Use the lowest tessellation
+ // and share one batch regardless of the roadside geometry setting.
+ const bank=id===9?escarpment(id,6,0):null
+ return {surfaces,shapes,bank}
 }

@@ -88,7 +88,7 @@ export function vergeKit(id,quality,atlas,grove){
   kit.crown={geometry:library.Crown.clone(),material:foliage(leafSpray(),id===4?.071:.036)}
  }
  if(id!==2)kit.herb={geometry:library.Rosette.clone(),material:foliage(null,.029)}
- if([1,2,6,7].includes(id)){
+ if([1,2,6,7,8,9,10].includes(id)){
   const mat=new T.MeshStandardNodeMaterial({vertexColors:true,roughness:wet?.51:.91})
   const grain=texture(atlas,positionWorld.xz.add(positionWorld.yx.mul(.71)).mul(.61)).r
   mat.colorNode=grain.mul(.76).add(.53).xxx

@@ -1,3 +1,7 @@
+import {campusFront,campusGround} from './quyHoa.js'
+import {quyHoaBay} from './quyHoaBay.js'
+import {aiValley} from './aiValley.js'
+import {blossoms} from './blossoms.js'
 import {woodland} from './woodland.js'
 import {vergeKit} from './verge.js'
 import {moorings} from './vessels.js'
@@ -71,7 +75,7 @@ export function createWorld(scene,track,quality=1) {
   const cone=new T.CylinderGeometry(.04,.5,1,10)
   const drum=new T.CylinderGeometry(.455,.5,1,9)
   const globe=new T.SphereGeometry(.5,12,8)
-  const cliffs=[1,2,6,7].includes(id)?geology(id,quality,groundMap.atlas):null
+  const cliffs=[1,2,6,7,8,9,10].includes(id)?geology(id,quality,groundMap.atlas):null
   const ring=new T.TorusGeometry(.5,.032,6,36)
   const fern=new T.IcosahedronGeometry(.5,0)
   const basic=weathered(groundMap.atlas,false,quality),steel=weathered(groundMap.atlas,true,quality),light=flat(0xffffff)
@@ -278,10 +282,41 @@ export function createWorld(scene,track,quality=1) {
     const bottom=Math.min(groundMap.ground(base.x,base.z),groundMap.waterLine)-base.y-2
     const color=pick(id===3?[0xffb733,0xd98f24,0xffcc55,0xe9a43c,0xffdf86]:[0xf6f5f4,0xe6f4ff,0xfff8ee,0xffe4bf])
     block(0xa59586,0,bottom/2,0,w+.4,-bottom+1,w+.5)
-    emit(cube,wall,color,0,h/2,0,w,h,w)
+    if(id===10){
+      // One floor per row of windows, with shaded reveals in both the
+      // gable facing the driver and the front looking out over the bay.
+      const floors=Math.round(h/3.3)
+      const trim=pick([0xece6da,0xe8cd9c,0xe6e2d7,0xcfdbdd])
+      const shutter=pick([0x3a5656,0x725243,0x3d5c67])
+      block(trim,0,h/2,0,w,h,w,0,0,0,2)
+      block(0xb7a593,-s*3.35,bottom*.5-.16,0,w+6,-bottom+.2,w+1)
+      for(let j=0;j<floors;j++){
+        const y=(j+.51)*h/floors
+        block(0xffeed2,0,y+h/floors*.47,0,w+.36,.18,w+.44)
+        for(const k of [-1,0,1]){
+          const u=k*w*.29,b=w*.164
+          const face=w*.5+.062
+          const door=!j&&!k
+          emit(cube,glass,0x425c65,u,y,face,b,1.71,.114)
+          emit(cube,glass,door?0x222222:0x486977,-s*face,y-(door?.36:0),u,.12,door?2.48:1.73,b)
+          block(0xfbf6ec,u,y-.91,face,b+.35,.12,.56)
+          block(0xfbf6ec,u,y+.95,face,b+.54,.15,.83)
+          if(quality)for(const a of [-1,1]){
+            block(shutter,u+a*(.51*b+.155),y,face,.29,1.8,.24,0,-a*.36,0,0)
+            block(0xfff8e9,-s*face,y,u+a*b*.5,.18,1.89,.13,0,0,0,0)
+          }
+          block(0xa99879,u,y,face+.069,.05,1.75,.067,0,0,0,0)
+        }
+      }
+      for(let i=0;i<7;i++)block(trim,0,h+.13*w*i/7,0,w*(1-i/7),w*.027,w-.035)
+      if(rnd()<.47){
+        emit(pole,steel,0x9faeb4,s*w*.25,h+1.09,0,1.16,2.1,1.16,Math.PI*.5)
+        for(const v of [-.75,.75])emit(pole,steel,0x3b5f7f,s*w*.25,h+1.09,v,1.22,.11,1.22,Math.PI*.5)
+      }
+    }else emit(cube,wall,color,0,h/2,0,w,h,w)
     const roof=pick(roofs)
     const front=-s*(w*.5+.08)
-    if(id===6&&Math.sin(d*.789)>.04){
+    if((id===6||id===10)&&Math.sin(d*.789)>.04){
       // Corner bay with a shaded balcony, ventilation grille and drains.
       const top=h*.69
       block(0xefe4cc,front,top,0,2.1,.17,w*.87)
@@ -358,7 +393,7 @@ export function createWorld(scene,track,quality=1) {
       }
     }
   }
-  const grove=[0,3,4,5,6,7].includes(id)?woodland(id):null
+  const grove=[0,3,4,5,6,7,8,9,10].includes(id)?woodland(id):null
   const kit=vergeKit(id,quality,groundMap.atlas,grove)
   function rosette(x,y,z,size,tint,turn){
     emit(kit.herb.geometry,kit.herb.material,tint,x,y,z,size,size,size,0,turn,0,0)
@@ -369,10 +404,11 @@ export function createWorld(scene,track,quality=1) {
     emit(kit.trunk.geometry,kit.trunk.material,0x968578,0,y,0,w,h,w,0,turn,tilt)
     emit(kit.crown.geometry,kit.crown.material,leaf,0,y,0,w,h,w,0,turn,tilt)
   }
-  const palm=[0,4,5,6].includes(id)?makePalm():null
-  const fir=id===6||id===7?makePine():null
+  const palm=[0,4,5,6,10].includes(id)?makePalm():null
+  const fir=id===6||id===7||id===9?makePine():null
   function tree(d,s,dist,pine=false){
     frame(d,s*dist)
+    if(id===10&&(base.x>956||campusGround(base.x,base.z)))return
     const promenade=!pine&&dist<=edge(d,s)+4
     if(!clear(promenade?.74:1.7))return
     let y=groundMap.ground(base.x,base.z)-base.y
@@ -382,10 +418,11 @@ export function createWorld(scene,track,quality=1) {
       block(0x827d71,0,Math.min(y,0)*.5,0,1.65,-Math.min(y,0)+.48,2.16)
       y=.24
     }
-    if(y+base.y<=groundMap.waterLine+.1&&[2,3,6].includes(id))return
+    if(y+base.y<=groundMap.waterLine+.1&&[2,3,6,10].includes(id))return
+    if(id===10&&d>5550&&Math.abs(groundMap.ground(base.x+3,base.z)-base.y-y)>3.65)return
     const h=(pine?6:5)+rnd()*(pine?13:6)
     const lean=(rnd()-.5)*h*.28
-    const broad=!pine&&(id===3||id!==5&&Math.sin(d*1.76+s)>.07)
+    const broad=!pine&&(id===10&&d>5550||id===9||id===3||id!==5&&Math.sin(d*1.76+s)>.07)
     if(id===0&&promenade)y=.72
     if(kit?.herb&&promenade&&id!==3){
       const span=id===0?1.03:.58
@@ -431,7 +468,7 @@ export function createWorld(scene,track,quality=1) {
     const c=pick(id===1?[0xd4784d,0xb55e42,0xe58d5b,0xc7744d]:id===2?[0x9bcbde,0xb5deef,0xd8eff8,0x414858]:[0x968b7e,0x695e52,0x807e78,0x9c9484])
     const yaw=rnd()*PI,roll=(rnd()-.5)*.21
     const shape=pick(cliffs.shapes)
-    const height=h*(id===1?.62+.48*Math.sin(d*.009)**2:id===2?.94:.58)
+    const height=h*(id===1?.62+.48*Math.sin(d*.009)**2:id===2?.94:id===9?1.12:.58)
     emit(shape,cliffs.surfaces,c,0,bottom,0,k,height,k*.94,0,yaw,roll,k>20?2:1)
     if(id===1&&k>13){
       // Broken shoulders at the foot of the larger mesas.
@@ -561,6 +598,66 @@ export function createWorld(scene,track,quality=1) {
     return true
   }
   routeArt({track,glass,cube,frame,emit,block,beam,neon,basic,steel,light,cone,drum,pole,globe,ring,wall,cliffs,clear,groundMap,base,inTunnel})
+  const scenery={group,track,frame,emit,block,beam,neon,globe,light,cube,pole,basic,steel,glass,base,baseQ,groundMap,cliffs,clear,kit,quality,rnd,ring,drum,edge,animated}
+  if(id===8)blossoms(scenery)
+  if(id===10){
+    aiValley(scenery)
+    quyHoaBay(scenery)
+    // Plant low clipped borders along Science Avenue, leaving sight lines
+    // from the road to the four campus entrances.
+    for(const [start,end] of [[10,212],[1144,1610],[2260,2600],[5210,5430]]){
+      for(let d=start;d<end;d+=6)for(const s of [1,-1]){
+        if(campusFront(d,s)||edge(d,s)>10||track.railAt(d,s))continue
+        frame(d,s*16)
+        if(!clear(1.5))continue
+        block(0xb1ac99,0,-.67,0,1.98,1.56,5.94)
+        for(let j=-2;j<=2;j++){
+          emit(grove.leaves.geometry,grove.leaves.material,j%2?0x81a44d:0x628c37,0,-.34,j*1.18,2.12,1.41,2.45,0,d+j)
+          if(kit?.herb)rosette(-s*.67,.05,j*1.18,.87,0x9cab4c,d+j)
+        }
+      }
+    }
+    const sites=[-694,-595,-538,-449,-334,-290,-167,-84].map((z,i)=>({
+      z,x:1090+45*Math.sin(i*3.34),yaw:.16+i*1.43,y:groundMap.waterLine,scale:.84+.24*Math.cos(i)
+    }))
+    boats.push(moorings(group,'yacht',sites))
+  }
+  if(id===9){
+    const sites=[-29,-97,-215,-426,-688,-1056,-1464].map((z,i)=>{
+      const x=groundMap.riverX(z)+14*Math.sin(i*2.3)
+      return {x,z,y:groundMap.waterLine,yaw:Math.atan((groundMap.riverX(z+5)-groundMap.riverX(z-5))*.1),scale:.56}
+    })
+    boats.push(moorings(group,'waterbus',sites))
+    // Broken limestone outcrops and low scrub follow both banks below the road.
+    for(let z=108;z>-2000;z-=6){
+      const axis=groundMap.riverX(z)
+      for(const sign of [-1,1]){
+        const x=axis+sign*(59+rnd()*12)
+        const d=Math.max(0,-z)*1.16
+        frame(d,0)
+        baseQ.identity()
+        base.set(x,groundMap.ground(x,z),z)
+        if(base.y<groundMap.waterLine-3||!clear(9))continue
+        const h=(sign>0?6:2)+rnd()**2*(sign>0?19:6)
+        emit(cliffs.bank,cliffs.surfaces,pick([0x7c7a6b,0x817d70,0x595956]),0,-h*.27,0,h*.91,h,h,0,rnd()*6,sign*.12,2)
+        for(let k=0;k<3;k++){
+          const u=sign*(4+12*rnd()),v=rnd()*7-3
+          const ground=groundMap.ground(x+u,z+v)
+          if(ground<groundMap.waterLine)continue
+          const w=4+rnd()*7
+          emit(grove.leaves.geometry,grove.leaves.material,pick([0x40592b,0x496136,0x627539]),u,ground-base.y-w*.39,v,w*1.24,w,w,0,rnd()*5,0,2)
+        }
+      }
+    }
+  }
+  const soundSites={
+    8:[[133,-17],[855,19],[2020,-16],[3860,27],[5440,-18],[6980,21]],
+    9:[[160,35],[770,44],[1660,30],[3230,-26],[5670,38],[7880,25]],
+    10:[[176,31],[5450,-44],[5770,-40],[6130,-42]]
+  }
+  for(const [distance,offset] of soundSites[id]||[]){
+    track.audioSites.push({distance,offset,position:track.sample(distance,offset).pos})
+  }
   vietnam({track,frame,emit,block,beam,neon,globe,light,cube,pole,basic,steel,base,groundMap,cliffs,wall:highrise})
   lineTunnels(group,track,tunnels)
   for(const [start,end] of tunnels){
@@ -632,6 +729,38 @@ export function createWorld(scene,track,quality=1) {
       if(track.fords.some(f=>d>f.start-20&&d<f.end+15)){d+=6;continue}
       const verge=edge(d,s)
       if(!inTunnel(d)){
+        if(id===9){
+          const rim=d<2550
+          if(!rim||s<0){
+            const pack=Math.sin(d*.011+s*2)
+            if(rim||pack>.48){
+              const k=7+rnd()*18
+              rock(d,s,verge+k*.9+4+rnd()*6,k)
+              if(rnd()<.64)rock(d+3,s,verge+6,4+rnd()*3)
+            }
+            if(rnd()<.58)tree(d,s,verge+5+rnd()*15,rnd()<.42)
+          }
+        }
+        if(id===10&&!campusFront(d,s)){
+          const shore=d>3350&&d<3870&&s<0
+          const village=d>2890&&d<3270||d>3490&&d<3790&&s>0||d>3970&&d<4310
+          if(shore){
+            if(rnd()<.34)tree(d,s,verge+5+rnd()*3)
+          }else if(village){
+            // Narrow terracotta gables on the inland side of the promenade.
+            const w=7+rnd()*5
+            if(rnd()>.15)villa(d,s,verge+9+w*.62,w,6.6+(rnd()<.35?3.3:0))
+            tree(d-5,s,verge+4+rnd()*2)
+            d+=w+5+rnd()*7;continue
+          }else{
+            tree(d,s,verge+4+rnd()*2)
+            for(let j=0;j<3;j++)tree(d+rnd()*14,s,verge+11+rnd()*31)
+            if(d>5760&&d<7150&&s<0){
+              if(rnd()<.74)rock(d,s,verge+21,8+rnd()*14)
+              if(rnd()<.57)rock(d,s,verge+39,17+rnd()*14)
+            }
+          }
+        }
         if(id===0||id===5){
           const w=12+15*rnd()+(id===5?7:0)
           const dist=verge+w*.66+(id===5?7:4)+rnd()*4
@@ -719,9 +848,12 @@ export function createWorld(scene,track,quality=1) {
           frame(d+rand()*37,s*(offset+(rand()-.5)*48))
           if(!clear(3))continue
           const {x,z}=base,y=groundMap.ground(x,z)
-          if(y<=groundMap.waterLine+.28&&id===6)continue
+          if(y<=groundMap.waterLine+.28&&[6,9,10].includes(id))continue
+          if(id===10&&(x>904||campusGround(x,z)))continue
+          if(id===9&&(x>0||rand()<.76))continue
+          if(id===8&&d<245&&Math.abs(x)<46)continue
           const slope=Math.hypot(y-groundMap.ground(x+3,z),y-groundMap.ground(x,z+3))
-          if(slope>5.2)continue
+          if(slope>(id===10?4.4:5.2))continue
           const h=6+rand()*14,span=h*(.84+.81*rand())
           emit(geometry,material,[0x547046,0x698545,0x698545,0x52755c][Math.floor(rand()*4)],
             0,y-base.y-1.05,0,span,h,span,0,rand()*PI,0,2)
@@ -733,7 +865,7 @@ export function createWorld(scene,track,quality=1) {
   if(id===4){
     launchSite(154,1,32);launchSite(length*.5,-1,36)
   }else{
-    const landmarks=id===7?track.fords.map(f=>(f.start+f.end)*.5):id===6?[793,1230]:id===0||id===3?[]:[83,length*.31,length*.55,length*.82]
+    const landmarks=id===7?track.fords.map(f=>(f.start+f.end)*.5):id===6?[793,1230]:id>=8||id===0||id===3?[]:[83,length*.31,length*.55,length*.82]
     landmarks.forEach((d,i)=>{
       const s=id===7?-1:id===6||i%2?1:-1
       for(let j=0;j<12;j++)if(landmark(d+j*13,s,id===3?39:id===7?28:54))break
@@ -842,7 +974,7 @@ export function createWorld(scene,track,quality=1) {
     stone.computeVertexNormals()
     const rubble=id===1?[0x87422c,0x965439,0xc48050,0xca9664]:id===2?[0x234052,0x70929d,0xbce6e8,0xdef7ff]:[0x6e6c68,0xa39884,0x8f8779,0x63584a]
     for(let d=13;d<length;d+=5.8){
-      if(inTunnel(d)||track.railAt(d)||track.waterAt(d)||id===7&&d>=136&&d<322)continue
+      if(id===10&&(d<2830||d>3040&&d<5580)||inTunnel(d)||track.railAt(d)||track.waterAt(d)||id===7&&d>=136&&d<322)continue
       for(const s of [-1,1]){
         const offset=edge(d,s)+2.9+rnd()*9
         frame(d,s*offset)
@@ -902,18 +1034,18 @@ export function createWorld(scene,track,quality=1) {
   for(const b of batches.values()){
     const pine=b.shape===fir?.geometry
     const detail=b.shape===kit?.herb?.geometry||b.shape===kit?.scree?.geometry
-    const local=pine||b.shape===kit?.trunk?.geometry||b.shape===kit?.crown?.geometry
+    const local=pine||id===9&&b.material===cliffs?.surfaces||b.material.userData.blossom||b.shape===kit?.trunk?.geometry||b.shape===kit?.crown?.geometry
     const range=detail?[130,170,238][quality]:pine?[200,250,327][quality]:[200,325,460][quality]
     const {mesh,update}=routeInstances(group,b.shape,b.material,b.items,length,range,detail?32:local?66:120,
       detail||pine?range:[480,680,840][quality],local&&quality>0)
     b.update=update
     mesh.name='Scenery instances'
     if(b.shape===cube||b.shape===pole||b.shape===cone||b.material===cliffs?.surfaces||
-       quality===2&&(b.shape===fir?.geometry||b.shape===palm?.geometry||b.shape===grove?.leaves.geometry||
+       quality===2&&(b.material.userData.blossom||b.shape===fir?.geometry||b.shape===palm?.geometry||b.shape===grove?.leaves.geometry||
         b.shape===kit?.trunk?.geometry||b.shape===kit?.crown?.geometry))mesh.layers.enable(2)
     mesh.frustumCulled=false
     mesh.receiveShadow=b.material!==light
-    mesh.castShadow=quality>0&&b.material!==light&&(b.shape===cube||b.shape===cone||b.material===cliffs?.surfaces||b.material===fir?.material||b.material===grove?.leaves.material||
+    mesh.castShadow=quality>0&&b.shape!==cliffs?.bank&&b.material!==light&&(b.material.userData.blossom===true||b.shape===cube||b.shape===cone||b.material===cliffs?.surfaces||b.material===fir?.material||b.material===grove?.leaves.material||
       b.material===kit?.trunk?.material||b.material===kit?.crown?.material)
   }
   let last=-Infinity

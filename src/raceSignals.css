@@ -1,0 +1,69 @@
+/* Keep the road visible through the wings. The narrow centre has more
+   contrast so the lettering stays legible in snow and midday sunlight. */
+#message{
+ --tone:#6bffda;--tint:0,74,67;
+ top:max(20%,calc(5% + 68px));left:50%;transform:translate(-50%,-50%);
+ font:900 italic clamp(15px,min(1.56vw,3.05vh),34px)/1.15 var(--display);
+ white-space:nowrap;pointer-events:none;z-index:1
+}
+#message[data-kind=hazard],#message[data-kind=wreck]{--tone:#ffb14a;--tint:166,41,6}
+#message.urgent,#message[data-kind=wreck]{--tone:#ff795c;--tint:198,17,5}
+#message[data-kind=nitro],#message[data-kind=charge]{--tone:#65eaff;--tint:0,87,184}
+#message[data-kind=drift]{--tone:#ffcf60;--tint:121,61,0}
+#message[data-kind=air]{--tone:#dfacff;--tint:107,35,168}
+#message[data-kind=kill]{--tone:#ff8b73;--tint:147,25,19}
+.signalBand{
+ position:relative;display:flex;align-items:center;gap:.52em;padding:.46em 1.16em .5em;
+ color:white;text-shadow:0 1px 3px #000d,0 0 .45em #0006;
+ font-variant-numeric:tabular-nums;isolation:isolate
+}
+.signalBand:before,.signalBand:after{
+ content:"";position:absolute;inset:0;transform:skew(-16deg);z-index:-1
+}
+.signalBand:before{
+ background:
+ linear-gradient(90deg,rgba(var(--tint),.67),transparent 45%,rgba(var(--tint),.32)),
+ linear-gradient(90deg,#06101c49,#050f20c9 25%,#050f20bd 81%,#06101c3a);
+ border-top:1px solid #fff4;border-bottom:2px solid color-mix(in srgb,var(--tone) 48%,transparent);
+ box-shadow:0 .16em .8em #01081626,inset .2em 0 var(--tone)
+}
+.signalBand:after{
+ inset:.2em -.3em;width:.16em;right:auto;background:var(--tone);
+ box-shadow:-.27em 0 color-mix(in srgb,var(--tone) 55%,transparent),-.54em 0 color-mix(in srgb,var(--tone) 20%,transparent)
+}
+.signalBand svg{
+ width:1.34em;height:1.34em;color:var(--tone);stroke-linejoin:round;stroke-width:2;
+ filter:drop-shadow(0 1px 2px #03102499)
+}
+.signalBand b:not(:empty){
+ padding-left:.58em;border-left:1px solid #fff5;line-height:1;color:var(--tone);
+ font-size:1.06em;letter-spacing:.015em;font-weight:900;text-align:center;min-width:3.2em
+}
+#message.urgent b{color:#ffcbab}
+.signalBand b:empty{display:none}
+.signalBand i{
+ background:#58eaff;color:#061421;text-shadow:none;font-size:.64em;
+ letter-spacing:.06em;padding:.24em .56em;clip-path:polygon(9% 0,100% 0,91% 100%,0 100%)
+}
+.signalBand em{
+ position:absolute;bottom:0;left:.08em;width:calc(100% - .42em);height:max(2px,.13em);
+ transform-origin:left;background:var(--tone);box-shadow:0 0 .46em var(--tone)
+}
+#message[data-kind=nitro] svg,#message[data-kind=charge] svg{fill:var(--tone)}
+#message[data-kind=route] .signalBand:not(.left) svg{order:1}
+.signalBand.left svg{transform:scaleX(-1)}
+@media(prefers-reduced-motion:no-preference){
+ #message.urgent svg{animation:urgent-light .38s ease-in-out infinite alternate}
+ #message[data-kind=nitro] .signalBand:after{animation:jet-streak .48s ease-out infinite}
+}
+@keyframes urgent-light{to{color:#fff;transform:scale(1.13)}}
+@keyframes jet-streak{to{opacity:0;transform:translateX(-.7em) skew(-16deg)}}
+@media(max-height:520px) and (orientation:landscape){
+ #message{font-size:clamp(12px,3.4vh,15px);top:calc(5% + 65px)}
+}
+@media(orientation:portrait){
+ #message{font-size:clamp(12px,3.72vw,22px);top:max(28%,calc(15% + 102px))}
+}
+@media(max-width:380px),(max-height:385px){
+ .signalBand{gap:.36em;padding:.32em .75em .35em}
+}

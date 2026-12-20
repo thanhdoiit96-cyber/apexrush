@@ -1,6 +1,7 @@
 import {tr,decimal,lapCount} from './i18n.js'
 import * as T from 'three/webgpu'
-import {shiftCue} from './vehicleDynamics.js'
+import {raceSignal,signalDisplay} from './raceSignals.js'
+import './raceSignals.css'
 import {flightPose} from './flight.js'
 import {cockpit,showSennaDisplays} from './cockpit.js'
 import {raceDriver} from './driver.js'
@@ -30,7 +31,7 @@ import {trackLife} from './trackLife.js'
 import {AudioEngine} from './audio.js'
 import {loadingMusic} from './loadingMusic.js'
 import {Race} from './race.js'
-import {approaching,createTraffic} from './traffic.js'
+import {createTraffic} from './traffic.js'
 import {prepareTraffic,trafficView} from './trafficView.js'
 import {$,menu,courses,mapPainter,modal,format,selectedCarLocked,settings as s} from './ui.js'
 import {restorePlayer} from './player.js'
@@ -38,6 +39,7 @@ import {LM} from './career.js'
 import {resetDisplay,showProgress,crossLine,dolly,showResults} from './raceDisplay.js'
 const params=new URLSearchParams(location.search)
 const audio=new AudioEngine(),keys=new Set()
+const displaySignal=signalDisplay($('message'))
 const loadingScore=loadingMusic(audio,s,$('loadMusic'))
 const camera=new T.PerspectiveCamera(35,innerWidth/innerHeight,.08,2600)
 const renderer=new T.WebGPURenderer({canvas:$('view'),antialias:true,forceWebGL:params.has('gl'),powerPreference:'high-performance'})
@@ -185,7 +187,7 @@ function drawMenu(){
 }
 function initRace(){
  displayInstruments=instrumentsHUD($('meter'),s.hud)
- race=new Race(courses[match?.track??s.track],{...cars[s.car],index:s.car},match?.laps??s.laps,s.difficulty,match?{}:s.career.upgrades[s.car],rivals.map(i=>cars[i]))
+ race=new Race(courses[match?.track??s.track],{...cars[s.car],index:s.car},match?.laps??s.laps,s.difficulty,match||s.stockCar===s.car?{}:s.career.upgrades[s.car],rivals.map(i=>cars[i]))
  race.traffic=createTraffic(race.track,match?.match??match?.code??Math.random())
  if(match){
   race.multiplayer(match.players,match.me)
@@ -199,7 +201,7 @@ function initRace(){
  remaining=3;acc=0;snap=true;lastBeat=4
  lens(0,null,false)
  $('count').textContent='3';$('hud').hidden=false;$('home').hidden=true
- if(camIndex===3&&!cars[s.car].suv)camIndex=0
+ camIndex=0
  camera.clearViewOffset();mode='count';prev=performance.now()
 }
 async function start(room=null,network=null){
@@ -210,7 +212,7 @@ async function start(room=null,network=null){
  mode='loading';keys.clear();$('boot').hidden=false
  const t=courses[index],q=s.quality
  $('boot').classList.add('race-load')
- $('loadRound').textContent=tr('Chặng')+' '+String(index+1).padStart(2,'0')+'  /  08'
+ $('loadRound').textContent=tr('Chặng')+' '+String(index+1).padStart(2,'0')+'  /  '+courses.length
  $('loadName').textContent=events[index][0]
  $('loadSub').textContent=events[index][1]
  $('loadInfo').textContent=decimal((t.length/1000).toFixed(2))+' km  ·  '+lapCount(room?.laps??s.laps)+'  ·  '+tr(events[index][2])
@@ -249,7 +251,7 @@ async function start(room=null,network=null){
   v.root.traverse(o=>{if(o.material?.name==='Anodised graphite')o.castShadow=false})
   const group=new T.Group();group.add(v.root);scene.add(group)
   return {...v,group,shadow:shadow(scene,v.root,spec),pilot:!i?raceDriver(v.root,spec):null,
-   drive:!i&&spec.suv?cockpit(v.root,$('radar')):null}
+   drive:!i?cockpit(v.root,$('radar'),spec,tune.color):null}
  })
  reflections=carReflections(renderer,scene,vehicles[0].root,q,t.id)
  film=cinema(renderer,scene,camera,t.id,q)
@@ -303,7 +305,7 @@ function pause(){
 }
 function finish(){
  mode='done';audio.stop();keys.clear()
- showResults(race,[[tr('Chặng tiếp theo'),()=>{s.track=(s.track+1)%8;home();start()},'primary'],[tr('Nâng cấp'),()=>{home();ui.shop()}],[tr('Đua lại'),restart],[tr('Về garage'),home]])
+ showResults(race,[[tr('Chặng tiếp theo'),()=>{s.track=(race.track.id+1)%courses.length;home();start()},'primary'],[tr('Nâng cấp'),()=>{home();ui.shop()}],[tr('Đua lại'),restart],[tr('Về garage'),home]])
 }
 function updateHUD(p){
  const counting=mode==='count'||mode==='loading'||mode==='grid'
@@ -312,25 +314,9 @@ function updateHUD(p){
  $('timer').textContent=format(match&&goAt?Math.max(0,(performance.now()-goAt)/1000):race.time)
  $('guide').hidden=race.time>6
  $('count').textContent=counting?Math.ceil(remaining):race.time<.75?'GO!':''
- const d=p.distance%race.track.length
- const f=race.track.forks.find(f=>f.start-d<90&&d<f.entry)
- const label=f?.type==='charge'?tr('NẠP NITRO'):tr('LỐI TẮT')
- const charge=p.fork?.type==='charge'
- const r=race.track.ramps.find(r=>r.start-d<70&&d<r.start)
- const charging=charge?(p.speed<=3?tr('TĂNG GA ĐỂ NẠP'):p.boost>=.999?tr('NITRO ĐẦY'):tr('NẠP NITRO')):tr('ĐƯỜNG TẮT')
- $('message').textContent=p.jump?(p.rotation?'BARREL ROLL':'AIR TIME')+'  '+p.airTime.toFixed(1)+' s':p.drift?'DRIFT  '+p.driftTime.toFixed(1)+' s':p.branch?charging:f?(f.side>0?label+'  ❯❯':'❮❮  '+label):r?(r.offset>0?tr('DỐC NHẢY')+'  ❯':'❮  '+tr('DỐC NHẢY')):p.nitro?'NITRO':p.draft?tr('NÚP GIÓ'):''
- const cue=shiftCue(p,race.specs[0],mode==='count')
- if(cue&&(mode==='count'||mode==='race'&&(!p.drift&&!p.branch&&!f&&!r)))$('message').textContent=cue
- const hazard=!p.branch&&!p.jump&&!p.wreck&&!p.recovery&&race.time>0&&race.traffic.some(other=>{
-  const lane=approaching(race.track,p,other,1.65)
-  return lane!==null&&p.contact!==other&&Math.abs(lane-p.offset)<2.5
- })
- $('message').classList.toggle('hazard',hazard)
- if(hazard)$('message').textContent='⚠  '+tr('XE NGƯỢC CHIỀU')
- if(match){
-  online.standings(race)
-  if(p.wreck)$('message').textContent=tr('HỒI SINH')+'　'+(p.wreck.duration-p.wreck.age).toFixed(1)+' s'
- }else showProgress(race,p)
+ if(match)online.standings(race)
+ const kills=match?0:showProgress(race,p)
+ displaySignal(raceSignal(race,mode,kills))
 }
 function drawRace(dt,preview){
  const t=race.track,p=race.cars[0],here=t.sample(p.distance,p.offset)
@@ -382,14 +368,21 @@ function drawRace(dt,preview){
  $('hud').classList.toggle('in-cabin',driving)
  radar(race.cars)
  vehicles[0].pilot(p,driving)
- vehicles[0].drive?.(camera,p,driving,time,shake)
+ vehicles[0].drive(camera,p,driving,time,shake,dt)
  drawTraffic(race.traffic,p)
  const fov=mode==='coast'?dolly(race,camera,aim,here,p):driving?69+Math.min(6,p.speed*.07):[55,56,60][chase]+p.speed*.105+(p.nitro?6:0)-pose.slow*7
  // Frame the driver on the grid and cut back in time to judge the launch.
  // Keep the race clock, chosen camera and online grid timing untouched.
  const reveal=(mode==='count'||preview==='grid')&&remaining>1.55&&camIndex===0&&!reducedMotion.matches
  $('hud').classList.toggle('grid-shot',reveal)
- if(reveal){
+ if(t.id===9&&(reveal||preview==='gorge')){
+  // Establish the river below the pass during the existing grid cut.
+  const u=preview==='gorge'?.47:T.MathUtils.clamp((3-remaining)/1.45,0,1)
+  camera.position.set(74+16*u,85-13*u,96-24*u)
+  camera.up.copy(up)
+  camera.lookAt(96,1,-113)
+  camera.fov=camera.aspect<1?72:54
+ }else if(reveal){
   const car=vehicles[0].root,roof=cars[s.car].roof
   const u=T.MathUtils.clamp((3-remaining)/1.45,0,1)
   car.localToWorld(camera.position.set(-.61-.41*u,roof-.06,-2.23-.52*u))
@@ -406,8 +399,9 @@ function drawRace(dt,preview){
  reflections?.update(vehicles[0].group.position,p.speed,tunnel,dt)
  if(!preview)audio.update(dt,race,tunnel)
  updateHUD(p);lens(dt,p,s.blood)
- if(preview==='chase')drawStandby(scene,()=>film.draw(p,tunnel,here.pos.y,vehicles[0].outlets,time,pose.slow))
- else film.draw(p,tunnel,here.pos.y,vehicles[0].outlets,time,pose.slow)
+ const jets=driving?null:vehicles[0].outlets
+ if(preview==='chase')drawStandby(scene,()=>film.draw(p,tunnel,here.pos.y,jets,time,pose.slow))
+ else film.draw(p,tunnel,here.pos.y,jets,time,pose.slow)
 }
 function frame(now){
  const dt=Math.max(0,Math.min(.1,(now-prev)/1000));prev=now
@@ -487,7 +481,7 @@ function bind(){
   if(['race','count','coast'].includes(mode)&&!e.repeat&&e.code==='KeyM')ui.toggleMute()
   if(mode!=='race'&&mode!=='count')return
   if(['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault()
-  if(!e.repeat&&e.code==='KeyC'){camIndex=(camIndex+1)%(vehicles[0].drive?4:3);snap=true}
+  if(!e.repeat&&e.code==='KeyC'){camIndex=[3,2,0,1][camIndex];snap=true}
   if(!e.repeat&&e.code==='KeyR'&&mode==='race'&&!race.cars[0].wreck){race.respawn();snap=true}
   keys.add(e.code)
  })
@@ -533,5 +527,6 @@ async function init(){
  mode='home';$('boot').hidden=true
  if(params.has('qa')&&(import.meta.env.DEV||!import.meta.env.VITE_APEX_API_URL))window.qa={get mode(){return mode},get race(){return race},get model(){return model},get stats(){return {...renderer.info.render,backend,renderScale}},get canopy(){return model.root.getObjectByName('Inspection canopy')?.visible},get tunnel(){return world?.inTunnel},start,home,drawRace,settings:s,frame}
  renderer.setAnimationLoop(frame)
+ await online.joinInvitation(params.get('room'))
 }
 init().catch(showError)

@@ -6,6 +6,7 @@
 #home #quick{padding:var(--inset);background:linear-gradient(140deg,#142737ed,#07131fe6);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 48px #02091144}
 #city{container-type:inline-size;height:1em;white-space:nowrap;margin:.16em 0 .24em;line-height:1;font-size:min(5.15vw,9.5vh,94px)}
 #city span{display:flex;align-items:center;height:100%;font-size:min(1em,18.8cqw)}
+#city .mediumCity{font-size:min(1em,14.1cqw)}
 #city .longCity{font-size:min(1em,9.8cqw)}
 #quick .facts{margin:0;padding-block:clamp(14px,2.6vh,28px)}
 #quick .facts small{display:block;letter-spacing:.055em;margin-bottom:.32em}
@@ -84,10 +85,6 @@
 .shortcuts{padding:15px 0;flex-wrap:wrap;justify-content:space-between;gap:6px 10px;font-size:11px;line-height:1.5}
 .shortcuts b{color:var(--acid)}
 #dialog:has(.settingsBody)>.primary{width:auto;box-shadow:0 -8px 0 #091521;position:relative;flex:none;min-height:46px;margin:0 var(--inset) var(--inset);font-size:17px}
-#hud:not(.wrecked) #message:not(:empty):not(.hazard){
- color:#f0fffc;background:#061522df;border-bottom:2px solid var(--acid);
- border-radius:6px;padding:.22em .85em .28em;text-shadow:0 2px 5px #0008
-}
 #guide{background:#06111fbc;color:#e8f4ff;padding:.55em 1em;border-radius:6px}
 @media(min-width:851px) and (max-width:1160px){#guide{white-space:normal;width:40vw;line-height:1.6;bottom:0}}
 #meter[data-hud="compact"]{width:clamp(175px,min(19vw,31vh),400px)}

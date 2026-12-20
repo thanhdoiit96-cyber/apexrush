@@ -1,3 +1,4 @@
+import {courseCount} from '../src/career.js'
 import {chromium} from 'playwright-core'
 import {writeFileSync} from 'node:fs'
 const gl=process.argv.includes('gl'),all=process.argv.includes('all')
@@ -27,7 +28,7 @@ try{
  console.log('Pause',await page.evaluate(()=>[qa.race.time,qa.race.cars[0].speed,qa.stats]))
  await page.getByText('Đua lại',{exact:true}).click();await state('count')
  await page.keyboard.press('Escape');await page.getByText('Về garage',{exact:true}).click();await state('home')
- for(let i=0;i<(all?8:1);i++){
+ for(let i=0;i<(all?courseCount:1);i++){
   await page.evaluate(async i=>{qa.settings.track=i;await qa.start()},i)
   await page.waitForTimeout(400)
   await snap('track-'+i)

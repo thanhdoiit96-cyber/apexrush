@@ -2,11 +2,18 @@ import {tr,locale,decimal,carCount} from './i18n.js'
 export const LM=7
 // Save files and room membership use stable zero-based garage slots.
 export const starter=1
-export const prices=[
- 185000,0,0,36000,265000,195000,132000,148000,
- 210000,300000,82000,69000,22000,18000,52000,32000,
- 112000,225000,172000,156000,42000,92000,138000,48000
+// Append new slots here. A replacement keeps its slot and needs a paint
+// migration in profile.js. Do not let an importer's array order move saves.
+const slots=[
+ ['senna',185000],['zproto',0],['challenger',0],['supra',36000],
+ ['valkyrie',265000],['gemera',195000],['roadster',132000],['sto',148000],
+ ['sian',210000],['p1gtr',300000],['c8',82000],['gtr20',69000],
+ ['luxa',22000],['vf3',18000],['modelx',52000],['vf9',32000],
+ ['gt3',112000],['revuelto',225000],['endurance',172000],['hypercar',156000],
+ ['rally',42000],['wedge',92000],['streamliner',138000],['m4g82',48000]
 ]
+export const garageKeys=slots.map(([key])=>key)
+export const prices=slots.map(([,price])=>price)
 export function carLocked(profile,index){
  return !Number.isInteger(index)||!profile.owned[index]
 }
@@ -30,12 +37,65 @@ export function career(raw={}){
   ?raw.owned.map((owned,i)=>owned?raw.upgrades?.[i]??{}:null):null
  const legacy=old?.[0]&&old[1]&&old[2]?prices.map((_,i)=>old[i]?Object.fromEntries(
   Object.keys(parts).map(k=>[k,int(old[i][k],3)])):null):null
- return {
+ const bank={
   pricing:2,legacy,
   balance:int(raw?.balance),races:int(raw?.races),owned:prices.map((cost,i)=>!cost||raw?.owned?.[i]===true||(i===LM&&raw?.lm===true)),
-  stamps:Array.from({length:8},(_,i)=>int(raw?.stamps?.[i],15)),
+  stamps:Array.from({length:courseCount},(_,i)=>int(raw?.stamps?.[i],15)),
   upgrades:Array.from({length:prices.length},(_,i)=>Object.fromEntries(
    Object.keys(parts).map(k=>[k,int(raw?.upgrades?.[i]?.[k],3)])))
+ }
+ bank.records=records(raw?.records,bank)
+ return bank
+}
+
+// Only the first three bronze requirements changed. Preserve those old
+// medals once on import, without guessing old wins or driving statistics.
+function records(raw,bank){
+ const owned=bank.upgrades.filter((_,i)=>bank.owned[i])
+ const original=Number(bank.races>0)|
+  (Number(owned.some(u=>u.engine+u.grip+u.boost>0))<<1)|
+  (Number(bank.stamps.includes(15))<<2)
+ const wins=int(raw?.wins,bank.races)
+ const streak=int(raw?.streak,wins)
+ return {
+  original:raw==null?original:int(raw.original,7)&original,
+  laps:Math.max(bank.races,int(raw?.laps,bank.races*3)),
+  wins,streak,bestStreak:Math.max(streak,int(raw?.bestStreak,wins)),
+  hard:int(raw?.hard,wins),stock:int(raw?.stock,wins),noBoost:int(raw?.noBoost,wins),
+  clean:int(raw?.clean,bank.races),rolls:int(raw?.rolls),cuts:int(raw?.cuts),
+  driftMs:int(raw?.driftMs),draftMs:int(raw?.draftMs),kills:int(raw?.kills),
+  cars:bank.owned.map((owned,i)=>owned&&raw?.cars?.[i]===true),
+  // Bit 0 = podium over three laps, 1 = win, 2 = Hard win with all four missions.
+  tracks:bank.stamps.map((_,i)=>int(raw?.tracks?.[i],7))
+ }
+}
+function recordFinish(bank,race,p,mask){
+ const stats=bank.records,attempt=race.attempt
+ stats.laps+=race.laps
+ // Streaks are consecutive eligible finishes. A shorter or Easy race
+ // pauses the run. A loss in a qualifying race breaks it.
+ if(!(race.difficulty>=1&&race.laps>=2)||!attempt)return
+ const won=p.rank===1,id=race.track.id
+ stats.streak=won?stats.streak+1:0
+ stats.bestStreak=Math.max(stats.streak,stats.bestStreak)
+ stats.rolls+=int(attempt.rolls)
+ stats.cuts+=int(attempt.cuts)
+ stats.kills+=int(p.kills)
+ stats.draftMs+=int(Math.round(attempt.draft*1000))
+ stats.driftMs=Math.max(stats.driftMs,int(Math.round(attempt.drift*1000)))
+ if(p.rank<=3){
+  if(race.laps===3)stats.tracks[id]|=1
+  if(p.damage===0&&!p.wreckCount&&!attempt.resets)stats.clean++
+ }
+ if(!won)return
+ stats.wins++
+ stats.tracks[id]|=2
+ if(bank.owned[attempt.car])stats.cars[attempt.car]=true
+ if(attempt.stock)stats.stock++
+ if(!attempt.boosted)stats.noBoost++
+ if(race.difficulty===2){
+  stats.hard++
+  if(mask===15)stats.tracks[id]|=4
  }
 }
 export function offer(profile,car,key){
@@ -55,8 +115,10 @@ export function purchase(profile,car,key){
 
 const goals=[
  [3,2,1,1],[3,2.5,1.2,1],[3,3,.9,1],[2,2.5,1,1],
- [2,3,1.5,1],[2,3,1.8,2],[2,3.5,1.5,1],[1,4,1.8,2]
+ [2,3,1.5,1],[2,3,1.8,2],[2,3.5,1.5,1],[1,4,1.8,2],
+ [2,3.5,1.3,1],[2,4.5,1.4,1],[1,3,1.6,1]
 ]
+export const courseCount=goals.length
 const seconds=n=>decimal((Math.floor(n*10+1e-6)/10).toFixed(1))+' s'
 export function missions(track,p={}){
  const [rank,drift,air,kills]=goals[track]
@@ -76,7 +138,7 @@ const paid=new WeakMap()
 export function settle(profile,race){
  if(paid.has(race))return paid.get(race)
  const p=race.cars[0]
- if(!race.finished||!p.finished||!Number.isFinite(p.finishTime)||p.rank<1||p.rank>6)return null
+ if(race.online||!race.finished||!p.finished||!Number.isFinite(p.finishTime)||p.rank<1||p.rank>6)return null
  const id=race.track.id,goals=missions(id,p)
  const base=[600,450,350,260,200,150][p.rank-1]*race.laps
  const mask=goals.reduce((n,g,i)=>n|(Number(g.ok)<<i),0)
@@ -84,6 +146,7 @@ export function settle(profile,race){
  const total=base+bonus
  profile.stamps[id]|=mask
  profile.balance+=total;profile.races++
+ recordFinish(profile,race,p,mask)
  const receipt={goals,base,bonus,total,balance:profile.balance,rank:p.rank,finishTime:p.finishTime,
   table:race.cars.map(c=>({id:c.id,name:c.name,rank:c.rank,time:c.finished?c.finishTime:null,
    gap:Math.max(0,Math.round(race.goal-c.distance))})).sort((a,b)=>a.rank-b.rank)}

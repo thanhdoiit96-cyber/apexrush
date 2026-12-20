@@ -4,7 +4,7 @@ import {readFile,readdir} from 'node:fs/promises'
 export async function localBackend(origin){
  const config=JSON.parse(await readFile('wrangler.jsonc','utf8'))
  const worker=new Miniflare(convertV4MiniflareOptions({
-  modules:[config.main,'cloudflare/room.js','cloudflare/password.js','src/career.js','src/i18n.js','src/profile.js'].map(path=>({type:'ESModule',path})),compatibilityDate:config.compatibility_date,
+  modules:[config.main,'cloudflare/room.js','cloudflare/password.js','src/career.js','src/liveRace.js','src/i18n.js','src/profile.js'].map(path=>({type:'ESModule',path})),compatibilityDate:config.compatibility_date,
   compatibilityFlags:config.compatibility_flags,bindings:{ALLOWED_ORIGINS:origin},
   d1Databases:['DB'],durableObjects:{ROOMS:{className:'RaceRoom',useSQLite:true}},
   ratelimits:{LIMITER:{namespace_id:'2601',simple:{limit:12,period:60}}}

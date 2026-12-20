@@ -17,7 +17,7 @@ const vec=(...v)=>new T.Vector3(...v)
 const axis=vec(0,1,0)
 const shell=0xf1f6fa,dark=0x151d2a,trim=0x384453,mint=0x29efc6
 // Bake the many small panels of each rigid piece into one vertex-colour mesh.
-function parts(){
+export function parts(){
  const geometries=[]
  function add(g,color,x,y,z){
   const rgb=new T.Color(color),p=g.getAttribute('position')
@@ -167,7 +167,7 @@ export function raceDriver(root,spec){
  }
  const torso=suit.mesh(pilot,'Suit and harness',textile)
  const rim=root.getObjectByName('Steering wheel')
- const centre=rim?rim.position.clone().sub(pilot.position):vec(0,spec.key==='wedge'?-.204:-.315,-.48)
+ const centre=rim?rim.position.clone().sub(pilot.position):vec(0,-.315,-.48)
  const radius=rim ? .173 : .158
  const wheel=new T.Group()
  wheel.name='Driver grip'

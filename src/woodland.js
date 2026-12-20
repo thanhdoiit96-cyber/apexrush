@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Layered sprays for broadleaf canopies and distant stands of highland pine.
 // Camera-independent planes preserve depth as the car drives past.
-function foliage(pine,rnd){
+function foliage(pine,rnd,coastal=false){
  const c=document.createElement('canvas')
  c.width=512;c.height=512
  const ctx=c.getContext('2d')
@@ -12,7 +12,28 @@ function foliage(pine,rnd){
   ctx.lineWidth=width
   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x1,y1);ctx.stroke()
  }
- if(pine){
+ if(coastal){
+  // Rounded evergreen crowns. Secondary branch fans break up the rim
+  // of the canopy while leaving a gapped, dark understory.
+  twig(256,510,248,121,13,78)
+  for(let i=0;i<47;i++){
+   const a=i*2.4,r=Math.sqrt(rnd())
+   const x=247+176*r*Math.cos(a),y=193+123*r*Math.sin(a)+rnd()*58
+   const size=29+37*rnd(),sun=115+78*rnd()+28*(1-y/370)
+   twig(256,365,x,y,2+rnd()*5,68)
+   for(let j=0;j<18;j++){
+    const dir=j*2.4,b=size*Math.sqrt(rnd()),u=x+b*Math.cos(dir),v=y+b*Math.sin(dir)*.72
+    twig(x,y,u,v,1.6,85)
+    for(let k=0;k<11;k++){
+     const l=Math.min(255,Math.floor(sun+(y-v)*1.65+rnd()*71-42))
+     ctx.fillStyle='rgb('+l+','+l+','+l*.84+')'
+     ctx.beginPath()
+     ctx.ellipse(u+(rnd()-.5)*27,v+(rnd()-.5)*23,1.7+rnd()*3,2+rnd()*6,dir+k,0,2*Math.PI)
+     ctx.fill()
+    }
+   }
+  }
+ }else if(pine){
   twig(256,508,256,11,9,65)
   for(let i=0;i<108;i++){
    const y=20+i*3.8,w=(i%2?1:-1)*(12+200*(.32+.68*rnd())*(y/430)**.76)
@@ -43,8 +64,8 @@ function foliage(pine,rnd){
  const pos=[],index=[],uv=[],colors=[]
  for(let i=0;i<(pine?3:38);i++){
   const a=i*(pine?Math.PI/3:2.4),r=pine?0:.24*Math.sqrt(rnd()),y=pine?.5:.57+.31*rnd()
-  const w=pine?.207:.15+.09*rnd(),h=pine?.5:.16+.095*rnd()
-  const x=Math.cos(a)*r,z=Math.sin(a)*r,skew=pine?0:rnd()-.43
+  const w=coastal?.3+.034*i:pine?.207:.15+.09*rnd(),h=coastal?.49-.037*i:pine?.5:.16+.095*rnd()
+  const x=Math.cos(a)*r,z=Math.sin(a)*r,skew=coastal?.075*(i-1):pine?0:rnd()-.43
   const k=pos.length/3
   for(const s of [-1,1])for(const t of [-1,1]){
    const p=r+t*h*skew
@@ -90,5 +111,5 @@ export function woodland(id){
  }
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
  const material=new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.051,roughness:.94})
- return {bark,material,leaves:foliage(false,random),stand:[6,7].includes(id)?foliage(true,random):null}
+ return {bark,material,leaves:foliage(false,random),stand:[6,7,8,9,10].includes(id)?foliage(true,random,id===10):null}
 }

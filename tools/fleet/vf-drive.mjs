@@ -52,7 +52,7 @@ try{
   await p.keyboard.down('w')
   await wait(()=>qa.mode==='race'&&qa.race.time>2.3&&qa.race.cars[0].speed>7)
   await shot('race')
-  for(let k=0;k<3;k++)await p.keyboard.press('c')
+  await p.keyboard.press('c')
   await wait(()=>document.querySelector('#hud.in-cabin'))
   await p.waitForTimeout(600)
   assert.ok(await p.locator('#meter').isHidden())

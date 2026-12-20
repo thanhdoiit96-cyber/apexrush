@@ -1,4 +1,4 @@
-import {career,prices,parts,starter} from './career.js'
+import {courseCount,career,prices,parts,starter} from './career.js'
 
 // Only persist fields used by gameplay. Keep graphics/audio preferences local.
 const color=(s,fallback)=>typeof s==='string'&&/^#[a-f0-9]{6}$/i.test(s)?s:fallback
@@ -20,7 +20,7 @@ export const recordKey=id=>id===0?'saigon7':'sprint'+id
 export function profile(v={}){
  const best={},finishes={}
  // Numeric keys belong to the original short tracks. Retain them on sync.
- for(const i of Array.from({length:8},(_,i)=>[i,'tour'+i,recordKey(i)]).flat()){
+ for(const i of Array.from({length:courseCount},(_,i)=>[i,'tour'+i,recordKey(i)]).flat()){
   const lap=v?.best?.[i]
   if(Number.isFinite(lap)&&lap>0&&lap<86400)best[i]=lap
  }
@@ -43,7 +43,7 @@ export function validProgress(previous,next,importing=false){
  let spent=0
  for(const [i,price] of prices.entries()){
   if(previous.owned[i]&&!next.owned[i])return false
-  const old=importing&&next.legacy?.[i]
+  const old=importing&&i<previousPrices.length&&next.legacy?.[i]
   if(!previous.owned[i]&&next.owned[i])spent+=old?previousPrices[i]:price
   for(const [key,part] of Object.entries(parts)){
    const a=previous.upgrades[i][key],b=next.upgrades[i][key]

@@ -22,6 +22,7 @@ import {MeshPhysicalNodeMaterial} from 'three/webgpu'
 import {uniform,texture,vec2,mix as blend,positionLocal} from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {suspension,createDamage} from './vehicleRig.js'
+import {garageKeys} from './career.js'
 
 let engineAssembly
 export function installEngine(template){
@@ -29,7 +30,7 @@ export function installEngine(template){
 }
 
 // Track, overhangs, glasshouse and wheelbase vary independently of performance.
-export const cars = [
+const definitions = [
   senna,
   zproto,
   challenger,
@@ -40,6 +41,14 @@ export const cars = [
   sto,
   ...fleet,...vinfast,gt3,revuelto,...collectCars,m4
 ]
+const byKey=new Map(definitions.map(spec=>[spec.key,spec]))
+if(byKey.size!==definitions.length||new Set(garageKeys).size!==garageKeys.length||garageKeys.length!==definitions.length)
+  throw Error('Duplicate or unregistered vehicle in garage')
+export const cars=garageKeys.map(key=>{
+  const spec=byKey.get(key)
+  if(!spec)throw Error('Missing garage vehicle '+key)
+  return spec
+})
 const {sin,cos,PI,sqrt,abs,max,min,pow}=Math
 const vec=(...args)=>new T.Vector3(...args)
 const mix=(a,b,t)=>a+(b-a)*t
@@ -871,5 +880,6 @@ function animateCar({root,body,wheelsData,R,low,wheelMat,wheels,spokeCount,rotor
   headlamp.y=T.MathUtils.clamp(headlamp.y,.45,.98)-.52
   headlamp.z=-length*.5-.04
   const rear=rearLights(body,red,length,width)
-  return {root,update,length,headlamp,rear,outlets:exhaust.outlets}
+  const contactPatches=wheelsData.map(({hub,side,frontWheel})=>({hub,side,front:frontWheel}))
+  return {root,update,length,headlamp,rear,contactPatches,outlets:exhaust.outlets}
 }

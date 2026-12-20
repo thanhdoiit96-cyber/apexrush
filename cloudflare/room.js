@@ -1,3 +1,5 @@
+import {validSnapshot} from '../src/liveRace.js'
+import {courseCount} from '../src/career.js'
 import {DurableObject} from 'cloudflare:workers'
 import {passwordHash,checkPassword} from './password.js'
 
@@ -9,6 +11,7 @@ export class RaceRoom extends DurableObject {
  constructor(ctx,env){
   super(ctx,env)
   this.lastPacket=new Map()
+  this.lastPing=new Map()
   ctx.blockConcurrencyWhile(async()=>{this.room=await ctx.storage.get('state')})
  }
  // Update on membership changes and periodically renew a short lease, not on every poll.
@@ -54,7 +57,7 @@ export class RaceRoom extends DurableObject {
   if(action==='create'){
    if(room)return fail('duplicate')
    const {circuit:track,lap_count:laps}=body
-   if(!Number.isInteger(track)||track<0||track>7||![1,2,3].includes(laps))return fail('fields')
+   if(!Number.isInteger(track)||track<0||track>=courseCount||![1,2,3].includes(laps))return fail('fields')
    room={code,track,laps,host:me,listed:body.listed===true&&!passphrase,match:crypto.randomUUID(),phase:'lobby',players:[],
     credential:passphrase?passwordHash(passphrase):null,expires:now+30*minute}
   }
@@ -120,7 +123,7 @@ export class RaceRoom extends DurableObject {
   await this.ctx.storage.put('state',room)
   if(action==='ticket')return {ticket}
   if(action==='leave')return {}
-  return {code,me,match:room.match,track:room.track,laps:room.laps,phase:room.phase,
+  return {code,me,heartbeat:true,match:room.match,track:room.track,laps:room.laps,phase:room.phase,
    host:room.host,locked:!!room.credential,untilStart:room.startAt?room.startAt-Date.now():null,
    players:room.players.map(({id,name,car,color,ms,retired,ready})=>({id,name,car,color,ms,retired,ready}))}
  }
@@ -144,12 +147,19 @@ export class RaceRoom extends DurableObject {
   if(!player||player.retired||player.ms!==null||room.expires<=now||now-player.seen>minute){
    ws.close(1000,'Inactive');return
   }
-  if(room.phase!=='race'||now<room.startAt||now-(this.lastPacket.get(id)||0)<80)return
   if(typeof raw!=='string'||raw.length>800){ws.close(1008,'Invalid packet');return}
-  this.lastPacket.set(id,now)
   let packet
   try{packet=JSON.parse(raw)}catch{return}
-  if(!Number.isSafeInteger(packet?.seq))return
+  if(Number.isFinite(packet?.ping)){
+   if(now-(this.lastPing.get(id)||0)<500)return
+   this.lastPing.set(id,now)
+   player.seen=now
+   ws.send(JSON.stringify({pong:packet.ping}))
+   return
+  }
+  if(room.phase!=='race'||now<room.startAt||now-(this.lastPacket.get(id)||0)<65)return
+  if(!validSnapshot(packet))return
+  this.lastPacket.set(id,now)
   const message=JSON.stringify({id,packet})
   for(const peer of this.ctx.getWebSockets()){
    if(peer!==ws&&peer.readyState===1)peer.send(message)

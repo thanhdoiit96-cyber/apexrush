@@ -1,5 +1,5 @@
 const clamp = (x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x))
-export const lanes = [4,4,3,2,4,5,3,3]
+export const lanes = [4,4,3,2,4,5,3,3,2,2,4]
 
 // Store the gradient of the mineral field alongside its albedo. Filtering
 // the signed slopes in the mip chain removes sparkle as the camera recedes.
@@ -49,7 +49,7 @@ export function pavingData(id,q) {
   const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const n=q===0?512:1024, h=n*2
   const wet=id===0,ice=id===2,stones=id===3,drizzle=id===7
-  const palette=[[39,43,50],[82,75,68],[106,127,139],[108,86,70],[74,76,76],[71,71,70],[78,78,76],[67,70,72]][id]
+  const palette=[[39,43,50],[82,75,68],[106,127,139],[108,86,70],[74,76,76],[71,71,70],[78,78,76],[67,70,72],[86,82,78],[75,74,71],[71,74,77]][id]
   const maps=Array.from({length:wet?4:3},()=>new Uint8Array(n*h*4))
   const base=maps[0],rma=maps[1],norm=maps[2],glow=maps[3]
   const strips=Array.from({length:38},(_,i)=>({

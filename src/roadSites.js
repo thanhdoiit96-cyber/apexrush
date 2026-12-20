@@ -20,7 +20,7 @@ export function roadSites({id,width,length,curvature,underpass,forks,ramps,fords
  const precipitation=id===0||id===7?'rain':id===2?'snow':null
  const props=[],rails=[],puddles=[]
  let next=0
- for(let d=[492,270,315,240,310,300,405,325][id];d<length-130;d+=9){
+ for(let d=[492,270,315,240,310,300,405,325,325,307,413][id];d<length-130;d+=9){
   if(d<next||blocked.some(([a,b])=>d+65>a&&d-23<b))continue
   const side=(props.length/2+id)%2?1:-1
   const outside=-(Math.sign(curvature(d+24))||side)

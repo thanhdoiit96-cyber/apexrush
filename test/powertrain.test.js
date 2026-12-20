@@ -133,6 +133,64 @@ test('exhaust pulses with engine load, tapers to transparency and shuts off on w
  assert.equal(jet.visible,false)
 })
 
+test('boost ignition and pressure waves drive the same jet on both outlets',()=>{
+ const body=new T.Group()
+ const electric=exhaustJets(body,[],'#00cfff',false)
+ const cmd={nitro:true,speed:50,rpm:6000}
+ electric.update(dt,cmd)
+ assert.equal(body.children.length,0)
+ for(const low of [true,false]){
+  const {outlets:[jet,other],update}=exhaustJets(body,[[0,0,0],[1,0,0]],'#00cfff',low)
+  assert.equal(jet.geometry,other.geometry)
+  assert.equal(jet.material,other.material)
+  const gas=jet.userData
+  assert.equal(gas.burst,0)
+  update(dt,cmd)
+  assert.equal(gas.burst,1)
+  let crests=0,armed=false
+  for(let i=0;i<120;i++){
+   update(dt,cmd)
+   assert.ok(gas.pressure>0&&gas.pressure<=1&&gas.burst>=0&&gas.burst<=1)
+   assert.equal(gas.pressure,other.userData.pressure)
+   assert.equal(gas.burst,other.userData.burst)
+   if(gas.burst<.05)armed=true
+   if(armed&&gas.burst>.9){crests++;armed=false}
+  }
+  assert.ok(crests>=4)
+  update(.2,{...cmd,clutch:0})
+  assert.ok(gas.pressure<.35)
+  for(const cutoff of [{speed:0},{wreck:{}}]){
+   update(dt,{...cmd,flash:1,...cutoff})
+   assert.equal(gas.pressure,0)
+   assert.equal(gas.burst,0)
+   update(dt,cmd)
+   assert.equal(gas.burst,1)
+  }
+ }
+})
+
+test('incandescent pulses travel from the nozzle towards the tip',()=>{
+ const {outlets:[jet],update}=exhaustJets(new T.Group(),[[0,0,0]],'#00cfff',false)
+ const color=jet.geometry.getAttribute('color')
+ const near=[],far=[],cmd={nitro:true,speed:50,rpm:6000}
+ // Capture a steady-state cycle starting at a pressure crest.
+ const frame=1/240
+ let crests=0
+ for(let i=0;i<240;i++){
+  const last=jet.userData.burst
+  update(frame,cmd)
+  if(i<120)continue
+  if(last<.9&&jet.userData.burst>=.9)crests++
+  if(!crests)continue
+  if(crests===2)break
+  near.push(color.getY(8*12))
+  far.push(color.getY(24*12))
+ }
+ const peak=signal=>signal.indexOf(Math.max(...signal))
+ assert.ok(peak(near)>0&&peak(near)<peak(far))
+ for(const signal of [near,far])assert.ok(Math.max(...signal)-Math.min(...signal)>.5)
+})
+
 test('nitro curves symmetrically behind a fixed outlet and follows the vapor path',()=>{
  for(const low of [false,true]){
   const run=steer=>{

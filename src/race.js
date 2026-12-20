@@ -39,6 +39,10 @@ export class Race {
     this.rails=track.rails.map(site=>({...site,hit:null}))
     this.trafficOffset=0
     this.difficulty = Math.round(clamp(difficulty,0,2))
+    // Solo challenges span respawns. Keep the attempt on the race rather
+    // than on the car, which gets rebuilt on every recovery.
+    this.attempt={car:carStats.index,stock:!upgrades.engine&&!upgrades.grip&&!upgrades.boost,
+      resets:0,boosted:false,rolls:0,cuts:0,draft:0,drift:0}
     this.cars = Array.from({length:6},(_,i)=>newCar(i,track))
     const types=['Hypercar','Street Sports','Muscle','Supercar','Track Racing','Concept','Electric']
     const index=carStats.index??Math.max(0,types.indexOf(carStats.type))
@@ -76,6 +80,7 @@ export class Race {
   }
 
   recover(car){
+    if(!car.id)this.attempt.resets++
     const {gate,lap,lapStart,checkpoint,bestLap,score,branchesTaken,chargeTime,
       totalDrift,totalAir,kills,wreckCount,rank} = car
     Object.assign(car,newCar(car.id,this.track),{
@@ -261,6 +266,11 @@ export class Race {
     const center=c.fork?.offset(d)??0
     const spec=this.specs[c.id]
     const velocity=integrate(c,spec,t,cmd,d,bend,dt)
+    if(human&&!this.online){
+      if(c.nitro)this.attempt.boosted=true
+      if(c.draft)this.attempt.draft+=dt
+      this.attempt.drift=Math.max(this.attempt.drift,c.driftTime)
+    }
     const factor=c.fork?cutFactor(c.fork,d,bend):1
     const advance=velocity*factor*dt
     c.distance+=advance
@@ -280,6 +290,7 @@ export class Race {
         if (next>=(fork.start+fork.end)/2 && Math.abs(shift)<t.width*.37 && (Math.abs(c.offset)<=t.width/2-.99 || next>=fork.end)) {
           c.branch=false
           c.fork=null
+          if(human&&fork.type==='cut')this.attempt.cuts++
           c.score+=fork.type==='charge'?375:250
         }
       }
@@ -399,6 +410,7 @@ export class Race {
       c.landing=1
       if(!coasting){
         c.boost=Math.min(1,c.boost+(c.rotation?.25:.09))
+        if(!c.id&&c.rotation)this.attempt.rolls++
         c.score+=Math.round(100*c.airTime)+(c.rotation?500:0)
       }
       c.airTime=0

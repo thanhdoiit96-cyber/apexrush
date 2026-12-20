@@ -204,11 +204,10 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   c.loadZ=damp(c.loadZ,clamp((c.speed-v)/(dt*G),-2.4,1.65),12,dt)
 
   const center=c.fork?.offset(d)??0
-  // A fork still carries the car along its path, but the driver chooses
-  // where to run across its width. No lane magnet at the split.
-  const centering=manual?(c.branch?.24:0):(c.branch?1.7:.48)
-  const assist=turn?0:clamp((center-c.offset)*centering,-2.95,2.95)*Math.min(1,v/7)
-  const commanded=c.steer*Math.min(v*.47,13.5*s.grip)*(1+.14*c.slide)*(c.branch?.52:1)
+  // Players keep their line across the full width of a fork. Only bots
+  // receive a correction toward their chosen lane.
+  const assist=manual||turn?0:clamp((center-c.offset)*(c.branch?1.7:.48),-2.95,2.95)*Math.min(1,v/7)
+  const commanded=c.steer*Math.min(v*.47,13.5*s.grip)*(1+(manual?.04:.14)*c.slide)*(c.branch?.52:1)
   const steerAngle=Math.atan2(commanded+assist,Math.max(v,9))
   const bodyAngle=Math.atan2(c.lateral,Math.max(v,9))
   c.steerAngle=steerAngle
@@ -217,7 +216,7 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   const fraction=clamp(thrust/(traction*(manual?1.38:1.75)),-.91,.85)
   const available=gripLoad*Math.sqrt(1-fraction*fraction)
   const demand=v*v*bend
-  const over=Math.max(0,Math.abs(demand)-(manual?c.branch?.9:.54:2.1)*available)
+  const over=Math.max(0,Math.abs(demand)-(manual?c.branch?.74:.42:2.1)*available)
   const saturation=manual?saturate(over/(available*3.2)):0
   const slideDirection=Math.sign(c.steer||bend)
   const oversteer=c.slide*slideDirection*.35
@@ -230,11 +229,15 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   // Cornering load continues to push the car out even when steering is
   // released. Weaker tyres take longer to arrest that motion. A drift
   // also costs lateral grip, so holding the handbrake cannot auto-turn.
-  const push=manual?.287/Math.max(.55,roadGrip**1.45):.116
-  const driftOut=Math.sign(bend)*Math.min(manual?11:11.5,over*push)*(1-c.slide*(manual?.27:.66))*(c.branch?.24:1)
+  const push=manual?.325/Math.max(.55,roadGrip**1.45):.116
+  // Low grip also slows the lateral response. A fixed slip limit would
+  // make a saturated wet tyre run tighter than a dry one at the same speed.
+  const slipLimit=manual?11+8*clamp(.8-roadGrip,0,.35):11.5
+  const driftOut=Math.sign(bend)*Math.min(slipLimit,over*push)*(1-c.slide*(manual?.12:.66))*(c.branch?(manual?.27:.24):1)
   const desired=commanded+assist-driftOut
   const steerForce=Math.max(8,available*3.6)*(1-.2*c.slide)
-  const responseRate=manual?(turn?9.1:2.55)*(1-.14*saturation):8.7
+  // Releasing the wheel lets existing sideslip run out more slowly.
+  const responseRate=manual?(turn?9.1:2.02)*(1-.14*saturation):8.7
   const response=(desired-c.lateral)*(c.jump?1.2:responseRate*roadGrip*(1-.43*c.slide))
   const lateralForce=clamp(response,-steerForce,steerForce)
   // Unequal drag on the tyres pulls toward the submerged side.

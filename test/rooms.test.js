@@ -18,7 +18,7 @@ test('D1 login, rooms, socket tickets and race results on workerd',async t=>{
   assert.notEqual(response.status,500,action+' server error')
   return data
  }
- const options={listed:true,passphrase:'test-pass',alias_name:'Hải Đăng',model:15,paint:'#ff9900',circuit:2,lap_count:3}
+ const options={listed:true,passphrase:'test-pass',alias_name:'Hải Đăng',model:15,paint:'#ff9900',circuit:10,lap_count:3}
  assert.equal((await fetch(url+'/api',{headers:{Origin:'https://other.invalid'}})).status,403)
  assert.equal((await call(1,'create',options)).error,'login')
  for(let n=1;n<=5;n++){
@@ -57,9 +57,10 @@ test('D1 login, rooms, socket tickets and race results on workerd',async t=>{
   assert.deepEqual((await call(n,'session')).profile,copy)
  }
  assert.equal((await call(2,'saveProfile',{owner:users[1],revision:2,profile:data})).error,'fields')
+ assert.equal((await call(1,'create',{...options,circuit:11})).error,'fields')
  const lobby=await call(1,'create',options)
  assert.equal(lobby.host,users[1])
- assert.equal(lobby.track,2)
+ assert.equal(lobby.track,10)
  assert.equal(lobby.laps,3)
  assert.ok(!JSON.stringify(lobby).includes('test-pass'))
  code=lobby.code
@@ -99,7 +100,8 @@ test('D1 login, rooms, socket tickets and race results on workerd',async t=>{
  assert.equal((await call(2,'poll')).players[0].ms,ms)
  assert.equal((await db.prepare('SELECT finish_ms FROM results').first()).finish_ms,ms)
  assert.equal((await db.prepare('SELECT car FROM results').first()).car,15)
- const open={...options,passphrase:''}
+ assert.equal((await db.prepare('SELECT track FROM races').first()).track,10)
+ const open={...options,circuit:2,passphrase:''}
  const list=async n=>(await call(n,'list')).rooms
  code=(await call(5,'create',open)).code
  assert.deepEqual(await list(5),[])

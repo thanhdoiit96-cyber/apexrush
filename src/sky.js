@@ -67,7 +67,7 @@ function weatherSky(id,quality,gpu,bearing,clouds,clock,sun,scene){
   sky=sky.add(uniform(new T.Color(0x39efbe)).mul(glow))
     .add(uniform(new T.Color(0x9064e4)).mul(lat.sub(.31).abs().mul(-14).exp().mul(rays).mul(.38)))
  }
- const baseTint=uniform(new T.Color([0x18213a,0x9db0c4,0x283d62,0x705272,0x8b9fae,0xb8a08b,0x8ca2b5,0x607688][id]))
+ const baseTint=uniform(new T.Color([0x18213a,0x9db0c4,0x283d62,0x705272,0x8b9fae,0xb8a08b,0x8ca2b5,0x607688,0xad9c9b,0x999991,0x88a5bf][id]))
  const interior=depth.mul(-.7).exp().mul(.58).add(.88).mul(detail.a.mul(.17).add(.91))
  const edge=light.y.mul(.95).add(light.z.mul(2.1)).add(.145)
  const vapor=baseTint.mul(interior).add(source.mul(edge.mul(night?.035:id===7?.28:1.15)))
@@ -103,7 +103,7 @@ export function lights(scene,id,quality,gpu,track){
  scene.fog=new T.FogExp2(horizon,density*(night?1:.88));scene.background=new T.Color(horizon)
  const hemi=new T.HemisphereLight(night?0xabcfff:0xddeeff,night?0x6c6585:0xc1ad9c,night?.95:1.42)
  const sun=new T.DirectionalLight(sunColor,night?1.1:2.2)
- const bearing=new T.Vector3(.45,[.34,.82,.2,.14,.68,.24,.65,.52][id],-.85).normalize()
+ const bearing=new T.Vector3(.45,[.34,.82,.2,.14,.68,.24,.65,.52,.36,.32,.74][id],-.85).normalize()
  const clouds=cloudField(id,Math.random()*760)
  scene.environment=probe(id,bearing,clouds);scene.environmentIntensity=night?.72:.9
  sun.castShadow=quality>0
@@ -189,10 +189,10 @@ export function lights(scene,id,quality,gpu,track){
   const sweep=player.outlets[0]?.userData.bend??0
   jet.target.position.set(.52*sweep,-.61,.78).applyQuaternion(body.quaternion).add(jet.position)
   jet.intensity=p.nitro?7:0
-  if(p.nitro&&player.outlets.length){
-   const {tint,power}=player.outlets[0].userData
-   jet.color.copy(tint)
-   jet.intensity=5.6*power
+  if(player.outlets.length){
+   const {tint,pressure,burst}=player.outlets[0].userData
+   jet.color.copy(tint).lerp(tunnelWhite,.14*burst)
+   jet.intensity=5.1*pressure+2.6*burst
   }
   if(p.wreck)jet.intensity=0
   const burning=racers.filter(c=>c.wreck&&vehicles[c.id].group.visible)

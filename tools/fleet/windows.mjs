@@ -5,6 +5,7 @@ import {once} from 'node:events'
 import {readFile,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import specs from '../../src/fleet.json' with {type:'json'}
+import {garageKeys} from '../../src/career.js'
 
 const root=new URL('../../',import.meta.url)
 const app=spawn(process.execPath,['tools/play.mjs'],{
@@ -41,18 +42,18 @@ try{
   }
   console.log('Offline gallery OK')
   // A fresh isolated context needs a funded guest profile for race checks.
-  await page.addInitScript(()=>{
+  await page.addInitScript(count=>{
     if(location.protocol==='http:'&&!localStorage.getItem('apex-v2'))localStorage.setItem('apex-v2',JSON.stringify({
-     car:0,track:0,laps:1,tune:{},best:{},career:{owned:Array(16).fill(true)}
+     car:0,track:0,laps:1,tune:{},best:{},career:{owned:Array(count).fill(true)}
     }))
-  })
+  },garageKeys.length)
   await page.goto(url)
   await page.locator('#boot').waitFor({state:'hidden',timeout:60000})
   await page.click('[data-tab="1"]')
-  for(let j=0;j<7;j++)await page.click('#carNext')
   for(const spec of specs){
     const loaded=page.waitForResponse(r=>r.url()===url+'fleet/'+spec.key+'.glb')
-    await page.click('#carNext')
+    await page.click('#pickCar')
+    await page.click('[data-car="'+garageKeys.indexOf(spec.key)+'"]')
     assert.equal(await (await loaded).finished(),null)
     assert.equal(await page.locator('#model').textContent(),spec.name)
     await page.locator('[data-set="color"].on').waitFor()

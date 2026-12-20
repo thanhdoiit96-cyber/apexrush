@@ -2,6 +2,7 @@ import { chromium } from 'playwright-core'
 import { mkdir,writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import specs from '../../src/fleet.json' with {type:'json'}
+import {garageKeys} from '../../src/career.js'
 const dir='evidence/fleet'
 await mkdir(dir,{recursive:true})
 const base=process.env.APEX_URL||'http://127.0.0.1:5188/'
@@ -16,10 +17,10 @@ try{
  if(!race){
   await page.goto(base+'tools/car-review.html?'+(gl?'fallback':'gpu'))
   await page.waitForFunction(()=>!!window.review)
-  for(const [i,s] of specs.entries()){
+  for(const s of specs){
    const views=process.argv.includes('all')?[0,1,2,3,4,5,6,7,8]:[0,1]
    for(const v of views){
-    await page.evaluate(([i,v])=>review(i+8,v),[i,v])
+    await page.evaluate(([i,v])=>review(i,v),[garageKeys.indexOf(s.key),v])
     await snap(s.key+'-'+v)
    }
    console.log(s.name)
@@ -29,9 +30,9 @@ try{
   await page.waitForFunction(()=>window.qa?.mode==='home')
   await page.evaluate(()=>qa.settings.career.owned.fill(true))
   await page.click('[data-tab="1"]')
-  for(let j=0;j<7;j++)await page.click('#carNext')
   for(const [i,s] of specs.entries()){
-   await page.click('#carNext')
+   await page.click('#pickCar')
+   await page.click('[data-car="'+garageKeys.indexOf(s.key)+'"]')
    await page.waitForFunction(name=>qa.model.root.name===name,s.name)
    assert.equal(await page.evaluate(()=>qa.settings.tune.color),s.color)
    await page.waitForTimeout(400)
@@ -47,7 +48,7 @@ try{
     assert.equal(await page.evaluate(()=>qa.settings.tune.kit),false)
     await page.click('[data-set="kit"][data-value="true"]')
    }
-   await page.evaluate(t=>{qa.settings.track=t},[0,1,3,5,6][i])
+   await page.evaluate(t=>{qa.settings.track=t},[0,1,3,5,6][i%5])
    if(!i&&!gl){
     let release
     const hold=new Promise(resolve=>release=resolve)

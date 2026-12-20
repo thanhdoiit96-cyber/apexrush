@@ -22,6 +22,10 @@ function mask(type) {
       const groove=abs(sin(u*7.2))<.14?.44:1
       const lug=cos(29*v+abs(u)*12)> .83?.64:1
       alpha=clamp((1-abs(u))*14)*(.85+.1*sin(u*30)+.05*cos(23*v+40*u))*groove*lug
+    }else if(type==='petal'){
+      // Split lip and tapered base of a single Prunus petal.
+      const edge=.7*Math.sqrt(max(0,1-v*v))*(.81+.33*v)
+      alpha=clamp((edge-abs(u+.083*sin(3*v)))*40)*clamp((.77+.74*abs(u)-v)*26)
     }else if(type==='leaf'){
       const width=.61*(1-v*v)
       alpha=clamp((width-abs(u+.13*sin(v*3)))*48)*(.7+.25*sin(28*v+abs(u)*15))
@@ -105,7 +109,10 @@ const profiles=[
   [105,3.7,1.45,0xa9c15e,'leaf'],
   [245,6,.41,0xffdfaa,'sand'],
   [110,1.4,.32,0xe2fcff,'salt'],
-  [185,-2.3,6.8,0xcbe1e1]
+  [185,-2.3,6.8,0xcbe1e1],
+  [495,2.45,1.49,0xff9dc1,'petal'],
+  [84,2.6,.41,0xfce2b1,'wind'],
+  [102,-3.4,.32,0xffecba,'wind']
 ]
 
 export function createFX(scene,track,quality=1,inTunnel=()=>0){
@@ -117,8 +124,9 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
   const rain=type==='rain',dust=type==='sand',snow=type==='snow',leaf=type==='leaf'
   const soft=mask('soft'),vapor=mask('vapor')
   const count=Math.round(density*scale)
-  const air=layer(root,'Weather',count,leaf?mask('leaf'):soft,rain||snow)
-  const fog=layer(root,'Turbulent wakes',Math.ceil(330*scale)+24,vapor)
+  const petals=type==='petal'
+  const air=layer(root,'Weather',count,leaf||petals?mask(type):soft,rain||snow)
+  const fog=layer(root,'Turbulent wakes',Math.ceil(440*scale)+24,vapor)
   const glare=layer(root,'Spark filaments',Math.ceil((track.fords.length?1200:260)*scale)+100,soft,true)
   // Store a separate history for each axle. A busy pack cannot erase the
   // player's racing line. Only nearby segments go back to the GPU.
@@ -161,6 +169,11 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
       const z=(fract(a.z+(.46*t-origin.z)/38)-.5)*38
       const y=(fract(a.y+(-fall*t-origin.y)/15)-.5)*15
       p.set(origin.x+x+sway,origin.y+y,origin.z+z)
+      if(petals){
+        p.x+=.92*sin(phase*1.2+cos(time*.7))
+        p.y+=.19*sin(phase*4.7)+.37*cos(phase*1.9)
+        p.z+=.91*sin(phase*1.21)
+      }
       v.subVectors(p,camera.position)
       const depth=v.dot(view)
       if(depth<1||depth>31||abs(v.dot(right))>depth*1.6)continue
@@ -180,11 +193,17 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
         h.set(-wind,fall,-.46).addScaledVector(headDir,player.speed).multiplyScalar(radius*.0063)
         w.crossVectors(h,view).normalize().multiplyScalar(.011*radius)
         air.card(p,w,h,wetLight,opacity*.48)
+      }else if(petals){
+        const flip=sin(phase*4.7),facing=abs(flip)
+        const size=.042*radius
+        wetLight.copy(fogColor).lerp(white,.22+.25*flip).multiplyScalar(.81+.42*facing)
+        billboard(air,p,size*(.19+.81*facing),size*1.28,phase*1.67+cos(phase*3.12),wetLight,
+          opacity*(.7+.28*facing))
       }else if(leaf){
         billboard(air,p,.061*radius*(.2+abs(sin(phase*3))),.077*radius,phase*2,fogColor,opacity*.89)
       }else {
         const size=radius*(snow?.04:dust?.032:.019)
-        billboard(air,p,size,size*(snow?1.15:1.4),phase,snow?wetLight:fogColor,opacity*(snow?.69:.53))
+        billboard(air,p,size,size*(snow?1.15:1.4),phase,snow?wetLight:fogColor,opacity*(snow?.69:type==='wind'?.32:.53))
       }
     }
     if(dust){
@@ -199,16 +218,16 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
     }
   }
 
-  const pool=Array.from({length:Math.ceil(250*scale)},()=>({
+  const pool=Array.from({length:Math.ceil(360*scale)},()=>({
     p:new V(),v:new V(),age:0,life:0
   }))
   const marks=markCapacity.map(capacity=>({cursor:0,count:0,segments:Array.from({length:capacity},()=>({
     a:new V(),b:new V(),c:new V(),d:new V(),strength:0,distance:0
   }))}))
-  const wheels=Array.from({length:12},()=>({a:new V(),b:new V(),valid:false,credit:0}))
+  const wheels=Array.from({length:24},()=>({a:new V(),b:new V(),valid:false,credit:0}))
   const lastHit=new Float32Array(6),lastLanding=new Float32Array(6)
   let particleHead=0,surge=0,streakTime=0,lastTime=0,lastRace
-  function spawn(start,forward,side,speed,kind,sign){
+  function spawn(start,forward,side,speed,kind,sign,intensity=1){
     const a=pool[particleHead++%pool.length]
     const spark=kind==='spark',spray=kind==='spray'
     a.kind=kind;a.age=0
@@ -217,7 +236,7 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
     a.v.copy(forward).multiplyScalar(spark?speed*(.2+.48*rand())-9*rand():speed*(.19+.13*rand()))
     a.v.addScaledVector(side,(spark?rand()*15-6:rand()*2.8+.55)*sign)
     a.v.y+=spark?rand()*8+.15:spray?rand()*3.3+1:rand()*1.2+.5
-    a.spin=rand()*PI;a.size=.58+rand()*.6
+    a.spin=rand()*PI;a.size=(.58+rand()*.6)*Math.sqrt(intensity)
     if(spray||kind==='dust'&&snow){
       // Release the tread film as a low, outward fan. The fine mist
       // decelerates more quickly than a bead thrown from the contact patch.
@@ -237,8 +256,9 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
       a.life=.33+.32*rand()
     }
   }
-  const tread=new V(),axle=new V(),dir=new V(),outer=new V(),inner=new V()
-  const exhaustColor=new T.Color(0x898fa1)
+  const patchAxis=new V(),tread=new V(),axle=new V(),dir=new V(),outer=new V(),inner=new V()
+  const exhaustColor=new T.Color(0xa4a9b8),hotGas=new T.Color(0xff862b)
+  const plumeLight=new T.Color()
   // Project the glow onto the road tangent. A camera-facing sprite here
   // would intersect the asphalt and leave a sharp line below the exhaust.
   function spill(point,sample,color,alpha){
@@ -290,7 +310,7 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
     const {outlets,rear}=model
     const i=car.id,delta=abs(car.distance-player.distance)%track.length
     if(min(delta,track.length-delta)>95){
-      wheels[i*2].valid=wheels[i*2+1].valid=false
+      for(let j=i*4;j<i*4+4;j++){wheels[j].valid=false;wheels[j].credit=0}
       return
     }
     const sample=track.sample(car.distance,car.offset)
@@ -306,41 +326,47 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
     const exposed=1-inTunnel(car.distance)
     if(model.group?.visible)tailGlow(car,sample,rear,camera,exposed)
     const contact=!car.jump&&!car.ramp&&car.height<.13&&car.speed>7
-    for(let j=0;j<2;j++){
-      const sign=j===0?-1:1
-      const state=wheels[2*i+j],bank=marks[i]
-      tread.copy(sample.pos).addScaledVector(dir,-1.36).addScaledVector(axle,.824*sign)
+    // Each wheel has its own trail and emitter. The live hubs include
+    // suspension travel, axle spacing and the inside wheel's steering angle.
+    for(let j=0;j<4;j++){
+      const {hub,side:sign,front}=model.contactPatches[j]
+      const state=wheels[4*i+j],bank=marks[i]
+      const x=hub.position.x,z=-hub.position.z,angle=hub.rotation.y
+      tread.copy(sample.pos).addScaledVector(dir,z).addScaledVector(axle,x)
       tread.y+=.036
-      if(struck&&sign===(car.impactSide||Math.sign(car.offset)||1)){
+      patchAxis.copy(axle).multiplyScalar(cos(angle)).addScaledVector(dir,sin(angle))
+      if(!front&&struck&&sign===(car.impactSide||Math.sign(car.offset)||1)){
         p.copy(sample.pos).addScaledVector(axle,sign*.96)
         if(car.contact)p.addScaledVector(dir,1.86)
         p.y+=car.height
         for(let k=0;k<Math.ceil((14+car.hit*20)*scale);k++)spawn(p,dir,axle,car.speed,'spark',sign)
       }
-      if(contact&&(track.fords.length||track.puddles.length)){
-        for(const axleOffset of [-1.36,1.36]){
-          const water=track.waterAt(car.distance+axleOffset,car.offset+.824*sign)
-          if(!water)continue
-          p.copy(tread).addScaledVector(dir,axleOffset+1.36)
-          state.credit+=dt*water*scale*(i===0?128:38)*clamp(car.speed/27)
-          while(state.credit>=1){
-            spawn(p,dir,axle,car.speed,'splash',sign)
-            state.credit--
-          }
-        }
-      }
-      if(contact&&!car.water&&(locked||landed||loose||exposed>0&&(rain||snow))){
-        const kind=rain&&exposed?'spray':loose||snow&&exposed?'dust':'smoke'
-        const rate=(locked||loose?83:rain?42:16)*scale*(i===0?1:.48)
-        state.credit+=rate*dt*(locked||loose?1:exposed)*clamp(car.speed/35)+(landed?4*scale:0)
+      if(!contact){state.valid=false;state.credit=0;continue}
+      const water=(track.fords.length||track.puddles.length)?
+        track.waterAt(car.distance+z*cos(yaw)-x*sin(yaw),car.offset+x*cos(yaw)+z*sin(yaw)):0
+      const slip=front?abs(car.frontSlip||0):abs(car.rearSlip||0)
+      const load=clamp(.5-sign*(car.loadX||0)*.095)
+      const intensity=front?(.41+.59*clamp(slip*3.8+abs(angle)*.66+load*.3)):1
+      const sliding=locked&&(!front||car.drift||car.wreck||car.brake||slip>.08)
+      if(water){
+        state.credit+=dt*water*scale*(i===0?128:38)*clamp(car.speed/27)
         while(state.credit>=1){
-          spawn(tread,dir,axle,car.speed,kind,sign)
+          spawn(tread,dir,patchAxis,car.speed,'splash',sign)
+          state.credit--
+        }
+      }else if(sliding||landed||loose||exposed>0&&(rain||snow)){
+        const kind=rain&&exposed?'spray':loose||snow&&exposed?'dust':'smoke'
+        const rate=(sliding||loose?83:rain?32:16)*scale*(i===0?1:.48)
+        state.credit+=rate*dt*(sliding||loose?1:exposed)*clamp(car.speed/35)*intensity+(landed?3*scale:0)
+        while(state.credit>=1){
+          spawn(tread,dir,patchAxis,car.speed,kind,sign,intensity)
           state.credit--
         }
       }
-      if(contact&&!car.water&&locked){
-        outer.copy(tread).addScaledVector(axle,.134)
-        inner.copy(tread).addScaledVector(axle,-.134)
+      if(!water&&sliding){
+        const halfWidth=front?.121:.134
+        outer.copy(tread).addScaledVector(patchAxis,halfWidth)
+        inner.copy(tread).addScaledVector(patchAxis,-halfWidth)
         const dist=outer.distanceToSquared(state.a)
         if(state.valid&&dist<.69)continue
         if(state.valid&&dist<105){
@@ -348,7 +374,7 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
           bank.cursor=(bank.cursor+1)%bank.segments.length
           bank.count=min(bank.count+1,bank.segments.length)
           m.a.copy(state.a);m.b.copy(state.b);m.c.copy(inner);m.d.copy(outer)
-          m.strength=(rain?.61:snow?.72:.92)*(.59+.41*scrub)
+          m.strength=(rain?.61:snow?.72:.92)*(.59+.41*scrub)*intensity
           m.distance=car.distance%track.length
         }
         state.a.copy(outer);state.b.copy(inner);state.valid=true
@@ -356,24 +382,42 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
     }
     for(const jet of outlets){
       if(!jet.visible)continue
-      const {power,tint,flash,bore,bend}=jet.userData
-      exhaustPoint(jet,p,.095)
-      const glow=bore*(4.4+2.1*flash)
-      billboard(glare,p,glow,glow*.82,0,tint,.29*power+.31*flash)
-      if(!car.jump){
-        exhaustPoint(jet,p,.41)
-        spill(p,sample,tint,(rain?.19:.12)*(power+.35*flash))
+      const state=jet.userData
+      const {pressure,burst,tint,flash,bore,bend}=state
+      exhaustPoint(jet,p,.075)
+      const glow=bore*(4.2+1.9*burst)
+      billboard(glare,p,glow,glow*.82,0,tint,.28*pressure+.36*burst)
+      // Heated pockets along the shear layer, with a warmer wake as the
+      // exhaust mixes with air. Reuse the glare and wake particle batches.
+      if(!i){
+        for(let k=0;k<3;k++){
+          const z=.105+k*.193
+          exhaustPoint(jet,p,z,.022*z)
+          const r=bore*(1.5+k*.35+burst*.52)
+          billboard(glare,p,r,r*.93,0,k===2?hotGas:white,pressure*(.31-.065*k))
+        }
       }
-      // Leave vapor in world space so a turn bends the trail.
-      if(rand()<dt*scale*(i?8:20)*(power+.6*flash)){
-        const distance=.42+.31*rand()
-        exhaustPoint(jet,p,distance)
+      if(!car.jump){
+        exhaustPoint(jet,p,.47)
+        plumeLight.copy(tint).lerp(hotGas,.23*burst+.18*flash)
+        spill(p,sample,plumeLight,(rain?.23:.125)*(pressure+.52*burst))
+      }
+      // Emit by integrated mass flow so lower frame rates still get
+      // distinct pressure puffs. Limit waste on distant competitors.
+      const rate=scale*(i?7:32)*(pressure+1.16*burst)
+      state.vapor=min(3,(state.vapor||0)+dt*rate)
+      while(state.vapor>=1){
+        state.vapor--
+        const distance=.68+.26*rand()
+        exhaustPoint(jet,p,distance,.026)
         const a=pool[particleHead++%pool.length]
-        a.kind='exhaust';a.age=0;a.life=.15+.15*rand()
+        a.kind='exhaust';a.age=0;a.life=.135+.049*rand()+.042*burst
         a.p.copy(p)
-        a.v.copy(dir).multiplyScalar(.64*car.speed-3).addScaledVector(axle,6*bend*distance+rand()*1.9-.95)
-        a.v.y+=.6+rand()
-        a.spin=rand()*PI;a.size=.19+.15*rand()
+        a.v.copy(dir).multiplyScalar(.81*car.speed-5-6*pressure)
+          .addScaledVector(axle,9*bend*distance+rand()*2.4-1.2)
+        a.v.y+=.5+rand()*1.12
+        a.spin=rand()*PI;a.size=(.17+.095*rand()+.13*burst)*Math.sqrt(bore/.045)
+        a.heat=.39*pressure+.61*burst
       }
     }
     if(car.nitro&&!car.jump&&!outlets.length){
@@ -421,8 +465,19 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
           billboard(glare,p,radius,radius*2,angle,white,.92*(1-u))
         }
       }else if(a.kind==='exhaust'){
-        const size=a.size*(.35+u*1.65)
-        billboard(fog,a.p,size,size*.88,a.spin+u*2,exhaustColor,.23*opacity)
+        a.v.multiplyScalar(Math.exp(-dt*3.1))
+        a.v.y+=dt*5
+        const size=a.size*(.38+u*1.81)
+        const turn=a.spin+u*2.8
+        billboard(fog,a.p,size,size*.88,turn,exhaustColor,(.41+.19*a.heat)*opacity)
+        if(a.heat>.12&&u<.46){
+          const light=a.heat*(1-u/.46)**2
+          // Stretch cooling gas along its velocity relative to the chase camera.
+          h.copy(a.v).addScaledVector(view,-player.speed).multiplyScalar(.015)
+          w.crossVectors(view,h).normalize().multiplyScalar(size*.79)
+          glare.card(a.p,w,h,hotGas,light*.89)
+          billboard(glare,a.p,size*.67,size*.93,turn,hotGas,.62*light)
+        }
       }else{
         if(spray||powder&&snow){
           a.v.multiplyScalar(Math.exp(-dt*(spray?3.8:5)))

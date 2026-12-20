@@ -1,9 +1,10 @@
+import {courseCount} from '../src/career.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createTrack} from '../src/tracks.js'
 import {Race} from '../src/race.js'
 
-const tracks=Array.from({length:8},(_,i)=>createTrack(i))
+const tracks=Array.from({length:courseCount},(_,i)=>createTrack(i))
 const dt=1/120
 function solo(t){
  const r=new Race(t)

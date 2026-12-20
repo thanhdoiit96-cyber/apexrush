@@ -5,8 +5,13 @@ import {prices,career,carLocked,offer,purchase,parts,upgradeFactors,starter} fro
 import {profile,validProgress} from '../src/profile.js'
 import {drivetrain,instruments,integrate} from '../src/vehicleDynamics.js'
 
-test('two starter cars and 22 unlocks, each charged once',()=>{
- assert.equal(cars.length,24)
+test('existing save slots keep their model keys when cars are appended',()=>{
+ const keys=['senna','zproto','challenger','supra','valkyrie','gemera','roadster','sto',
+  'sian','p1gtr','c8','gtr20','luxa','vf3','modelx','vf9','gt3','revuelto','endurance',
+  'hypercar','rally','wedge','streamliner','m4g82']
+ assert.deepEqual(cars.slice(0,keys.length).map(car=>car.key),keys)
+})
+test('two starter cars and each unlock charged once',()=>{
  assert.equal(prices.length,cars.length)
  for(const i of cars.keys()){
   const bank=career()

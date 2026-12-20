@@ -9,8 +9,12 @@ export const events=[
  ['Cape Canaveral','Launch Complex','Gió biển',0x185c98,0xc6e6f5,0xfff1cf,.00165],
  ['Doha','West Bay','Bụi vàng',0x508acc,0xffddab,0xffce8f,.0024],
  ['Đà Nẵng','Hải Vân','Trời trong',0x0658a5,0xc4edff,0xfff6d9,.0016],
- ['Đà Lạt','Đèo Prenn','Mưa nhẹ',0x536779,0xb7c8cf,0xe9f3ff,.0028]
+ ['Đà Lạt','Đèo Prenn','Mưa nhẹ',0x536779,0xb7c8cf,0xe9f3ff,.0028],
+ ['Mù Cang Chải','La Pán Tẩn','Mùa hoa tớ dày',0x467bb2,0xffdfc6,0xffdaa9,.00191],
+ ['Mã Pì Lèng','Đường Hạnh Phúc · Nho Quế','Nắng cuối chiều',0x246297,0xffe4b8,0xffd396,.00147],
+ ['Quy Nhơn','Silicon Valley','Gió biển',0x1166ae,0xcbecfa,0xfff3d5,.00153]
 ]
+export const eventName=id=>id===10?events[id][0]+' – '+events[id][1]:events[id][0]
 function canvasMap(w,h,draw){
  const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h)
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t

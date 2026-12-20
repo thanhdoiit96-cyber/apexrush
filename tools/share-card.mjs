@@ -19,7 +19,7 @@ try{
  footer{font-style:italic;font-size:33px;letter-spacing:-.04em}
  p{font-size:18px;color:#d5e4ea;letter-spacing:.08em;margin-top:14px}
  </style><main><header>WORLD SERIES</header><h1>APEX<br><span>RUSH</span></h1>
- <footer>Đua cùng tôi?</footer><p>24 XE　 /　 8 ĐƯỜNG ĐUA</p></main></html>`)
+ <footer>Đua cùng tôi?</footer><p>24 XE　 /　 11 ĐƯỜNG ĐUA</p></main></html>`)
  await p.evaluate(()=>document.fonts.ready)
  await p.screenshot({path:'public/share.jpg',quality:93})
 }finally{await browser.close()}

@@ -3,7 +3,7 @@ import {hudStyles,hudStyle,instrumentsHUD} from './instruments.js'
 import {currentFinishes,recordKey} from './profile.js'
 import {loadingTracks} from './loadingTracks.js'
 import {savePlayer,playerStatus,currentUser} from './player.js'
-import {events} from './lighting.js'
+import {events,eventName} from './lighting.js'
 import {cars} from './cars.js'
 import {createTrack} from './tracks.js'
 import {career,credits,prices,carLocked,parts,offer,purchase,starter} from './career.js'
@@ -49,8 +49,11 @@ export function mapPainter(canvas,t){
  function curve(points,col,width){
   g.beginPath();for(const p of points)g.lineTo(...pt(p));g.strokeStyle=col;g.lineWidth=width;g.stroke()
  }
- curve(path,'#08101be0',15);curve(path,'#e8f1fa',6)
- for(const f of t.forks)curve(Array.from({length:61},(_,i)=>{const d=f.start+(f.end-f.start)*i/60;return t.sample(d,f.offset(d)).pos}),f.type==='charge'?'#26f4ff':canvas.id==='map'?'#ff916f':'#bce929',4)
+ // Keep the paired lanes around the science park distinct on the mini-map.
+ const park=t.id===10
+ curve(path,'#08101be0',park?10:15)
+ curve(path,park?'#ffda63':'#e8f1fa',park?(canvas.id==='map'?3.8:5):6)
+ for(const f of t.forks)curve(Array.from({length:61},(_,i)=>{const d=f.start+(f.end-f.start)*i/60;return t.sample(d,f.offset(d)).pos}),f.type==='charge'?'#26f4ff':canvas.id==='map'?'#ff916f':'#bce929',park?3:4)
  const dot=(p,c,r)=>{ctx.beginPath();ctx.arc(...pt(p),r,0,Math.PI*2);ctx.fillStyle=c;ctx.fill();ctx.strokeStyle='#101623';ctx.lineWidth=3;ctx.stroke()}
  return racers=>{
   ctx.clearRect(0,0,w,h);ctx.drawImage(base,0,0)
@@ -100,16 +103,17 @@ export function menu(changeCar,resize,audio,backend,loadingScore){
   const i=s.track,t=courses[i]
   $('honors').hidden=page!==1&&page!==3
   if(!$('honors').hidden)honorsButton($('honors'),bank)
-  $('round').textContent=pad(i+1)+' / 08'
+  $('round').textContent=pad(i+1)+' / '+pad(courses.length)
   const cityName=$('city').firstElementChild
   cityName.textContent=events[i][0]
   cityName.classList.toggle('longCity',cityName.textContent.length>9)
+  cityName.classList.toggle('mediumCity',cityName.textContent.length>=8&&cityName.textContent.length<=9)
   $('sub').textContent=events[i][1]
   $('poster').src=poster(i)
   $('weather').innerHTML=icon(['M5 15a5 5 0 0 1 0-10 7 7 0 0 1 13 3 4 4 0 0 1 0 8M6 18l-1 3m7-3-1 3m7-3-1 3','M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0','M12 2v20M3 7l18 10M3 17 21 7M8 4l4 3 4-3M8 20l4-3 4 3'][i===0||i===7?0:i===2?2:1])+tr(events[i][2])
   $('km').textContent=decimal((t.length/1000).toFixed(2))+' km'
   $('lapinfo').textContent=pad(s.laps)
-  $('level').textContent=[tr('Dễ'),tr('Tiêu chuẩn'),tr('Khó')][s.difficulty]
+  $('level').textContent=[tr('Dễ'),tr('Tiêu chuẩn'),tr('Khó')][s.difficulty]+(s.stockCar===s.car?' · '+tr('Cấu hình gốc'):'')
   $('model').textContent=cars[s.car].name
   const locked=selectedCarLocked(),go=$('go')
   go.classList.toggle('locked',locked)
@@ -123,9 +127,10 @@ export function menu(changeCar,resize,audio,backend,loadingScore){
   $('wallet').textContent=credits(bank.balance)
   $('dots').innerHTML=events.map((e,j)=>'<button aria-label="'+title(j)+'" data-index="'+j+'" aria-pressed="'+(i===j)+'"></button>').join('')
   mapPainter($('map'),t)()
-  $('tracks').innerHTML='<div class="eyebrow series"><b></b> World Series <em>'+tr('08 đường đua')+'</em></div>'+events.map((e,j)=>
-   '<button class="circuit" data-map="'+j+'" aria-pressed="'+(j===i)+'" aria-label="'+title(j)+'"><img src="'+poster(j)+'" alt=""><em>'+pad(j+1)+'</em><strong>'+e[0]+'</strong><small>'+
+  $('tracks').innerHTML='<div class="eyebrow series"><b></b> World Series <em>'+pad(courses.length)+' '+tr('đường đua')+'</em></div>'+events.map((e,j)=>
+   '<button class="circuit" data-map="'+j+'" aria-pressed="'+(j===i)+'" aria-label="'+title(j)+'"><img src="'+poster(j)+'" alt=""><em>'+pad(j+1)+'</em><strong>'+eventName(j)+'</strong><small>'+
    (s.best[recordKey(j)]?tr('Kỷ lục')+' '+format(s.best[recordKey(j)]):decimal((courses[j].length/1000).toFixed(2))+' km')+'</small></button>').join('')
+  if(page===2)$('tracks').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})
   if(!save())$('wallet').textContent+=' · '+tr('Chưa lưu')
  }
  function contracts(){
@@ -138,7 +143,10 @@ export function menu(changeCar,resize,audio,backend,loadingScore){
    return '<button class="buy" data-buy="'+key+'" '+(locked||!cost||bank.balance<cost?'disabled':'')+'><div><b>'+tr(part.title)+' · '+levels[key]+'/3</b><small>'+tr(part.detail)+'</small></div><em>'+(cost?credits(cost):tr('Tối đa'))+'</em></button>'
   }).join('')
   const hint=locked?tr('Mở khóa xe để mua nâng cấp.'):tr('Mức tăng mỗi cấp cho xe này. Số dư')+' <b>'+credits(bank.balance)+'</b>'
-  return '<p class="aside">'+hint+'</p>'+buttons
+  const stock=s.stockCar===s.car
+  const switcher=!locked&&Object.values(levels).some(Boolean)?
+   '<button id="stockSetup" aria-pressed="'+stock+'">'+tr(stock?'Bật lại nâng cấp':'Dùng xe nguyên bản')+'</button>':''
+  return '<p class="aside">'+hint+'</p>'+switcher+buttons
  }
  function buy(key){
   const index=s.car,item=offer(bank,index,key)
@@ -197,7 +205,7 @@ export function menu(changeCar,resize,audio,backend,loadingScore){
   const credit=modelCredit(car)
   const info=credit?'<button class="car-credit" aria-haspopup="dialog" aria-label="'+tr('Bản quyền mô hình')+' · '+car.name+'" title="'+credit.author+' · CC BY 4.0">i</button>':''
   const head='<div class="garageHead"><div class="eyebrow series"><span>'+pad(s.car+1)+' / '+pad(cars.length)+'</span><em title="'+tr(car.label??car.type)+'">'+tr(car.label??car.type)+'</em>'+
-   '<button id="pickCar" aria-haspopup="dialog" aria-keyshortcuts="G" title="'+tr('Chọn nhanh (G)')+'">'+icon('M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z')+tr('Chọn xe')+'</button>'+info+'</div><div class="choose"><button id="carPrev" aria-label="'+tr('Xe trước')+'">‹</button><strong aria-live="polite">'+car.name+'</strong><button id="carNext" aria-label="'+tr('Xe tiếp theo')+'">›</button></div></div><div class="garageDetails">'+ratings(car,bank.upgrades[s.car])+
+   '<button id="pickCar" aria-haspopup="dialog" aria-keyshortcuts="G" title="'+tr('Chọn nhanh (G)')+'">'+icon('M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z')+tr('Chọn xe')+'</button>'+info+'</div><div class="choose"><button id="carPrev" aria-label="'+tr('Xe trước')+'">‹</button><strong aria-live="polite">'+car.name+'</strong><button id="carNext" aria-label="'+tr('Xe tiếp theo')+'">›</button></div></div><div class="garageDetails">'+ratings(car,s.stockCar===s.car?{}:bank.upgrades[s.car])+
    '<div class="garageTabs"><button data-panel="paint" aria-pressed="'+!upgrading+'">'+tr('Ngoại hình')+'</button><button data-panel="power" aria-pressed="'+upgrading+'">'+tr('Nâng cấp')+'</button></div>'
   const scroll=$('tuning').querySelector('.garageDetails')?.scrollTop??0
   const content=upgrading?upgradeList():row(tr('Màu sơn'),opts('color',car.key?[car.color,...palette.slice(1)]:palette))+row(tr('Bề mặt'),opts('finish',['metallic','matte','pearl'],[tr('Kim loại'),tr('Lì'),tr('Ngọc trai')]))+
@@ -286,6 +294,11 @@ export function menu(changeCar,resize,audio,backend,loadingScore){
   }
   if(b.id==='pickCar'){pickCar();return}
   if(b.dataset.panel){upgrading=b.dataset.panel==='power';garage();return}
+  if(b.id==='stockSetup'){
+   s.stockCar=s.stockCar===s.car?null:s.car
+   garage(true);refresh();$('stockSetup').focus({preventScroll:true})
+   return
+  }
   if(b.dataset.buy)return buy(b.dataset.buy)
   if(b.dataset.set){
    const {set:k,value:v}=b.dataset
@@ -299,7 +312,7 @@ export function menu(changeCar,resize,audio,backend,loadingScore){
  $('carselect').onclick=pickCar
  $('carselect').setAttribute('aria-haspopup','dialog')
  document.querySelectorAll('nav [data-tab]').forEach((b,i)=>b.onclick=()=>tab(i))
- const next=n=>{if(page===1){$(n>0?'carNext':'carPrev').click();return}s.track=(s.track+n+8)%8;if(page===3)contracts();refresh()}
+ const next=n=>{if(page===1){$(n>0?'carNext':'carPrev').click();return}s.track=(s.track+n+courses.length)%courses.length;if(page===3)contracts();refresh()}
  $('prev').onclick=()=>next(-1);$('next').onclick=()=>next(1)
  $('dots').onclick=e=>{
   const b=e.target.closest('[data-index]')

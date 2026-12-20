@@ -1,4 +1,4 @@
-// node tools/fleet/import-supercars.mjs [modelx|vf9|luxa|vf3|p1gtr|gtr20|sto|sian|challenger|gemera|roadster|senna|revuelto|c8|zproto|valkyrie|supra]
+// node tools/fleet/import-supercars.mjs [vehicle key]
 import * as T from 'three'
 import {mergeGeometries,mergeVertices,toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js'
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
@@ -317,6 +317,8 @@ function measure(meshes,length){
  console.log(JSON.stringify(dims,(_,v)=>typeof v==='number'?+v.toFixed(6):v))
 }
 
+if(process.argv[2]&&!Object.hasOwn(sources,process.argv[2]))
+ throw Error('Unknown model. Choose '+Object.keys(sources).join(', '))
 for(const [key,spec] of Object.entries(sources)){
  if(process.argv[2]&&process.argv[2]!==key)continue
  const {scene,image,credit}=await readModel(spec)

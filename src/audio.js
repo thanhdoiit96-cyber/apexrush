@@ -29,7 +29,8 @@ const gears = [0, 16, 28, 42, 57, 73, 91, 115]
 const surface = [
   // Contact level, spray band, tire pitch ratio and diffuse RT60.
   [.13, 4400, .74, .62], [.14, 1830, .95, .94], [.07, 3640, .69, .64], [.18, 1250, 1.12, .75],
-  [.11, 2160, .98, .54], [.10, 2550, 1.03, .81], [.13, 1840, .9, .41], [.14, 1460, 1.1, .85]
+  [.11, 2160, .98, .54], [.10, 2550, 1.03, .81], [.13, 1840, .9, .41], [.14, 1460, 1.1, .85],
+  [.14, 1610, .99, .68], [.16, 1740, 1.06, 1.13], [.11, 2220, .96, .47]
 ]
 
 // Decorrelated late arrivals, decaying 60 dB over the given time.
@@ -96,7 +97,10 @@ const spaces = [
   [ 125, 5100, .119, .10], // Launch: turbines and steam
   [ 350, 2380, .092, .14], // Doha: traffic, aircraft
   [ 610, 3750, .188, .05], // Coast: surf and gulls
-  [ 285, 1450, .280, .18]  // Da Lat: forest and waterfalls
+  [ 285, 1450, .280, .18], // Da Lat
+  [ 415, 2150, .154, .12], // La Pan Tan
+  [ 345, 3150, .267, .2],  // Nho Que gorge
+  [ 555, 3520, .126, .07]  // Quy Hoa
 ]
 
 function noiseBuffer(ctx) {
@@ -270,7 +274,7 @@ export class AudioEngine {
       const tires = this.voice(null, 0, 0, 'bandpass', 1560, 1, undefined, panner)
       return {engine, tires, panner, gear: 0, electric:model.electric, pitch:model.electric?model.pitch:1, distance:null}
     })
-    this.site = spatial(ctx, this.dry, [47, 44, 36, 33, 36, 50, 48, 20][trackId])
+    this.site = spatial(ctx, this.dry, [47, 44, 36, 33, 36, 50, 48, 20, 27, 55, 45][trackId])
     this.siteBed = this.voice(null, 0, 0, 'bandpass', 250, 1, undefined, this.site)
     this.siteTone = this.voice('triangle', 77, 0, null, 0, 1, undefined, this.site)
     this.wrecks = Array.from({length:6}, (_, i) => {
@@ -465,6 +469,13 @@ export class AudioEngine {
         shot(null, 930, 165, .33, 3.8, pan, 0, 1.15)
         shot('sine', 212, 116, .06, 3.7, -pan, .15, 1.24)
         break
+      case 8:
+        for (const d of [0, .16, .44]) shot('sine', 2160, 3170, .015, .135, pan, d, .028)
+        break
+      case 9:
+        shot(null, 750, 244, .14, 2.45, pan, 0, .58)
+        break
+      case 10:
       case 6:
         for (const d of [0, .41]) {
           shot('sine', 1310, 725, .035, .55, pan, d, .105)
@@ -619,7 +630,7 @@ export class AudioEngine {
     const wet = water || (this.track === 0 ? 1 : this.track === 2 ? .4 : .04) * (1 - tunnel * .88)
     const shoulder = (p.fork?.width || track.width) / 2
     const off = p.offset - (p.fork?.offset(p.distance % track.length) || 0)
-    const loose = [0, 1, .54, .15, .3, .78, .55, .88][this.track] * (1 - tunnel)
+    const loose = [0, 1, .54, .15, .3, .78, .55, .88, .74, .86, .33][this.track] * (1 - tunnel)
     const gravel = rolling * loose * clamp((Math.abs(off) - shoulder + 2.75) * .67 + slip * .35)
     const stress = clamp(.42 * (p.loadX || 0) + .4 * p.steer, -.78, .78)
     const braking = clamp(-(p.loadZ || 0) * .5)
@@ -828,14 +839,14 @@ export class AudioEngine {
       this.scenicCue(0)
     }
     const age = firing ? race.time - this.ignitions[closest] : 0
-    const height = rocket ? 2.6 * Math.min(age, 14) ** 2 + 2 : [8, 36, 36, 5, 0, 24, 11, 9][this.track]
+    const height = rocket ? 2.6 * Math.min(age, 14) ** 2 + 2 : [8, 36, 36, 5, 0, 24, 11, 9, 7, 24, 8][this.track]
     locate(this.site, listener, centre, height - p.height, t)
     const nearby = clamp((195 - Math.abs(gap)) / 105)
     const mark = gap < 62 && gap > -12 ? closest : -1
     if (!rocket && mark >= 0 && mark !== this.landmark) this.scenicCue(0)
     this.landmark = mark
-    const bed = [560, 380, 760, 430, 185, 340, 1430, 920][this.track]
-    const hz = [97, 64, 162, 98, 51, 157, 84, 72][this.track]
+    const bed = [560, 380, 760, 430, 185, 340, 1430, 920, 1120, 520, 1360][this.track]
+    const hz = [97, 64, 162, 98, 51, 157, 84, 72, 86, 66, 91][this.track]
     // Three blades at .85 rad/s match the Nevada and Iceland turbine hubs.
     const bladeRate = this.track === 1 || this.track === 2 ? 3 * .85 : rocket ? 17 : 4.3
     const rotor = .81 + .19 * Math.sin(t * bladeRate)

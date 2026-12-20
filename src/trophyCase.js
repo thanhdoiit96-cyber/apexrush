@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {achievements} from './achievements.js'
+import {achievements,finishes,shelfSize} from './achievements.js'
 import {paths} from './milestones.js'
 
 // One metre per bay. All the metalwork for a prize shares one draw call.
@@ -11,7 +11,7 @@ export function trophyCase(scene,bank){
  rack.position.set(8.38,1.62,2.12)
  scene.add(rack)
  const steel=new T.MeshStandardMaterial({vertexColors:true,metalness:.51,roughness:.32})
- const polished=new T.MeshStandardMaterial({vertexColors:true,metalness:.78,roughness:.21})
+ const polished=finishes.map(color=>new T.MeshStandardMaterial({color,vertexColors:true,metalness:.78,roughness:.21}))
  const ghost=new T.MeshStandardMaterial({color:0x293443,metalness:.25,roughness:.49})
  const led=new T.MeshBasicMaterial({vertexColors:true})
  const parts=[]
@@ -37,7 +37,8 @@ export function trophyCase(scene,bank){
   box(brass,0,j-1.49,.345,4.1,.013,.01)
  }
  cast(steel)
- const slots=achievements(bank).map(({id},i)=>{
+ let all=achievements(bank),page=0
+ const slots=all.slice(0,shelfSize).map(({id},i)=>{
   const x=i%4-1.5,y=1-Math.floor(i/4)
   box(new T.Color(2.8,2.37,1.71),x,y+.441,.21,.83,.013,.037)
   return {id,x,y}
@@ -48,7 +49,7 @@ export function trophyCase(scene,bank){
  for(const [i,bay] of slots.entries()){
   const {x,y,id}=bay,group=new T.Group()
   group.position.set(x,y-.448,0);rack.add(group)
-  const metal=[0xee9959,0xc5d4e2,0xffbc42][Math.floor(i/4)]
+  const metal=0xffffff
   const accent=[0x13bcbb,0xcb3446,0x2685e6,0x7c51d1][i%4]
   const cup=['star','cup','speed','crown'].includes(id)
   const medal=['flag','air','drift','impact'].includes(id)
@@ -93,22 +94,36 @@ export function trophyCase(scene,bank){
   const ctx=canvas.getContext('2d')
   ctx.scale(128/24,128/24)
   ctx.strokeStyle='white';ctx.lineWidth=1.9;ctx.lineJoin=ctx.lineCap='round'
-  ctx.stroke(new Path2D(paths[id]))
+  bay.ctx=ctx
   const art=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,color:metal})
   const scale=cup?.152:.255
   bay.emblem=new T.Mesh(new T.PlaneGeometry(scale,scale),art)
   bay.emblem.position.set(0,cup?.555:medal?.379:.5,cup?(id==='crown'?.26:id==='speed'?.175:.225):.103)
   group.add(bay.emblem)
  }
+ function display(){
+  for(const [i,slot] of slots.entries()){
+   const {id,level}=all[i+page*shelfSize]
+   slot.model.material=level?polished[level-1]:ghost
+   const art=slot.emblem.material
+   art.color.set(level?finishes[level-1]:'#b8c9db')
+   art.opacity=level?1:.27
+   if(slot.drawn!==id){
+    slot.ctx.clearRect(0,0,24,24)
+    slot.ctx.stroke(new Path2D(paths[id]))
+    art.map.needsUpdate=true
+    slot.drawn=id
+   }
+  }
+ }
  return {
   refresh(bank){
-   achievements(bank).forEach(({earned},i)=>{
-    const slot=slots[i]
-    slot.model.material=earned?polished:ghost
-    slot.emblem.material.opacity=earned?1:.23
-   })
+   all=achievements(bank)
+   display()
   },
   frame(camera,grid){
+   const selected=Number(grid.dataset.shelf)||0
+   if(selected!==page){page=selected;display()}
    const rect=grid.getBoundingClientRect()
    if(!rect.height)return
    const distance=4.55,scale=rect.width/4

@@ -15,7 +15,7 @@ try{
  page.on('pageerror',err=>console.error(err.stack))
  await page.goto(server.resolvedUrls.local[0]+'?qa'+(process.argv.includes('--gl')?'&gl':''))
  await page.waitForFunction(()=>window.qa?.mode==='home',null,{timeout:90000})
- const stations=[58,86,106,101,92,118,91,96]
+ const stations=[58,86,106,101,92,118,91,96,65,10,16]
  for(const [track,distance] of stations.entries()){
   if(ids.length&&!ids.includes(track))continue
   await page.evaluate(async track=>{
@@ -30,9 +30,10 @@ try{
    for(const c of r.cars)c.retired=true
    r.cars[0].distance=d
    await new Promise(resolve=>requestAnimationFrame(resolve))
-   qa.drawRace(.8)
+   const shot=r.track.id===9?'gorge':undefined
+   qa.drawRace(.8,shot)
    await new Promise(resolve=>requestAnimationFrame(resolve))
-   qa.drawRace(0)
+   qa.drawRace(0,shot)
   },distance)
   await page.screenshot({path:path+'/'+track+'.jpg',quality:89})
   console.log('Rendered',track)

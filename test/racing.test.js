@@ -1,17 +1,18 @@
+import {courseCount} from '../src/career.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createTrack} from '../src/tracks.js'
 import {Race} from '../src/race.js'
 import {steerTo} from '../tools/simulated-driver.js'
 
-const tracks=Array.from({length:8},(_,i)=>createTrack(i))
+const tracks=Array.from({length:courseCount},(_,i)=>createTrack(i))
 const dt=1/120
 const drive={gas:true}
 const player=(race)=>race.cars[0]
 const stats={speed:97,accel:90,handling:84}
 
-test('eight distinct closed circuits, no discontinuities or overlapping race features',()=>{
-  assert.equal(new Set(tracks.map(t=>Math.round(t.length))).size,8)
+test('distinct closed circuits, no discontinuities or overlapping race features',()=>{
+  assert.equal(new Set(tracks.map(t=>Math.round(t.length))).size,courseCount)
   for(const track of tracks) {
     const {sample,length,width,ramps,forks,checkpoints}=track
     assert.ok(track.id===0?Math.abs(length-7000)<150:length>=5000&&length<=9000)

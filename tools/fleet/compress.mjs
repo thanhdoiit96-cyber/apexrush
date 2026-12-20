@@ -8,7 +8,7 @@ const ext='EXT_meshopt_compression'
 await Promise.all([encoder.ready,decoder.ready])
 for(const name of await readdir(process.argv[2]??folder)){
  if(!name.endsWith('.glb'))continue
- if(process.argv[3]&&!name.startsWith(process.argv[3]))continue
+ if(process.argv[3]&&![process.argv[3]+'.glb',process.argv[3]+'-low.glb'].includes(name))continue
  const path=new URL(name,folder),data=await readFile(process.argv[2]?process.argv[2]+'/'+name:path)
  const end=20+data.readUInt32LE(12)
  const doc=JSON.parse(data.toString('utf8',20,end))

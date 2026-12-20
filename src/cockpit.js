@@ -1,3 +1,4 @@
+import {raceInterior} from './raceInterior.js'
 import {tr} from './i18n.js'
 import * as T from 'three/webgpu'
 
@@ -49,9 +50,9 @@ export function showSennaDisplays(root){
 
 // Eye and display are mounted to the sprung chassis. Use the existing HUD map
 // so race positions and shortcut colours are identical on the centre screen.
-export function cockpit(root,radar){
+export function cockpit(root,radar,spec,color){
  const cabin=root.getObjectByName('Passenger cell')
- if(!cabin)return
+ if(!cabin)return raceInterior(root,radar,spec,color)
  const screen=document.createElement('canvas')
  screen.width=512;screen.height=288
  const ctx=screen.getContext('2d'),map=new T.CanvasTexture(screen)

@@ -153,6 +153,8 @@ function convert(source,spec,low){
  return scene
 }
 
+if(process.argv[2]&&!collectCars.some(c=>c.key===process.argv[2]))
+ throw Error('Unknown model. Choose '+collectCars.map(c=>c.key).join(', '))
 for(const spec of collectCars){
  if(process.argv[2]&&process.argv[2]!==spec.key)continue
  const source=await original(spec.key)

@@ -1,5 +1,5 @@
 import {tr,lapCount} from './i18n.js'
-import {events} from './lighting.js'
+import {events,eventName} from './lighting.js'
 import {cars} from './cars.js'
 import {credits} from './career.js'
 import {switchPlayer,flushPlayer,currentUser,syncedRevision,playerStatus} from './player.js'
@@ -31,6 +31,7 @@ export function setupOnline(game){
  const dialog=$('online')
  let user=currentUser(),destination='rooms',page=0,nick='',room,live,timer,busy=false,started=false,ended=false,loaded=false
  const ref=new URL(location.href).searchParams.get('ref')
+ let invitedRoom=''
  let invitation=/^[a-f0-9]{20}$/.test(ref)?ref:null
  let requestId=0,lastSuccess=0,scheduled=false,listTimer
  async function account(session){
@@ -78,7 +79,7 @@ export function setupOnline(game){
   const card=document.createElement('button')
   card.type='button';card.className='openRoom';card.dataset.room=r.code
   const title=document.createElement('b'),detail=document.createElement('span'),join=document.createElement('strong')
-  title.textContent=events[r.track][0]+' · '+lapCount(r.laps)+' · '+r.count+'/4'
+  title.textContent=eventName(r.track)+' · '+lapCount(r.laps)+' · '+r.count+'/4'
   detail.textContent=r.host+'  /  '+r.code
   join.textContent=tr('Vào ›')
   card.append(title,detail,join)
@@ -153,7 +154,10 @@ export function setupOnline(game){
   }
   $('nickname').value=nick||tr('Tay đua')+' '+user.id.slice(0,4).toUpperCase()
   if(!page){$('onlineTrack').value=settings.track;$('onlineLaps').value=settings.laps}
-  else roomDirectory()
+  else{
+   roomDirectory()
+   if(invitedRoom)$('roomCode').value=invitedRoom
+  }
   $('signOut').onclick=signOut
   dialog.querySelector('form').onsubmit=e=>{
    e.preventDefault()
@@ -173,6 +177,7 @@ export function setupOnline(game){
      alias_name:nick,passphrase:$('roomPass').value,model:settings.car,paint:settings.tune.color
     })
     room=result;lastSuccess=performance.now()
+    invitedRoom=''
     lobby();schedule()
    })
   }
@@ -219,6 +224,7 @@ export function setupOnline(game){
   list.replaceChildren()
   const drivers=[...room.players]
   if(results)drivers.sort((a,b)=>(a.ms??Infinity)-(b.ms??Infinity))
+  const leader=results?drivers[0]?.ms:null
   drivers.forEach((p,i)=>{
    const row=document.createElement('div')
    row.className='placing'+(p.id===room.me?' you':'')
@@ -227,6 +233,11 @@ export function setupOnline(game){
    name.textContent=p.name+(p.id===room.me?' · '+tr('Bạn'):'')+(p.id===room.host?' ★':'')
    info.textContent=p.retired?tr('Đã rời'):p.ms!==null?format(p.ms/1000):results?tr('Đang đua'):
     room.phase==='loading'?(p.ready?tr('Sẵn sàng'):tr('Đang tải…')):cars[p.car].name
+   if(results&&leader!=null&&p.ms!=null&&i>0){
+    const gap=document.createElement('small')
+    gap.textContent='+'+((p.ms-leader)/1000).toFixed(3)+' s'
+    info.append(gap)
+   }
    row.append(rank,name,info);list.append(row)
   })
   if($('launch'))$('launch').disabled=room.players.length<2||scheduled
@@ -234,8 +245,19 @@ export function setupOnline(game){
  function lobby(){
   const host=room.me===room.host
   show(tr('Phòng chờ'),'<div class="share"><div><small>'+tr('ID phòng')+(room.locked?' · '+tr('Có mật khẩu'):'')+'</small><strong>'+room.code+'</strong></div>'+button('copyCode',tr('Sao chép'))+'</div>'+
-   note(events[room.track][0]+' · '+lapCount(room.laps)+'　/　'+tr('Tối đa 4 xe'))+'<div id="drivers"></div>'+
+   '<div class="roomLink"><input id="raceLink" readonly aria-label="'+tr('Liên kết phòng')+'">'+button('copyRaceLink',tr('Sao chép liên kết'))+'</div>'+
+   '<div class="roomRoute"><img alt="" src="/circuits/'+room.track+'.jpg"><div><strong>'+eventName(room.track)+'</strong><small>'+lapCount(room.laps)+'　/　'+tr('Tối đa 4 xe')+'</small></div></div><div id="drivers"></div>'+
    (host?button('launch',tr('Bắt đầu đua'),'primary'):note(tr('Đang chờ chủ phòng bắt đầu…')))+button('leaveRoom',host?tr('Đóng phòng'):tr('Rời phòng')),null)
+  // Send the room ID only. Keep account referrals, credentials and QA flags private.
+  const link=new URL(location.pathname,location.origin)
+  link.searchParams.set('room',room.code)
+  const field=$('raceLink')
+  field.value=link.href
+  field.onclick=()=>field.select()
+  $('copyRaceLink').onclick=async()=>{
+   try{await navigator.clipboard.writeText(field.value);status(tr('Đã sao chép liên kết.'))}
+   catch{field.focus();field.select();status(tr('Hãy chọn và sao chép liên kết.'))}
+  }
   $('copyCode').onclick=async()=>{
    try{await navigator.clipboard.writeText(room.code);status(tr('Đã sao chép ID phòng.'))}
    catch{status(tr('Hãy chọn và sao chép ID phòng ở trên.'))}
@@ -246,7 +268,7 @@ export function setupOnline(game){
  }
  function schedule(){
   clearTimeout(timer)
-  if(room)timer=setTimeout(()=>update('poll'),room.phase==='loading'?700:started&&!ended?3500:1500)
+  if(room)timer=setTimeout(()=>update('poll'),room.phase==='loading'?700:started&&!ended?1800:1500)
  }
  async function update(action){
   if(!room)return
@@ -275,6 +297,7 @@ export function setupOnline(game){
     await live.connect()
     if(id!==requestId)return
     await game.load(room,live)
+    if(id!==requestId)return
     loaded=true
     return update('ready')
    }else if(!started&&room.phase==='race'){
@@ -323,7 +346,14 @@ export function setupOnline(game){
   const board=$('goals'),me=race.cars[0]
   board.replaceChildren()
   const header=document.createElement('small')
+  const latency=live.latency
   header.textContent=live.connected?'ID　'+room.code:tr('Đang kết nối lại…')
+  if(live.connected&&latency!==null){
+   const indicator=document.createElement('span')
+   indicator.className='ping '+(latency>210?'poor':latency>110?'fair':'good')
+   indicator.textContent=latency+' ms'
+   header.append(indicator)
+  }
   board.append(header)
   for(const c of [...race.cars].sort((a,b)=>a.rank-b.rank)){
    const row=document.createElement('div'),name=document.createElement('span'),gap=document.createElement('b')
@@ -331,7 +361,7 @@ export function setupOnline(game){
    if(!c.id){row.className='met';gap.textContent=tr('Bạn')}
    else if(c.retired)gap.textContent=tr('Đã rời')
    else if(c.finished)gap.textContent=format(c.finishTime)
-   else if(race.time>3&&(!c.sample||now-c.sample.at>3000))gap.textContent=tr('Mất tín hiệu')
+   else if(race.time>2&&(!c.sample||now-c.sample.at>1600))gap.textContent=tr('Mất tín hiệu')
    else {
     const delta=Math.round(c.distance-me.distance)
     gap.textContent=(delta>0?'+':'')+delta+' m'
@@ -341,7 +371,8 @@ export function setupOnline(game){
  }
  function finish(){
   ended=true
-  show(tr('Kết quả'),note(events[room.track][0]+' · '+lapCount(room.laps)+'　/　'+tr('Thời gian máy chủ'))+
+  live?.close()
+  show(tr('Kết quả'),note(eventName(room.track)+' · '+lapCount(room.laps)+'　/　'+tr('Thời gian máy chủ'))+
    '<div id="drivers"></div>'+button('backHome',tr('Về garage'),'primary'),null)
   $('backHome').disabled=true
   $('backHome').onclick=()=>leave()
@@ -435,5 +466,14 @@ export function setupOnline(game){
  $('account').onclick=()=>open('profile')
  $('multiple').onclick=()=>open('rooms')
  $('invite').onclick=share
- return {finish,confirmExit,standings}
+ function joinInvitation(value){
+  if(!/^[a-f0-9]{8}$/i.test(value||''))return
+  invitedRoom=value.toUpperCase()
+  page=1
+  const url=new URL(location.href)
+  url.searchParams.delete('room')
+  history.replaceState(history.state,'',url)
+  return open('rooms')
+ }
+ return {finish,confirmExit,standings,joinInvitation}
 }

@@ -20,7 +20,6 @@
 #goals span{text-transform:uppercase;font-weight:bold;font-size:.86em;opacity:.87}
 #goals .met span:before{content:'✓ '}
 #hud.wrecked{background:linear-gradient(90deg,#99190070,transparent 10%,transparent 90%,#99190070),linear-gradient(#99190070,transparent 17%,transparent 83%,#99190070)}
-.wrecked #message{color:white;background:#981f08df;padding:.36em 1.1em;border-left:4px solid #ffa234}
 #hud.coasting>*:not(#arrival):not(#pause){display:none}
 #hud.coasting{background:linear-gradient(#02081288,transparent 27%,transparent 71%,#020916ac)}
 #hud.coasting:before,#hud.coasting:after{content:'';position:absolute;left:0;right:0;top:0;height:5vh;background:#05080d;animation:letterbox .46s both;transform-origin:top}
