@@ -41,7 +41,7 @@ try{
  console.log('garage',Date.now()-start,'ms',await p.evaluate(()=>qa.stats.backend))
  await p.waitForTimeout(750)
  const t=Date.now()
- await p.evaluate(async quality=>{Object.assign(qa.settings,{track:0,quality,blood:true});await qa.start()},args.includes('--high')?2:1)
+ await p.evaluate(async quality=>{Object.assign(qa.settings,{track:0,quality,crackedGlass:true,fpsLimit:0});await qa.start()},args.includes('--high')?2:1)
  console.log('load',Date.now()-t,'ms')
  await p.waitForFunction(()=>qa.mode==='race',null,{timeout:60000})
  await p.keyboard.down('w')
@@ -53,9 +53,11 @@ try{
   r.impact(c,.97,1,23,false,'rail')
   await wait(15)
   if(!qa.player.getObjectByName('Contact scrape'))throw Error('Missing damage decal')
+  while(c.hit>=.28)await wait(1)
   window.stage='repeat'
   r.impact(c,.94,-1,20,false,'body')
   await wait(15)
+  if(!qa.glass.every(pane=>pane.mesh.visible))throw Error('Repeat impact did not fracture both sides')
   window.stage='wreck'
   r.wreckCar(c,1,1)
   await wait(22)

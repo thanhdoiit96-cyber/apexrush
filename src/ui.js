@@ -1,4 +1,5 @@
 import {tr,setLanguage,decimal,lapCount,carCount,soloCount} from './i18n.js'
+import {fpsSetting,fpsLimits} from './framePacing.js'
 import {hudStyles,hudStyle,instrumentsHUD} from './instruments.js'
 import {currentFinishes,recordKey} from './profile.js'
 import {loadingTracks} from './loadingTracks.js'
@@ -15,12 +16,14 @@ export const format=t=>pad(Math.floor(t/60))+':'+pad(Math.floor(t)%60)+'.'+pad(M
 export const courses=events.map((_,i)=>createTrack(i))
 const palette=['#ff5609','#e82238','#eafa3a','#0ac4bd','#2877ff','#d2d9df','#20232a']
 export const settings={track:0,car:starter,quality:1,laps:2,difficulty:1,muted:false,best:{},tune:{color:cars[starter].color,finish:'pearl',livery:false,spoiler:false,caliper:cars[starter].caliper,flame:'#00ddff',wheels:0}}
-settings.blood=1
 try{
  const raw=JSON.parse(localStorage.getItem('apex-v2')||localStorage.getItem('apex-v1'))
  if(raw&&!localStorage.getItem('apex-v2'))raw.best={}
  if(raw&&courses[raw.track]&&cars[raw.car]&&raw.tune&&raw.best&&[1,2,3].includes(raw.laps))Object.assign(settings,raw)
 }catch{}
+settings.fpsLimit=fpsSetting(settings.fpsLimit)
+settings.crackedGlass=Number(!!(settings.crackedGlass??settings.blood??true))
+delete settings.blood
 // Keep explicit lap choices for this series. The previous layouts had a one-lap default.
 if(!settings.longCircuits){settings.laps=2;settings.longCircuits=true}
 settings.language=setLanguage(settings.language)
@@ -76,7 +79,7 @@ export function modal(html,buttons,close){
 }
 export const row=(label,value)=>'<div class="row"><label>'+label+'</label><div class="options">'+value+'</div></div>'
 const icon=path=>'<svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>'
-export function menu(changeCar,resize,audio,backend,loadingScore){
+export function menu(changeCar,resize,audio,backend,loadingScore,recommendedFPS){
  let page=0,upgrading=false
  const s=settings
  const bank=s.career
@@ -375,6 +378,10 @@ export function menu(changeCar,resize,audio,backend,loadingScore){
  $('settings').onclick=()=>{
   const field=(label,key,values,first=0)=>`<label class="settingField" for="${key}">${tr(label)}
     <select id="${key}">${values.map((v,i)=>`<option value="${i+first}" ${s[key]===i+first?'selected':''}>${tr(v)}</option>`).join('')}</select></label>`
+  const fpsOptions=fpsLimits.map(value=>{
+   const label=value===-1?tr('Tự động'):value===0?tr('Không giới hạn'):value+' FPS'
+   return '<option value="'+value+'" '+(value===s.fpsLimit?'selected':'')+'>'+label+'</option>'
+  }).join('')
   const names={classic:'Đồng hồ kép',compact:'Đồng hồ đơn',digital:'Điện tử'}
   const tiles=hudStyles.map(id=>`<label class="instrumentOption">
    <input type="radio" name="hud" value="${id}" ${s.hud===id?'checked':''}>
@@ -390,22 +397,34 @@ export function menu(changeCar,resize,audio,backend,loadingScore){
    <div class="settingsColumns">
     <div class="raceFields">
      ${field('Đồ họa','quality',['Hiệu năng','Cân bằng','Chi tiết cao'])}
+     <div class="fpsChoice">
+      <label class="settingField" for="fpsLimit">${tr('Giới hạn FPS')}
+       <select id="fpsLimit" aria-describedby="fpsHint">${fpsOptions}</select>
+      </label>
+      <small id="fpsHint" aria-live="polite"></small>
+     </div>
      ${field('Đối thủ','difficulty',['Dễ','Tiêu chuẩn','Khó'])}
      ${field('Số vòng','laps',[1,2,3].map(lapCount),1)}
-     ${field('Máu khi va đập','blood',['Tắt','Bật'])}
+     ${field('Nứt kính khi va chạm','crackedGlass',['Tắt','Bật'])}
     </div>
    </div>
    <div class="shortcuts"><b>${backend}</b><span>WASD / ↑↓←→</span><span>Space · Drift</span><span>Shift · Nitro</span><span>R · ${tr('Cứu xe')}</span><span>C · Camera</span><span>Esc · ${tr('Tạm dừng')}</span></div>
   </div>`,[[tr('Áp dụng'),()=>{
    loadingScore.stop()
    const oldQuality=s.quality // Language and HUD changes do not require a new renderer.
-   for(const key of ['laps','difficulty','quality','blood'])s[key]=+$(key).value
+   for(const key of ['laps','difficulty','quality','crackedGlass','fpsLimit'])s[key]=+$(key).value
    s.hud=hudStyle($('dialog').querySelector('[name="hud"]:checked').value)
    s.language=setLanguage($('language').value)
    if(oldQuality!==s.quality)resize()
    tab(page)
    $('settings').focus({preventScroll:true})
   },'primary']])
+  const updateHint=()=>{
+   const fps=recommendedFPS(+$('quality').value)
+   $('fpsHint').textContent=tr('Đề xuất cho máy này')+' · '+fps+' FPS'
+  }
+  $('quality').onchange=updateHint
+  updateHint()
   $('language').value=s.language
   $('language').onchange=()=>{$('dialog').querySelector('.primary').textContent=$('language').value==='en'?'Apply':'Áp dụng'}
   attachMixer()

@@ -23,7 +23,8 @@ export function cinema(renderer,scene,camera,id,quality){
  const vel=uniform(0),basis=uniform(new T.Matrix3()),lens=uniform(new T.Vector2())
  const tail=[uniform(new T.Vector2()),uniform(new T.Vector2())],heat=uniform(0),pulse=uniform(0),aspect=uniform(1)
  const projected=new T.Vector3()
- const air=studio?null:aerialPerspective(scene,id,quality,layer,basis,lens,pulse)
+ const air=studio?null:aerialPerspective(scene,id,quality,layer,basis,lens)
+ const damage=uniform(new T.Vector2())
  const off=uv().sub(vec2(.5,.52))
  const r2=off.dot(off)
  let image=color.rgb
@@ -41,7 +42,10 @@ export function cinema(renderer,scene,camera,id,quality){
   image=image.div(taps+1)
  }else{
   // Narrow radial shutter. The dashboard and center of the road stay sharp.
-  const step=off.mul(r2.smoothstep(.027,.32)).mul(vel)
+  // Keep the unbroken side moving at speed. The cracks sit on the
+  // lens and should stay sharp while the surrounding road blurs.
+  const cracks=mix(damage.x,damage.y,uv().x.smoothstep(.46,.54))
+  const step=off.mul(r2.smoothstep(.027,.32)).mul(vel).mul(cracks.mul(.98).oneMinus())
   // Project the exhausts every frame so the refraction follows steering, flight and all three cameras.
   const envelope=node=>uv().sub(node).mul(vec2(aspect,.72)).length().smoothstep(.006,.058).oneMinus()
   const shimmer=uv().y.mul(234).sub(pulse.mul(21)).sin().mul(uv().x.mul(263).add(pulse.mul(9)).cos())
@@ -65,7 +69,7 @@ export function cinema(renderer,scene,camera,id,quality){
  const film=mix(vec3(lum),hdr,studio?.998:.97).mul(grade).mul(contrast).mul(r2.mul(-.48).add(1))
  pipe.outputNode=vec4(film,1)
  return {
-  draw(p,tunnel,ground,outlets,tick,slow=0){
+  draw(p,tunnel,ground,outlets,tick,slow=0,cracks){
    aspect.value=camera.aspect
    if(!studio){
     camera.updateMatrixWorld()
@@ -81,64 +85,12 @@ export function cinema(renderer,scene,camera,id,quality){
     }
     basis.value.setFromMatrix4(camera.matrixWorld)
     lens.value.set(2/camera.projectionMatrix.elements[0],-2/camera.projectionMatrix.elements[5])
+    if(cracks)damage.value.copy(cracks)
+    else damage.value.set(0,0)
     vel.value=Math.min(.048,(p.speed/106)**3*.018+(p.nitro?.026:0)+p.hit*.016)*(1-.9*slow)
    }
    pipe.render()
   },
   dispose(){air?.dispose();pipe.dispose();ambient.dispose();bloomPass.dispose();layer.dispose()}
  }
-}
-
-// Screen-space lens deposit, triggered once on a severe collision.
-export function collisionLens(canvas){
- let age=4,prev=0
- const rand=Math.random
- // Rasterise the droplets off the collision path. One mirrored stamp and
- // a varying height replace hundreds of gradients and paths per hit.
- let ready=false
- function prepare(){
-  if(ready)return
-  ready=true
-  canvas.width=512;canvas.height=1024
-  const ctx=canvas.getContext('2d')
-  ctx.save()
-  ctx.translate(0,512)
-  for(let i=0;i<380;i++){
-   const angle=(rand()-.5)*2.96,d=rand()**2*480
-   const x=Math.cos(angle)*d-17,y=Math.sin(angle)*d
-   const r=(.9+rand()**5*38)*Math.exp(-d/112)+rand()*2
-   ctx.save();ctx.translate(x,y);ctx.rotate(angle)
-   ctx.scale(1+d/350,.42+rand()*.48)
-   const m=ctx.createRadialGradient(0,0,0,0,0,r*1.2)
-   m.addColorStop(0,'#640005bf');m.addColorStop(.74,'#4a0004cc');m.addColorStop(1,'#35010665')
-   ctx.fillStyle=m;ctx.beginPath()
-   for(let k=0;k<24;k++){
-    const a=k*Math.PI/12,R=r*(.76+.32*rand()+.27*Math.cos(a))
-    ctx.lineTo(R*Math.cos(a),R*Math.sin(a))
-   }
-   ctx.closePath();ctx.fill()
-   if(r>8){ctx.fillStyle='#ffa78b45';ctx.fillRect(-r*.46,-r*.22,r*.17,.9)}
-   ctx.restore()
-  }
-  ctx.restore()
- }
- function splash(side){
-  prepare()
-  canvas.style.left=side>0?'68%':'0'
-  canvas.style.top=(20+55*rand())+'%'
-  canvas.style.scale=side>0?'-1 1':'1 1'
- }
- function update(dt,p,on){
-  if(!on||!p){canvas.hidden=true;age=4;prev=0;return}
-  if(p.hit>prev && (p.impactSpeed>11||p.hit>.84)){
-   age=0;splash(p.impactSide||1);canvas.hidden=false
-  }
-  prev=p.hit
-  if(age<3){
-   age+=dt;canvas.style.opacity=Math.max(0,1-(age/3)**1.5)
-   canvas.style.transform='translateY(calc(-50% + '+age*age*1.7+'px))'
-  }else canvas.hidden=true
- }
- update.prepare=prepare
- return update
 }

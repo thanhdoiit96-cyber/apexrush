@@ -1,11 +1,12 @@
-import {attribute,cameraPosition,cameraViewMatrix,mat3,normalMap,normalWorld,positionWorld,
+import {Vector3} from 'three'
+import {attribute,cameraPosition,cameraViewMatrix,mat3,mix,normalMap,normalWorld,positionWorld,
   reflector,texture,uniform,uv,vec2,vec3} from 'three/tsl'
 
 export {aggregateSlopes} from './paving.js'
 
 // Jittered, expanding capillary rings. A pair of lobes describes the steep
 // front and its negative wake, then falls away before the cell boundary.
-function rainSlope(world,tick,range){
+export function rainSlope(world,tick,range){
   const grid=world.mul(2.65)
   const cell=grid.floor()
   const hash=cell.dot(vec2(.1031,.11369)).fract()
@@ -47,9 +48,17 @@ export function roadSurface(asphalt,track,quality,group){
   asphalt.normalNode=normalMap(normal.rgb).add(tilt(slope)).normalize()
   const response=chip.mul(.69).mul(close).add(large.mul(.31)).add(1)
   const color=texture(asphalt.map).rgb
-  asphalt.colorNode=color.mul(response)
-  const rough=atlas.g.add(chip.mul(.19)).add(large.mul(.088))
+  // Deposits collect next to kerbs in the lee of the rail. Use the same
+  // mineral and moisture masks for colour, reflection and pore roughness.
+  const deposit=ice?vec3(.52,.64,.73):id===1?vec3(.29,.118,.048):id===5?vec3(.44,.29,.135):
+    id===10||id===6?vec3(.35,.254,.143):id===7||id===8||id===9?vec3(.096,.061,.028):null
+  const amount=deposit?channel.add(large.mul(.083)).add(chip.mul(.036)).smoothstep(ice?.355:.412,.498)
+    .mul(exposed).mul(ice?.91:rainy?.22:id===1||id===5?.48:.27):null
+  const surface=color.mul(response)
+  asphalt.colorNode=amount?mix(surface,deposit.mul(chip.mul(.82).add(.95)),amount):surface
+  const baseRough=atlas.g.add(chip.mul(.19)).add(large.mul(.088))
     .add(exposed.oneMinus().mul(rainy||ice?.17:0)).clamp(.115,.97)
+  const rough=amount?mix(baseRough,.86,amount):baseRough
   asphalt.roughnessNode=rough
   // Indirect contact darkening under the guardrail and inside paver joints.
   asphalt.aoNode=curb.mul(-.42).add(1).mul(atlas.b)
@@ -68,6 +77,7 @@ export function roadSurface(asphalt,track,quality,group){
     const tint=id===3?vec3(.86,.4,.14):ice?vec3(.16,.23,.32):vec3(.48,.66,.9)
     radiance=color.mul(spill).mul(tint)
   }
+  const planeOrigin=uniform(new Vector3()),planeNormal=uniform(new Vector3(0,1,0))
   let mirror
   if(quality&&(id===0||ice||id===7&&quality===2)){
     // One shared planar capture. The rougher shoulders see a larger cone of
@@ -81,7 +91,11 @@ export function roadSurface(asphalt,track,quality,group){
     const fresnel=cos.oneMinus().pow(5).mul(.98).add(.02)
     const mip=rough.mul(6.4).add(distance.mul(.022)).clamp(.75,4.5)
     const weight=film.mul(.75).add(.15).mul(falloff).mul(fresnel).mul(ice?.63:id===7?.72:.97)
-    radiance=radiance.add(mirror.level(mip).rgb.mul(weight))
+    // Fade a planar capture where the local slope diverges from the
+    // camera's reflection plane at a summit or at the far end of a dip.
+    const deviation=positionWorld.sub(planeOrigin).dot(planeNormal).abs()
+    const mask=deviation.smoothstep(.08,.62).oneMinus().mul(amount?amount.oneMinus():1)
+    radiance=radiance.add(mirror.level(mip).rgb.mul(weight).mul(mask))
   }
   if(asphalt.emissiveMap){
     const city=uv().y.smoothstep(12,13.25).mul(.82).add(.18)
@@ -89,5 +103,5 @@ export function roadSurface(asphalt,track,quality,group){
     radiance=radiance.add(signs.mul(mirror?.26:.69))
   }
   if(mirror||id===0||ice||id===3)asphalt.emissiveNode=radiance
-  return {mirror,tick,tilt,gradient,drops}
+  return {mirror,tick,tilt,gradient,drops,planeOrigin,planeNormal}
 }

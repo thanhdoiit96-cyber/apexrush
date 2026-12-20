@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {workshop} from './workshop.js'
 import {bayFloor} from './bayFloor.js'
+import {daylight} from './daylight.js'
 export const events=[
  ['TP.HCM','Ba Son · Thủ Thiêm','Mưa đêm',0x070e25,0x273854,0xb5d5ff,.00138],
  ['Moab','Red Canyon','Nắng gắt',0x195799,0xffdfbc,0xffd7a4,.00178],
@@ -22,6 +23,7 @@ function canvasMap(w,h,draw){
 export function probe(id,bearing,clouds){
  const W=id<0?2048:1024,H=W/2,buf=new Uint16Array(W*H*4)
  const night=id===0||id===2,studio=id===-1
+ const gradient=studio?0:daylight(id).gradient
  const hi=new T.Color(studio?0x465975:events[id][3]),lo=new T.Color(studio?0x8794a6:events[id][4]),c=new T.Color()
  const warm=new T.Color(studio?0xfff2dd:events[id][5])
  const vapor=lo.clone().multiplyScalar(night?.42:id===7?.56:.76)
@@ -63,7 +65,7 @@ export function probe(id,bearing,clouds){
      if(Math.abs(Math.max(a,b)-6.35)<.15&&Math.min(a,b)%3<2.8)c.setRGB(5.6,6.2,7.1)
     }
    }else{
-    c.copy(lo).lerp(hi,clamp(Math.max(0,up)**.569*1.32,0,1))
+    c.copy(lo).lerp(hi,clamp(Math.max(0,up)**gradient*1.38,0,1))
     // Low-frequency cloud cover at race start for the rough PMREM lobes.
     // The cube probe on the car captures the moving sky at higher frequencies.
     const cover=clouds&&up>.004?clouds.coverage(dx,up,dz)*Math.min(1,up*12):0

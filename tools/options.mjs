@@ -23,7 +23,7 @@ try{
   await p.click('#settings')
   await p.check('#sound')
   for(const key of ['quality','difficulty','laps'])await p.selectOption('#'+key,String(key==='laps'?2:q))
-  await p.locator('#dialog button').click()
+  await p.locator('#dialog .primary').click()
   await p.click('[data-tab="2"]')
   await p.click('[data-map="'+(q===0?4:7)+'"]')
   await p.reload()

@@ -1,0 +1,54 @@
+// -1 follows the local recommendation, 0 leaves pacing to the display.
+export const fpsLimits=[-1,30,45,60,90,120,144,0]
+export const fpsSetting=value=>fpsLimits.includes(value)?value:-1
+
+// Use the same render target dimensions as the race, not CSS resolution
+// alone. Browsers may omit deviceMemory or round hardwareConcurrency.
+export function pixelRatio(quality,width,dpr){
+ return Math.min(dpr,[.77,1,1.55][quality],2200/width)
+}
+
+export function recommendFPS(quality,{width,height,dpr,cores,memory,software}){
+ const pixels=width*height*pixelRatio(quality,width,dpr)**2
+ if(software||cores<=4||memory<=4)return 30
+ if(quality===2&&(cores<8||pixels>2_600_000))return 30
+ return pixels>3_400_000?30:60
+}
+
+// Compare several sustained windows, never a single expensive frame.
+// A manual 30/45 cap is not evidence of a slow device.
+export function performanceHint(){
+ let samples=0,slow=0,fast=0
+ return (ms,cap)=>{
+  if(cap&&cap<60){samples=slow=fast=0;return}
+  samples++
+  if(ms>22)slow++
+  if(ms<18.5)fast++
+  if(samples<3)return
+  const result=slow===3?30:fast===3?60:undefined
+  samples=slow=fast=0
+  return result
+ }
+}
+
+// Skip draws only. Simulation, inputs and the online clock run on every
+// browser tick. Keep fractional deadlines across uneven refresh intervals.
+export function framePacer(){
+ let next=null,previousLimit,elapsed=0
+ return {
+  reset(){next=null;elapsed=0},
+  sample(now,dt,limit){
+   elapsed+=dt
+   if(limit>0){
+    const interval=1000/limit
+    if(next===null||limit!==previousLimit||now>=next+interval)next=now
+    if(now+.5<next)return null
+    next+=interval
+   }else next=null
+   previousLimit=limit
+   const delta=Math.min(.1,elapsed)
+   elapsed=0
+   return delta
+  }
+ }
+}

@@ -6,8 +6,9 @@ import {join} from 'node:path'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const args=process.argv.slice(2),gl=args.includes('--gl')
+const track=Number(args.find(x=>x.startsWith('--track='))?.split('=')[1]??10)
 const cars=args.filter(x=>/^\d+$/.test(x)).map(Number)
-const out=join(tmpdir(),'apex-driver'+(gl?'-gl':''))
+const out=join(tmpdir(),'apex-driver'+(gl?'-gl':'')+(track===10?'':'-'+track))
 await mkdir(out,{recursive:true})
 const server=await createServer({configFile:false,envDir:false,define:{'import.meta.env.VITE_APEX_API_URL':"''"},server:{host:'127.0.0.1',port:0,hmr:false}})
 await server.listen()
@@ -21,11 +22,11 @@ try{
  await p.goto(server.resolvedUrls.local[0]+'?qa'+(gl?'&gl':''))
  await p.waitForFunction(()=>window.qa?.mode==='home',null,{timeout:90000})
  for(const car of cars.length?cars:[1,15]){
-  await p.evaluate(async car=>{
-   Object.assign(qa.settings,{car,track:10,quality:2,muted:true})
+  await p.evaluate(async ({car,track})=>{
+   Object.assign(qa.settings,{car,track,quality:2,muted:true})
    qa.settings.career.owned.fill(true)
    await qa.start()
-  },car)
+  },{car,track})
   await p.waitForFunction(()=>qa.mode==='race',null,{timeout:90000})
   const shot=async name=>{
    await p.waitForTimeout(390)

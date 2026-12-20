@@ -453,16 +453,16 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
       }else if(a.kind==='splash'){
         a.v.y-=9.81*dt
         const size=a.size*(.21+u*.86)
-        billboard(fog,a.p,size,size*.74,a.spin+u,white,.49*opacity)
+        billboard(fog,a.p,size,size*.62,a.spin+u,sprayColor,.29*opacity)
         h.copy(a.v).addScaledVector(view,-player.speed).multiplyScalar(.005)
         w.crossVectors(view,h).normalize().multiplyScalar(.018*a.size)
-        glare.card(a.p,w,h,white,.81*opacity)
+        glare.card(a.p,w,h,white,.56*opacity)
         // A fan of detached beads expands away from each sheet of spray.
         for(let j=1;j<=4;j++){
           const scatter=u*.92,angle=a.spin*19+j*2.4
           p.copy(a.p).addScaledVector(right,scatter*cos(angle)).addScaledVector(up,scatter*sin(angle))
-          const radius=.011+.023*fract(angle)
-          billboard(glare,p,radius,radius*2,angle,white,.92*(1-u))
+          const radius=.007+.018*fract(angle)
+          billboard(glare,p,radius,radius*1.75,angle,white,.73*(1-u))
         }
       }else if(a.kind==='exhaust'){
         a.v.multiplyScalar(Math.exp(-dt*3.1))

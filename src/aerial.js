@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {airFields} from './daylight.js'
 import {Fn,If,Loop,rtt,lightShadowMatrix,texture,uniform,vec2,vec3,vec4,uv,mix,float,screenSize} from 'three/tsl'
 
 // Near-field extinction per metre, vertical falloff, forward lobe,
@@ -10,8 +11,14 @@ const profiles=[
  [.00139,.067,.62,.005], [.00092,.082,.64,.004], [.0007,.094,.57,.003]
 ]
 
-export function aerialPerspective(scene,id,quality,layer,basis,lens,clock){
+export function aerialPerspective(scene,id,quality,layer,basis,lens){
  const [extinction,falloff,g,beam]=profiles[id]
+ const air=airFields.get(scene)
+ const clouds=air?.clouds
+ const drift=clouds&&uniform(clouds.drift)
+ const terrainHaze=id===7||id===8||id===9
+ const shaftsFromClouds=clouds&&quality===2&&id!==0&&id!==2
+ const solarSlope=shaftsFromClouds&&uniform(new T.Vector2(air.bearing.x,air.bearing.z).divideScalar(air.bearing.y))
  const sun=scene.children.find(o=>o.isDirectionalLight)
  const direction=uniform(new T.Vector3()),origin=uniform(new T.Vector3())
  const altitude=uniform(0),sky=uniform(new T.Color()),direct=uniform(new T.Color())
@@ -35,19 +42,33 @@ export function aerialPerspective(scene,id,quality,layer,basis,lens,clock){
    const d=a.mul(a).mul(range).add(delta.mul(jitter.mul(.72).add(.14)))
    const offset=axis.mul(d),world=origin.add(offset)
    const height=altitude.add(offset.y).max(0)
-   const drift=world.x.mul(.042).add(world.z.mul(.084)).add(clock.mul(.24)).sin()
-   const bank=world.z.mul(.193).sub(world.x.mul(.067)).sub(clock.mul(.51)).cos()
-   const density=height.mul(-falloff).exp().mul(drift.mul(bank).mul(.35).add(1))
+   // A skewed slice through the cloud atlas produces advected, irregular
+   // ground mist. World coordinates keep wisps fixed through camera cuts.
+   let density=height.mul(-falloff).exp()
+   if(clouds){
+    const field=world.xz.add(world.y.mul(vec2(.53,-.67))).div(terrainHaze?860:1170)
+    const cell=texture(clouds.atlas,field.add(drift.mul(1.9))).level(1.1)
+    const water=cell.r.mul(.72).add(cell.g.mul(.28)).smoothstep(.29,.71)
+    const contrast=terrainHaze?.69:id===2||id===5?.52:.33
+    density=density.mul(water.mul(2*contrast).add(1-contrast))
+   }
    const volume=density.mul(delta)
    column.addAssign(volume)
+   let sunlit=volume
+   if(shaftsFromClouds){
+    // Use the same solar projection and threshold as the road shader.
+    const plane=world.xz.add(solarSlope.mul(float(clouds.base).sub(world.y))).div(clouds.period).add(drift)
+    const shade=texture(clouds.atlas,plane).level(1.62).r.smoothstep(clouds.threshold-.09,clouds.threshold+.14)
+    sunlit=volume.mul(shade.mul(-clouds.shadow).add(1))
+   }
    if(shadow){
     const sc=lightShadowMatrix(sun).mul(vec4(world,1))
     const coord=sc.xyz.div(sc.w)
     const visibility=texture(shadow,vec2(coord.x,coord.y.oneMinus())).compare(coord.z.sub(.0004)).r
     const edge=coord.sub(.5).abs()
     const fade=edge.x.max(edge.y).max(edge.z).smoothstep(.41,.498)
-    lit.addAssign(volume.mul(mix(visibility,float(1),fade)))
-   }else lit.addAssign(volume)
+    lit.addAssign(sunlit.mul(mix(visibility,float(1),fade)))
+   }else lit.addAssign(sunlit)
   })
   // Restrict this second integral to projector range so distant depth
   // never makes a close, sharply cut-off headlight beam disappear.
@@ -95,8 +116,9 @@ export function aerialPerspective(scene,id,quality,layer,basis,lens,clock){
   direction.value.subVectors(sun.position,sun.target.position).normalize()
   const night=id===0||id===2
   sky.value.copy(scene.fog.color).multiplyScalar(night?.53:.71)
-  direct.value.copy(sun.color).multiplyScalar(sun.intensity*(night?.105:.44))
-  power.value=extinction*(1-.93*tunnel)
+  const solar=shaftsFromClouds?air.solar:sun.intensity
+  direct.value.copy(sun.color).multiplyScalar(solar*(night?.105:.36))
+  power.value=extinction*(air?.mist??1)*(1-.93*tunnel)
   moisture.value=beam*(1-.48*tunnel)+.002*tunnel
   for(const {light,position,axis,strength} of lamps){
    position.value.subVectors(light.position,camera.position)

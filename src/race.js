@@ -1,3 +1,4 @@
+import {matchRival,driverSkill} from './opponents.js'
 import {strikeProps,tumble} from './roadImpact.js'
 import { wrap } from './tracks.js'
 import {approaching,gapTo,moveTraffic,meetTraffic} from './traffic.js'
@@ -46,18 +47,14 @@ export class Race {
     this.cars = Array.from({length:6},(_,i)=>newCar(i,track))
     const types=['Hypercar','Street Sports','Muscle','Supercar','Track Racing','Concept','Electric']
     const index=carStats.index??Math.max(0,types.indexOf(carStats.type))
-    this.specs=this.cars.map(c=>{
-      const stats=c.id?rivals[c.id-1]??{type:types[(index+c.id)%types.length]}:carStats
-      return drivetrain(stats,c.id,this.difficulty,upgrades)
+    const stock=drivetrain(carStats)
+    const player=drivetrain(carStats,0,this.difficulty,upgrades)
+    this.specs=this.cars.map(({id})=>{
+      if(!id)return player
+      const model=rivals[id-1]
+      const stats=model??{type:types[(index+id)%types.length],speed:carStats.speed,accel:carStats.accel}
+      return matchRival(drivetrain(stats,id,this.difficulty),model?player:stock,this.difficulty,id)
     })
-    // Match the field to the stock car. Upgrades only benefit the player.
-    if(this.difficulty<2){
-      const easy=this.difficulty===0,player=drivetrain(carStats)
-      for(const [i,s] of this.specs.entries())if(i){
-        s.top=Math.min(s.top, (71+(player.top-71)*.78)*(easy?.865:.968)+.94*i)
-        s.accel=Math.min(s.accel,(10.5+(player.accel-10.5)*.65)*(easy?.84:.94)+.23*i)
-      }
-    }
     this.top=this.specs[0].top
     this.accel=this.specs[0].accel
     this.control=this.specs[0].grip
@@ -156,18 +153,19 @@ export class Race {
   // the same forces, collisions and route admission rules as the player.
   driveAI(c,d,bend,fork,dt) {
     const {track:t,difficulty:level}=this,id=c.id
+    const skill=driverSkill[level]
     const max=t.width/2-1.55
     const player=this.cars[0],gap=c.distance-player.distance
     // Ease off gradually when out of drafting range. No position or
     // velocity corrections, no waiting at the line for a stopped driver.
     const leading=clamp((gap-10)/105,0,1)
     const chasing=clamp((-gap-12)/100,0,1)
-    const pace=level===2?.992+id*.014:
-      (level===0?.902:.956)+id*.008-.155*leading+.082*chasing
+    const pace=[.938,.967,.987][level]+id*.006-
+      [.13,.109,.055][level]*leading+.082*chasing
     const ahead=clamp(1.18*c.speed,20,110)
     const next=t.curvature(d+ahead*.55),far=t.curvature(d+ahead)
     const peak=Math.max(Math.abs(bend),Math.abs(next),Math.abs(far))
-    const limit=Math.sqrt([42,57,78][level]*t.grip/Math.max(.001,peak))
+    const limit=Math.sqrt([42,57,78][level]*skill*t.grip/Math.max(.001,peak))
     let goal=Math.min(this.specs[id].top*pace,Math.max(42,limit*pace+15))
     const apex=clamp(next*32,-.59,.59)
     let x=max*(lanes[id]*.54+apex+.11*Math.sin(.011*d+id))
@@ -183,7 +181,7 @@ export class Race {
     c.passTimer=Math.max(0,c.passTimer-dt)
     if(leader&&!c.branch){
       const closing=c.speed-leader.speed
-      if(nearest<13+Math.max(0,closing)*1.32){
+      if(nearest<13+Math.max(0,closing)*1.32*skill){
         if(c.passTimer===0){
           const clearance=side=>{
             const lane=leader.offset+side*2.86
@@ -193,7 +191,7 @@ export class Race {
             return score
           }
           c.passSide=clearance(1)>clearance(-1)?1:-1
-          c.passTimer=.56+.06*id
+          c.passTimer=(.56+.06*id)/skill
           c.passing=clamp(leader.offset+c.passSide*2.86,-max,max)
         }
         if(nearest<7&&Math.abs(c.offset-leader.offset)<1.75)goal=Math.min(goal,leader.speed-2)
@@ -213,7 +211,7 @@ export class Race {
     }
     let urgent=Infinity
     if(!c.branch)for(const other of this.traffic){
-      const lane=approaching(t,c,other,1.25)
+      const lane=approaching(t,c,other,1.25*skill)
       if(lane===null)continue
       const gap=gapTo(c,other,t.length)
       if(gap<urgent&&(Math.abs(x-lane)<2.6||Math.abs(c.offset-lane)<2.3)){
@@ -229,13 +227,13 @@ export class Race {
       x=side*Math.max(x*side,player.offset*side+2.6)
     }
     const error=clamp(x,-max,max)+lane-c.offset
-    const steer=clamp(error*.25-c.lateral*.032+bend*c.speed*(c.branch?.09:.31),-1,1)
-    const attack=leader&&nearest<32&&nearest>9&&c.speed>leader.speed-4
+    const steer=clamp(error*.25*skill-c.lateral*.032*Math.sqrt(skill)+bend*c.speed*(c.branch?.09:.31),-1,1)
+    const attack=leader&&nearest<32*skill&&nearest>9&&c.speed>leader.speed-4
     return {steer,gas:c.speed<goal,brake:c.speed>goal+4,
       drift:peak>.0125&&c.speed>47&&Math.abs(bend)>.006,
       nitro:c.boost>.13&&peak<.0046&&c.speed>47&&!c.branch&&
         (level===2?(attack||Math.sin(d*.022+id)>.51):
-          gap<17&&c.speed<goal+1&&(attack||Math.sin(d*.022+id)>(level===0?.93:.81)-chasing*.55))}
+          gap<17&&c.speed<goal+1&&(attack||Math.sin(d*.022+id)>(level===0?.93:.81)/skill-chasing*.55))}
   }
 
   impact(c,amount,side=0,speed=amount*20,applyDrag=true,kind='body') {
@@ -364,7 +362,11 @@ export class Race {
     const gravity=19.8
     if (!c.jump) {
       const halfBase=this.specs[c.id].base*.5
-      if (!c.ramp&&(!coasting||!c.finished)) c.ramp=this.track.ramps.find(r=>next+halfBase>=r.start && d<=r.start && Math.abs(c.offset-r.offset)<r.width/2)
+      // A car skimming the edge with only one wheel on the ramp should
+      // not get a full launch, particularly next to a breakable landing rail.
+      const halfTrack=this.specs[c.id].track*.5
+      if (!c.ramp&&(!coasting||!c.finished)) c.ramp=this.track.ramps.find(r=>
+        next+halfBase>=r.start && d<=r.start && Math.abs(c.offset-r.offset)+halfTrack<=r.width/2)
       const r=c.ramp
       if (r) {
         const incline=r.height/(r.end-r.start)

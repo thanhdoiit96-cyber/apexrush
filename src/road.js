@@ -4,7 +4,7 @@ import {roadSurface} from './roadSurface.js'
 import {lanes,pavingData} from './paving.js'
 import * as T from 'three'
 import {MeshPhysicalNodeMaterial,MeshStandardNodeMaterial} from 'three/webgpu'
-import {texture,normalViewGeometry,positionWorld,vec2,vec3,uv} from 'three/tsl'
+import {attribute,mix,normalMap,texture,normalViewGeometry,positionWorld,vec2,vec3,uv} from 'three/tsl'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const clamp = (x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x))
@@ -139,10 +139,17 @@ function graphics(id) {
 export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
   const {id,width,length,forks,ramps}=track,half=width/2
   const loader=new GLTFLoader()
-  const assets=Promise.all([loader.loadAsync('/gate.glb'),loader.loadAsync('/light.glb')])
+  // Downloads overlap paving. Handle each failure immediately, before
+  // awaiting the worker, and keep the corresponding procedural prop.
+  const optional=url=>loader.loadAsync(url).then(gltf=>gltf.scene).catch(error=>{
+    console.warn('Using fallback road prop',url,error)
+    return null
+  })
+  const assets=Promise.all([optional('/gate.glb'),optional('/light.glb'),
+    quality&&![3,4,5].includes(id)?optional('/road-marker.glb'):null])
   const group=new T.Group();group.name='Raceway';scene.add(group)
   const asphalt=paving(id,quality,await prepared),art=graphics(id)
-  const {mirror,tick,tilt,gradient,drops}=roadSurface(asphalt,track,quality,group)
+  const {mirror,tick,tilt,gradient,drops,planeOrigin,planeNormal}=roadSurface(asphalt,track,quality,group)
   const cement=paint(512,192,(g,w,h)=>{
     let seed=173
     const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
@@ -352,10 +359,10 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
       }
     }
   }
-  let ripples
+  let stream
   if(track.fords.length){
     // Periodic normal field. Stream velocity is lateral, independent of lap progress.
-    ripples=paint(256,256,ctx=>{
+    const ripples=paint(256,256,ctx=>{
       const image=ctx.createImageData(256,256)
       for(let y=0;y<256;y++)for(let x=0;x<256;x++){
         const a=x*Math.PI/128,b=y*Math.PI/128,i=(y*256+x)*4
@@ -369,8 +376,21 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
       ctx.putImageData(image,0,0)
     },true)
     ripples.colorSpace=T.NoColorSpace
-    const stream=new T.MeshPhysicalMaterial({normalMap:ripples,color:0x629499,roughness:.19,
-      transparent:true,opacity:.68,depthWrite:false,ior:1.333,envMapIntensity:1.4,side:T.DoubleSide})
+    stream=new MeshPhysicalNodeMaterial({roughness:.17,transparent:true,depthWrite:false,
+      ior:1.333,envMapIntensity:1.32,side:T.DoubleSide})
+    stream.rippleMap=ripples
+    // The ford follows the tyre immersion profile. Break up the first
+    // centimetres with capillary ripples while the central stream flows across.
+    const channel=uv(),flow=texture(ripples,channel.sub(vec2(tick.mul(.41),0)))
+    const eddy=texture(ripples,channel.mul(vec2(1.61,2.14)).sub(vec2(tick.mul(.53),tick.mul(.049))))
+    const depth=attribute('immersion','float')
+    const edge=depth.add(flow.r.sub(.5).mul(.76)).add(eddy.g.sub(.5).mul(.39)).smoothstep(.04,.94)
+    const bank=channel.x.abs().mul(5.7).smoothstep(half-1.8,half+3)
+    const foam=flow.r.add(eddy.g).smoothstep(1.06,1.22).mul(bank.mul(.72).add(edge.oneMinus().mul(.38)))
+    stream.colorNode=mix(vec3(.061,.13,.132),vec3(.68,.77,.76),foam)
+    stream.roughnessNode=foam.mul(.44).add(.17)
+    stream.opacityNode=edge.mul(.56).add(foam.mul(.44)).clamp(0,.91)
+    stream.normalNode=normalMap(mix(flow.rgb,eddy.rgb,.37)).add(tilt(drops.mul(1.5))).normalize()
     for(const f of track.fords){
       for(let d=f.start;d<f.end;d++){
         const a=anchor(d),b=anchor(d+1)
@@ -404,7 +424,9 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
     i+=count+43
   }
 
-  const [{scene:arch},{scene:bulb}]=await assets
+  const [arch,bulb,marker]=await assets
+  const markerParts=[]
+  marker?.traverse(o=>{if(o.isMesh)markerParts.push(o)})
   const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),post=new T.CylinderGeometry(.43,.5,1,9)
   const parts=new Map(),dummy=new T.Object3D()
   function model(geo,mat,a,x,y,z,w,h,depth,color=0xffffff,turn=0,tilt=0){
@@ -441,11 +463,16 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
     for(const s of [-1,1])model(post,matte,a,s*(boundary(a,s)+.23),.53,0,.117,.48,.117,0x483732)
   }
   for(const d of [0,45]){
-    const a=anchor(d),root=arch.clone(true)
-    root.position.copy(a.pos);root.rotation.y=Math.atan2(-a.right.z,a.right.x)
-    const scale=(half+.57)/10.7
-    root.scale.x=scale;group.add(root)
-    root.traverse(o=>{if(o.isMesh)o.receiveShadow=true})
+    const a=anchor(d),scale=(half+.57)/10.7
+    if(arch){
+      const root=arch.clone(true)
+      root.position.copy(a.pos);root.rotation.y=Math.atan2(-a.right.z,a.right.x)
+      root.scale.x=scale;group.add(root)
+      root.traverse(o=>{if(o.isMesh)o.receiveShadow=true})
+    }else{
+      for(const side of [-1,1])model(cube,steel,a,side*(half+.48),4,0,.55,8,.74,0x465668)
+      model(cube,matte,a,0,7.48,0,width+1.6,1.68,.78,0x243042)
+    }
     model(plane,art.banner,a,0,7.49,.81,10.9*scale,1.57,1)
     model(plane,art.banner,a,0,7.49,.42,10.9*scale,1.57,1,0xffffff,Math.PI)
   }
@@ -518,6 +545,27 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
       }
     }
   }
+  // Crest markers close up on steep approaches. Keep the sight line clear
+  // at urban intersections, tunnels, fords and breakaway barriers.
+  if(quality&&![3,4,5].includes(id))for(let d=18;d<length-18;d+=18){
+    if(inTunnel(d)||track.waterAt(d)||track.railAt(d)||id===0&&d<460||id===6&&d<390)continue
+    const a=anchor(d),bend=track.curvature(d)
+    if(a.f||id===10&&d<4760||id===0&&Math.abs(track.grade(d))<.045)continue
+    const crest=track.grade(d-32)-track.grade(d+32)>.035
+    for(const s of [-1,1]){
+      if(!crest&&(d%36||Math.abs(bend)>.005&&s===Math.sign(bend)))continue
+      if(!markerParts.length){
+        model(cube,matte,a,s*(half+.35),.46,0,.14,.92,.12,0xd8dee1)
+        model(cube,lit,a,s*(half+.35),.76,0,.15,.12,.13,s>0?0xff812c:0xe5f4ff)
+      }
+      for(const part of markerParts){
+        const lens=part.material.name==='Prismatic lens'
+        const mat=lens?lit:part.material
+        const color=lens?(s>0?0xff812c:id===2?0xffda73:0xe5f4ff):0xffffff
+        model(part.geometry,mat,a,s*(half+.35),.08,0,1,1,1,color,-s*.18)
+      }
+    }
+  }
   for(let d=0;d<length;d+=4.5){
     if(track.waterAt(d))continue
     const a=anchor(d)
@@ -562,13 +610,14 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
     }
   }
   const fixtures=[]
-  bulb.traverse(o=>{if(o.isMesh)fixtures.push(o)})
+  bulb?.traverse(o=>{if(o.isMesh)fixtures.push(o)})
   for(const {a,s} of stations){
       const x=s*(boundary(a,s)+.58),y=id===3?5.1:7.25
       model(post,steel,a,x,y*.5,0,.205,y,.205,0x677384)
       model(post,matte,a,x,.72,0,.345,1.52,.345,0x323b44)
       model(cube,steel,a,x-s*.98,y-.11,0,2.13,.14,.15,0x748292)
       model(cube,steel,a,x-s*.49,y-.55,0,1.35,.085,.085,0x788897,0,-s*.72)
+      if(!fixtures.length)model(cube,lit,a,x-s*2.25,y-.19,0,.79,.13,.35,0xfff0d3)
       for(const fixture of fixtures)model(fixture.geometry,fixture.material,a,x-s*2.55,y-.15,0,1,1,1)
   }
   const renderGroups=[]
@@ -581,7 +630,24 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     if(outdoor.length)g.setAttribute('roadLight',new T.Float32BufferAttribute(outdoor,3))
     if(rgb.length)g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
-    g.computeVertexNormals()
+    if(mat===stream){
+      const depth=new Float32Array(uv.length/2)
+      for(let i=0;i<depth.length;i++)depth[i]=track.waterAt(uv[2*i+1]*7.9)
+      g.setAttribute('immersion',new T.BufferAttribute(depth,1))
+    }
+    if(mat===asphalt){
+      // Share a continuous grade normal across ribbon quads and chunks.
+      // Faceted normals used to break up highlights into 1.85 m bands.
+      const normals=new Float32Array(verts.length),normal=new T.Vector3()
+      for(let j=0;j<uv.length;j+=4){
+        const row=Math.round(uv[j+1]*steps/cycle)
+        const sample=anchors[row]
+        normal.crossVectors(sample.right,sample.forward).normalize()
+        normal.toArray(normals,j*1.5)
+        normal.toArray(normals,j*1.5+3)
+      }
+      g.setAttribute('normal',new T.BufferAttribute(normals,3))
+    }else g.computeVertexNormals()
     const mesh=new T.Mesh(g,mat);mesh.receiveShadow=true;group.add(mesh)
     if(quality&&mat===asphalt){
       const surface=new T.Mesh(g,reflectedRoad)
@@ -593,19 +659,22 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
   batches.clear()
   const near=[220,360,510][quality]
   for(const p of parts.values()){
-    const {mesh,update}=routeInstances(group,p.geo,p.mat,p.items,length,near,85)
+    const delineator=markerParts.some(part=>part.geometry===p.geo)
+    const {mesh,update}=routeInstances(group,p.geo,p.mat,p.items,length,delineator?Math.min(near,230):near,85)
     mesh.receiveShadow=quality>0&&!p.mat.isMeshBasicMaterial
     mesh.castShadow=quality>0&&p.geo===post
     p.update=update
   }
+  const mirrorAxis=new T.Vector3(0,0,1)
   let previous=-Infinity
   function update(dt,time,d){
     tick.value=time
-    if(ripples)ripples.offset.x=-time*.48
     if(mirror){
       const a=track.sample(d)
       mirror.target.position.copy(a.pos)
-      mirror.target.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),a.right.cross(a.forward).normalize())
+      planeOrigin.value.copy(a.pos)
+      planeNormal.value.crossVectors(a.right,a.forward).normalize()
+      mirror.target.quaternion.setFromUnitVectors(mirrorAxis,planeNormal.value)
     }
     if(Math.abs(d-previous)<16)return
     previous=d

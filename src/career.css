@@ -19,7 +19,7 @@
 #goals div{display:flex;justify-content:space-between;gap:1.12em}
 #goals span{text-transform:uppercase;font-weight:bold;font-size:.86em;opacity:.87}
 #goals .met span:before{content:'✓ '}
-#hud.wrecked{background:linear-gradient(90deg,#99190070,transparent 10%,transparent 90%,#99190070),linear-gradient(#99190070,transparent 17%,transparent 83%,#99190070)}
+#hud.wrecked{background:linear-gradient(90deg,#08172166,transparent 10%,transparent 90%,#08172166),linear-gradient(#08172166,transparent 17%,transparent 83%,#08172166)}
 #hud.coasting>*:not(#arrival):not(#pause){display:none}
 #hud.coasting{background:linear-gradient(#02081288,transparent 27%,transparent 71%,#020916ac)}
 #hud.coasting:before,#hud.coasting:after{content:'';position:absolute;left:0;right:0;top:0;height:5vh;background:#05080d;animation:letterbox .46s both;transform-origin:top}

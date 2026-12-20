@@ -1,5 +1,7 @@
+import {groundContact} from './groundContact.js'
 import * as T from 'three/webgpu'
-import {texture, uv, positionLocal, positionWorld, normalWorldGeometry, cameraPosition, triplanarTexture, bumpMap, float, vec2, vec3, vec4, output, mix as blend, uniform, reflector} from 'three/tsl'
+import {texture, uv, positionWorld, normalWorldGeometry, cameraPosition, triplanarTexture, bumpMap, float, vec2, vec3, vec4, output, mix as blend, uniform} from 'three/tsl'
+import {waterGrid,waterSurface} from './waterSurface.js'
 import {riceTerraces,riceHeads} from './terraces.js'
 import {waterMaterial} from './worldArt.js'
 
@@ -74,7 +76,7 @@ function rockMap(q,id){
   t.anisotropy=4;t.needsUpdate=true
   return t
 }
-function landMaterial(q,id,atlas,distant,clock){
+function landMaterial(q,id,atlas,distant,clock,waterLine){
   const mat=new T.MeshStandardNodeMaterial({map:atlas,roughness:.91,vertexColors:true,side:T.DoubleSide})
   const t=texture(atlas)
   const broad=triplanarTexture(t,null,null,float(distant?1/98:1/31))
@@ -104,15 +106,22 @@ function landMaterial(q,id,atlas,distant,clock){
       mat.normalNode=bumpMap(fine.r.add(grain.mul(close).mul(.17)),float(.49))
     }
   }
-  if(!distant&&id===10){
+  if(!distant&&(id===10||id===6)){
     // A narrow damp swash zone lies below the dry dune crest. The wind
     // combs ripples in the top layer of sand while runback darkens it.
-    const shore=positionWorld.x.add(broad.r.mul(8)).smoothstep(921,958)
+    const elevation=positionWorld.y.sub(waterLine)
+    const shore=id===10?positionWorld.x.add(broad.r.mul(8)).smoothstep(921,958):
+      elevation.smoothstep(.7,3).oneMinus().mul(slope.smoothstep(.15,.55).oneMinus())
     const grains=texture(atlas,positionWorld.xz.mul(vec2(1.93,.43))).r
-    const sand=grains.sub(.5).mul(.28).add(.97)
-    const surge=positionWorld.z.mul(.081).add(clock.mul(1.15)).sin().mul(.11)
-    const damp=positionWorld.y.add(surge).add(grains.mul(.17)).smoothstep(-1.94,-1.41).oneMinus()
-    const film=blend(vec3(1.06,1.04,.95),vec3(.49,.43,.37),damp)
+    const distance=positionWorld.distance(cameraPosition)
+    const line=elevation.add(broad.r.sub(.58).mul(.35)).add(grains.sub(.57).mul(.14))
+    const comb=positionWorld.x.mul(6.6).add(positionWorld.z.mul(.52)).add(broad.r.mul(16)).sin()
+    const ridges=comb.mul(distance.smoothstep(28,109).oneMinus()).mul(line.smoothstep(.46,1.68))
+    const sand=grains.sub(.5).mul(.28).add(.97).add(ridges.mul(.046))
+    const surge=positionWorld.z.mul(.081).add(clock.mul(1.15)).sin().mul(.09)
+    const damp=line.add(surge).smoothstep(.06,.67).oneMinus()
+    const wrack=line.sub(.68).abs().smoothstep(.04,.18).oneMinus().mul(broad.r.smoothstep(.49,.73))
+    const film=blend(vec3(1.06,1.04,.95),vec3(.49,.43,.37),damp).mul(wrack.mul(-.39).add(1))
     mat.colorNode=mat.colorNode.mul(blend(vec3(1),film.mul(sand),shore))
     mat.roughnessNode=blend(q?mat.roughnessNode:float(.93),grains.mul(.18).add(.73).sub(damp.mul(.63)),shore)
   }
@@ -173,65 +182,6 @@ function nearest(node,x,z,best){
   if(k*k<best.dist)nearest(k<0?node.r:node.l,x,z,best)
 }
 
-function shoreline(water,heights,nx,nz,cell,waterLine,x0,z0,id,clock,atlas){
-  // Store the signed depth on the same lattice as the land. Wave crests
-  // break along islands and coves without extra transparent shore geometry.
-  const depth=new Uint8Array(nx*nz)
-  for(let i=0;i<depth.length;i++)depth[i]=clamp(64+(waterLine-heights[i])*15,0,255)
-  const map=new T.DataTexture(depth,nx,nz,T.RedFormat)
-  map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true
-  const base=water.material
-  const mat=new T.MeshStandardNodeMaterial({map,normalMap:base.normalMap,normalScale:base.normalScale,roughness:base.roughness,metalness:.045})
-  const xy=positionWorld.xz
-  const uv=xy.sub(vec2(x0,z0)).div(cell).add(.5).div(vec2(nx,nz))
-  const depthNode=texture(map,uv).r.sub(64/255).mul(17)
-  const turbulence=texture(atlas,xy.mul(.059).add(clock.mul(.015))).r
-  const foam=depthNode.add(turbulence.mul(.97)).add(clock.mul(.95).add(xy.x.mul(.51)).sin().mul(.18))
-  const shoal=uniform(new T.Color([0,0,0xa4d3d9,0x4e9a99,0,0,0x2bcdba,0,0,0x369b89,0x31cabd][id]))
-  const deep=uniform(new T.Color([0,0,0x698fa9,0x224957,0,0,0x007e98,0,0,0x0c6360,0x00648c][id]))
-  const surface=blend(shoal,deep,depthNode.mul(id===10?.112:.14).clamp(0,1))
-  const swell=texture(atlas,xy.mul(vec2(.017,.044)).add(clock.mul(vec2(.008,-.011)))).r
-  const crest=foam.smoothstep(.19,.62).mul(float(1).sub(foam.smoothstep(.63,1.22)))
-  mat.colorNode=blend(surface,vec3(.78,.92,.93),crest.mul(id===3||id===9?.12:.64))
-  mat.colorNode=mat.colorNode.mul(swell.mul(.5).add(.61))
-  mat.roughnessNode=swell.mul(.19).add(id===2?.23:.065).add(crest.mul(.26))
-  if(id===6||id===10||id===9){
-    // Sunlight scattered back through clear turquoise water remains visible
-    // even where the viewing angle is close to parallel to the surface.
-    mat.emissiveNode=surface.mul(turbulence.mul(.14).add(.1))
-    mat.normalScale.set(id===9?.34:.76,id===9?.58:.92)
-    if(id===10){
-      // The water plane is rotated onto XZ. Its local Z therefore sets
-      // height. Run several wave trains towards shore from the open bay.
-      const x=positionLocal.x.add(water.position.x),z=float(water.position.z).sub(positionLocal.y)
-      const phase=x.mul(.31).add(z.mul(.046).sin().mul(1.18)).add(clock.mul(1.15))
-      const chop=x.mul(.17).add(z.mul(.11)).add(clock.mul(.73))
-      const height=phase.sin().mul(.126).add(chop.sin().mul(.061))
-      mat.positionNode=positionLocal.add(vec3(0,0,height))
-      // Breaking fronts track the varying local depth. An asymmetric band
-      // leaves fragments of foam in the retreating water behind each line.
-      const ripple=texture(atlas,xy.mul(vec2(.19,.131)).add(clock.mul(vec2(.081,.014)))).r
-      const wave=depthNode.mul(2.69).add(xy.y.mul(.041).sin().mul(.76))
-        .add(clock.mul(1.15)).add(turbulence.mul(1.73))
-      const wash=depthNode.add(ripple.mul(.47)).add(wave.sin().mul(.21)).smoothstep(.21,.87).oneMinus()
-      const lip=wave.sin().add(ripple.sub(.55).mul(.91)).smoothstep(.64,1)
-      const edge=lip.mul(depthNode.smoothstep(2,6.4).oneMinus())
-      const whitecap=edge.add(wash).mul(ripple.mul(1.15).add(.12)).clamp(0,1)
-      mat.colorNode=blend(mat.colorNode,vec3(.84,.96,1),whitecap)
-      mat.roughnessNode=swell.mul(.11).add(.088).add(whitecap.mul(.42))
-      // A low chase camera sees mostly grazing-angle sky glare. Blend
-      // in the scattered blue-green body colour of the shallow bay.
-      const view=positionWorld.sub(cameraPosition)
-      const shallows=view.normalize().y.abs().smoothstep(.01,.21).oneMinus()
-      const bay=surface.mul(swell.mul(.53).add(.49)).add(vec3(.83,.88,.87).mul(whitecap))
-      const distance=view.length(),mask=distance.smoothstep(330,1120).oneMinus()
-      const reflected=output.rgb.div(output.rgb.mul(.61).add(1))
-      const waveLight=blend(reflected,bay,shallows.mul(.48).add(.31))
-      mat.outputNode=vec4(blend(output.rgb,waveLight,mask),output.a)
-    }
-  }
-  water.material=mat;base.dispose()
-}
 
 export function terrain(scene,track,q,rng){
   const {id,length,width}=track,box=new T.Box3(),sea=[2,3,6,9,10].includes(id),rice=id===8||id===9
@@ -268,23 +218,11 @@ export function terrain(scene,track,q,rng){
   let water
   if(sea){
     const coast=id===10,planeWidth=coast?1630:box.max.x-box.min.x+2400
-    const plane=new T.PlaneGeometry(planeWidth,box.max.z-box.min.z+2400,coast?[72,108,144][q]:1,coast?[82,142,222][q]:1)
-    if(coast){
-      // Concentrate vertices at the beach. Deep water needs little
-      // geometric displacement and most of it is behind the fog horizon.
-      const p=plane.attributes.position
-      for(let i=0;i<p.count;i++){
-        const u=p.getX(i)/planeWidth+.5
-        p.setX(i,planeWidth*(.11*u+.89*u**3-.5))
-      }
-    }
+    const plane=waterGrid(id,q,planeWidth,box.max.z-box.min.z+2400)
     water=new T.Mesh(plane,waterMaterial(id,rng))
     water.rotation.x=-Math.PI/2
     water.position.copy(center);water.position.y=waterLine
-    if(coast){
-      water.position.x=948+planeWidth*.5
-      water.material.normalMap.repeat.set(102,227)
-    }
+    if(coast)water.position.x=948+planeWidth*.5
     scene.add(water)
   }
   const colors=palettes[id].map(n=>new T.Color(n))
@@ -447,7 +385,8 @@ export function terrain(scene,track,q,rng){
   }
   // Neighbouring tiles share identical height samples and border normals.
   // Frustum and fog culling no longer draw the entire city in each reflection.
-  const land=landMaterial(q,id,atlas,false,clock),tiles=[]
+  const land=landMaterial(q,id,atlas,false,clock,waterLine),tiles=[]
+  const contact=groundContact(land,q,x0,z0,cell*(nx-1),cell*(nz-1))
   const terraces=rice&&riceTerraces(id,heights,col,fields,x0,z0,nx,cell)
   const harvest=rice&&q>0?riceHeads(id):null
   const stride=Math.ceil(240/cell)
@@ -479,36 +418,11 @@ export function terrain(scene,track,q,rng){
   }
   if(id===0){
     water=new T.Mesh(new T.PlaneGeometry(4400,306),waterMaterial(id,rng))
-    const base=water.material
-    const river=new T.MeshStandardNodeMaterial({color:0x103543,normalMap:base.normalMap,
-      normalScale:base.normalScale,roughness:.23,metalness:.28})
-    // Intersect the reflected sightline with the embankment lights at z=-407.
-    // Long broken streaks fade as the viewer moves away from the north bank.
-    const xy=positionWorld.xz,view=xy.sub(cameraPosition.xz)
-    const noise=texture(atlas,xy.mul(vec2(.22,.83)).add(clock.mul(vec2(.02,.19)))).g
-    const reach=xy.y.add(407).max(0)
-    const source=xy.x.add(view.x.mul(reach).div(view.y.negate().max(1)))
-    const band=source.abs().sub(28).add(noise.sub(.5).mul(reach.mul(.27).add(1))).mul(Math.PI/9).cos().max(0).pow(26)
-    const glints=band.mul(reach.mul(-.025).exp()).mul(noise).mul(view.y.negate().smoothstep(0,6))
-    river.emissiveNode=vec3(1,.52,.18).mul(glints)
-    water.material=river;base.dispose()
-    water.material.normalMap.repeat.set(177,23)
     water.rotation.x=-Math.PI/2
     water.position.set(500,-5,-265)
     scene.add(water)
   }
-  if(sea)shoreline(water,heights,nx,nz,cell,waterLine,x0,z0,id,clock,atlas)
-  if(water&&q>0&&(id===3||id===6||[0,9,10].includes(id)&&q===2)){
-    const reflection=reflector({resolutionScale:q===2?.5:.33,generateMipmaps:true,bounces:false})
-    water.add(reflection.target)
-    const mat=water.material
-    const ripple=texture(atlas,positionWorld.xz.mul(.12).add(clock.mul(.04))).r.sub(.65)
-    reflection.uvNode=reflection.uvNode.add(vec2(ripple.mul(.006),ripple.mul(.043)))
-    const grazing=cameraPosition.sub(positionWorld).normalize().y.abs().oneMinus().pow(5)
-    const shine=reflection.level(1.4).rgb.mul(grazing.mul(.63).add(.075))
-    mat.emissiveNode=mat.emissiveNode?mat.emissiveNode.add(shine):shine
-    mat.addEventListener('dispose',()=>reflection.dispose())
-  }
+  if(water)waterSurface(water,id,q,clock,atlas,sea?{heights,nx,nz,cell,waterLine,x0,z0}:null)
   function ground(X,Z){
     const u=clamp((X-x0)/cell,0,nx-1.01),v=clamp((Z-z0)/cell,0,nz-1.01)
     const i=Math.floor(u)+Math.floor(v)*nx,px=u%1,pz=v%1
@@ -561,7 +475,7 @@ export function terrain(scene,track,q,rng){
     mountains.layers.enable(2)
     mountains.receiveShadow=false
   }
-  return {ground,waterLine,atlas,riverX:id===9?riverX:null,update(t,camera){
+  return {ground,contact,waterLine,atlas,riverX:id===9?riverX:null,update(t,camera){
     for(const {tile,grain,x,z} of tiles){
       const dist2=(x-camera.position.x)**2+(z-camera.position.z)**2
       tile.visible=dist2<([780,1040,1340][q])**2
@@ -573,7 +487,6 @@ export function terrain(scene,track,q,rng){
       mountains.position.y=camera.position.y*.74
     }
     clock.value=t
-    if(water&&id!==2)water.material.normalMap.offset.set(t*.016,t*.028)
     if(id===0)water.visible=camera.position.y>-5&&Math.abs(camera.position.z+265)<670
   }}
 }

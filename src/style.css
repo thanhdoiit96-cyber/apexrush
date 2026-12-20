@@ -5,7 +5,6 @@
 button,select{border-radius:var(--radius);font:inherit;color:inherit;background:none;border:0;cursor:pointer;transition:color .18s,background .18s,transform .18s}
 button:hover,button:focus-visible{color:var(--acid)}button:active{transform:scale(.97)}svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
 #view,#home,#hud,#overlay,#boot{position:fixed;inset:0;width:100%;height:100%}
-#impact{width:32%;height:113.78%;will-change:transform,opacity}
 @media(min-aspect-ratio:5/3){
  #hud.in-cabin :is(#meter,#radar,#guide){display:none}
 }

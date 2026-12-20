@@ -20,8 +20,8 @@ export function drivetrain(stats={},id=0,difficulty=1,upgrades={}){
   const type=stats.type??'Hypercar'
   const [mass,front,cg,cd,cl]=stats.dynamics??specs[type]??specs.Hypercar
   const tune=upgradeFactors(id?null:upgrades)
-  const top=id?[69.8,78.4,86.2][difficulty]+1.48*id:(53+.327*(stats.speed??90))*tune.speed
-  const accel=id?10.9+difficulty*1.69+id*.46:(4.6+.112*(stats.accel??90))*tune.accel
+  const top=(53+.327*(stats.speed??90))*tune.speed
+  const accel=(4.6+.112*(stats.accel??90))*tune.accel
   const grip=id?.968+.013*id:(.637+.0044*(stats.handling??90))*tune.handling
   const base=(stats.axles?stats.axles[1]-stats.axles[0]:1.2)*(stats.length??4.6)*.5
   return {mass,front,cg,base,contactLength:stats.compact?stats.length:4.4,contactWidth:stats.compact?stats.width:1.95,
@@ -207,7 +207,7 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   // Players keep their line across the full width of a fork. Only bots
   // receive a correction toward their chosen lane.
   const assist=manual||turn?0:clamp((center-c.offset)*(c.branch?1.7:.48),-2.95,2.95)*Math.min(1,v/7)
-  const commanded=c.steer*Math.min(v*.47,13.5*s.grip)*(1+(manual?.04:.14)*c.slide)*(c.branch?.52:1)
+  const commanded=c.steer*Math.min(v*.47,13.5*s.grip)*(1+(manual?0:.14)*c.slide)*(c.branch?.52:1)
   const steerAngle=Math.atan2(commanded+assist,Math.max(v,9))
   const bodyAngle=Math.atan2(c.lateral,Math.max(v,9))
   c.steerAngle=steerAngle
@@ -216,7 +216,7 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   const fraction=clamp(thrust/(traction*(manual?1.38:1.75)),-.91,.85)
   const available=gripLoad*Math.sqrt(1-fraction*fraction)
   const demand=v*v*bend
-  const over=Math.max(0,Math.abs(demand)-(manual?c.branch?.74:.42:2.1)*available)
+  const over=Math.max(0,Math.abs(demand)-(manual?c.branch?.50:.22:2.1)*available)
   const saturation=manual?saturate(over/(available*3.2)):0
   const slideDirection=Math.sign(c.steer||bend)
   const oversteer=c.slide*slideDirection*.35
@@ -232,13 +232,16 @@ export function integrate(c,s,track,cmd,d,bend,dt){
   const push=manual?.325/Math.max(.55,roadGrip**1.45):.116
   // Low grip also slows the lateral response. A fixed slip limit would
   // make a saturated wet tyre run tighter than a dry one at the same speed.
-  const slipLimit=manual?11+8*clamp(.8-roadGrip,0,.35):11.5
-  const driftOut=Math.sign(bend)*Math.min(slipLimit,over*push)*(1-c.slide*(manual?.12:.66))*(c.branch?(manual?.27:.24):1)
+  const slipLimit=manual?10.75+16*clamp(.795-roadGrip,0,.2):11.5
+  const driftOut=Math.sign(bend)*Math.min(slipLimit,over*push)*(1-c.slide*(manual?.035:.66))*(c.branch?(manual?.27:.24):1)
   const desired=commanded+assist-driftOut
   const steerForce=Math.max(8,available*3.6)*(1-.2*c.slide)
   // Releasing the wheel lets existing sideslip run out more slowly.
   const responseRate=manual?(turn?9.1:2.02)*(1-.14*saturation):8.7
-  const response=(desired-c.lateral)*(c.jump?1.2:responseRate*roadGrip*(1-.43*c.slide))
+  // Let moderate slip persist but keep sustained scrub below the tyre's
+  // lateral slip limit. Runaway slip can otherwise cause a respawn loop.
+  const damping=manual&&!turn&&!c.jump ? .66+.34*saturate((Math.abs(c.lateral)-6)/6) : 1
+  const response=(desired-c.lateral*damping)*(c.jump?1.2:responseRate*roadGrip*(1-.43*c.slide))
   const lateralForce=clamp(response,-steerForce,steerForce)
   // Unequal drag on the tyres pulls toward the submerged side.
   c.lateral+=(lateralForce+(right-left)*Math.min(6,.002*v*v))*dt

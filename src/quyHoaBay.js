@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Direction boards, small beach shelters and upturned woven coracles.
 export function quyHoaBay(o){
- const {frame,base,baseQ,emit,groundMap,block,beam,basic,steel,pole,edge,rnd,quality,track}=o
+ const {frame,base,baseQ,emit,groundMap,block,beam,basic,steel,pole,edge,rnd,quality,track,cliffs}=o
  const plane=new T.PlaneGeometry()
  const signs=[
   [371,1,'ĐẠI LỘ KHOA HỌC','QUY HÒA'],
@@ -37,6 +37,30 @@ export function quyHoaBay(o){
   frame(d,0)
   base.set(x,groundMap.ground(x,z),z)
   baseQ.identity()
+ }
+ // Rounded granite ledges at both ends of the cove. The same low-cost
+ // instanced stone is reused for broken pieces piled around each ledge.
+ const granite=new T.IcosahedronGeometry(.5,quality?2:1)
+ const vertices=granite.attributes.position,albedo=[]
+ for(let i=0;i<vertices.count;i++){
+  const x=vertices.getX(i),y=vertices.getY(i),z=vertices.getZ(i)
+  const cut=.96+.12*Math.sin(x*12+z*9)*Math.sin(y*15-x*2)
+  vertices.setXYZ(i,x*cut,y*cut+x*.17,z*cut+y*.14)
+  const wet=T.MathUtils.smoothstep(y,-.3,.27)
+  albedo.push(.46+.7*wet,.55+.57*wet,.53+.53*wet)
+ }
+ granite.setAttribute('color',new T.Float32BufferAttribute(albedo,3))
+ granite.computeVertexNormals()
+ for(const [d,side] of [[3350,-1],[3860,1]]){
+  const origin=track.sample(d).pos.z
+  for(let j=0;j<[16,34,54][quality];j++){
+   const angle=2.4*j,radius=Math.sqrt(j)*3.6
+   const u=Math.sin(angle)*radius,v=Math.cos(angle)*radius
+   place(d,988+u,origin+side*(12+v+u*.7))
+   const size=11/(1+j*.32)+.65*(1+Math.sin(j*7.54))
+   if(base.y+size*.48<groundMap.waterLine-.2)continue
+   emit(granite,cliffs.surfaces,j%3?0xb6a897:0x908476,0,.08*size,0,size*1.32,size*.87,size,.17,j,side*.23,j<7?2:1)
+  }
  }
  const bowl=new T.SphereGeometry(.5,24,8,0,Math.PI*2,Math.PI*.5,Math.PI*.5)
  const straw=new T.ConeGeometry(.5,1,12)

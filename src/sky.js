@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {Fn,positionLocal,positionWorld,cameraPosition,uniform,wgslFn,glslFn,mix,texture,vec2,vec3,float} from 'three/tsl'
 import {events,probe} from './lighting.js'
 import {cloudField} from './cloudField.js'
+import {airFields,daylight} from './daylight.js'
 
 // Resolve the integrated water column to transmittance, sunlit fraction
 // and forward lobes. The normalised phase function is scaled to a finite
@@ -23,7 +24,7 @@ const scatterGPU=wgslFn(`fn cloudLight(mass: f32, density: f32, upstream: f32, m
  return vec3f(1.-transmitted,edge,(0.8*phase+pow(mu,12.)*.35)*(transmitted+edge));
 }`)
 
-function weatherSky(id,quality,gpu,bearing,clouds,clock,sun,scene){
+function weatherSky(id,quality,gpu,bearing,clouds,clock,sun,scene,weather){
  const [,,,zen,horizon,sunColor]=events[id],night=id===0||id===2,wet=id===0||id===7
  const {atlas,base,drift,period,threshold,extinction,shadow}=clouds
  const advection=uniform(drift),toward=uniform(bearing)
@@ -42,15 +43,26 @@ function weatherSky(id,quality,gpu,bearing,clouds,clock,sun,scene){
  const higher=bottom.add(slope.mul(field.r.oneMinus().mul(thickness)))
  const detail=quality?texture(atlas,higher.mul(3.37).add(advection.mul(.44))):field
  const body=quality?texture(atlas,higher).r:field.r
- const mass=mix(field.r,body,.42).add(detail.g.sub(.5).mul(.135)).sub(threshold)
+ // At grazing angles, integrate through a rounded bank instead of
+ // stretching a single alpha sheet to the horizon. The upper layers
+ // erode into smaller cells with their base in the same weather field.
+ let mass=mix(field.r,body,.42).add(detail.g.sub(.5).mul(.135)).sub(threshold)
+ if(quality===2){
+  const middle=texture(atlas,bottom.add(slope.mul(thickness*.62)))
+  const crown=texture(atlas,bottom.add(slope.mul(thickness*1.52)))
+  const core=middle.r.sub(threshold).add(middle.g.sub(.5).mul(.23))
+  const cap=crown.r.sub(threshold+.072).add(crown.a.sub(.5).mul(.23))
+  const bank=core.max(cap).max(mass)
+  mass=mix(mass,bank,wet?.25:.53).add(detail.a.sub(.5).mul(.085))
+ }
  const depth=mass.add(.103).mul(4.1).max(0)
  const upstream=texture(atlas,higher.add(ray.mul(.014))).r.sub(threshold).add(.08).mul(4.6)
  const light=(gpu?scatterGPU:scatterGL)(depth,elev.mul(-.45).add(1.34).mul(extinction),upstream,mu)
  const cover=light.x.mul(id===7?elev.smoothstep(.028,.32):fade)
  const haze=mu.pow(7).mul(.26).mul(elev.mul(-1.8).exp())
- const sunDisk=mu.smoothstep(.999961,.999984).mul(night?1.8:18)
+ const sunDisk=mu.smoothstep(.999961,.999984).mul(night?1.8:id===7?3.2:18)
  const sunGlow=mu.pow(76).mul(.36).add(mu.pow(2350).mul(.96)).add(haze)
- const skyTint=mix(low,top,elev.pow(.569).mul(1.32).min(1))
+ const skyTint=mix(low,top,elev.pow(weather.gradient).mul(1.38).min(1))
  let sky=skyTint.add(source.mul(sunGlow.mul(night?.083:id===7?.19:1)))
  // The high cirrus sheet shears independently from the lower layer.
  if(quality){
@@ -68,9 +80,17 @@ function weatherSky(id,quality,gpu,bearing,clouds,clock,sun,scene){
     .add(uniform(new T.Color(0x9064e4)).mul(lat.sub(.31).abs().mul(-14).exp().mul(rays).mul(.38)))
  }
  const baseTint=uniform(new T.Color([0x18213a,0x9db0c4,0x283d62,0x705272,0x8b9fae,0xb8a08b,0x8ca2b5,0x607688,0xad9c9b,0x999991,0x88a5bf][id]))
- const interior=depth.mul(-.7).exp().mul(.58).add(.88).mul(detail.a.mul(.17).add(.91))
- const edge=light.y.mul(.95).add(light.z.mul(2.1)).add(.145)
- const vapor=baseTint.mul(interior).add(source.mul(edge.mul(night?.035:id===7?.28:1.15)))
+ const interior=depth.mul(-.96).exp().mul(.76).add(.64).mul(detail.a.mul(.23).add(.88))
+ // A sun-facing wall can be lit while its underside is in shadow.
+ // The second sample also softens the edge of deep cloud shadows.
+ let edge=light.y
+ if(quality===2){
+  const sunward=texture(atlas,higher.add(ray.mul(.038))).r
+  const wall=body.sub(sunward).mul(2.6).clamp(-.28,.48)
+  edge=edge.mul(wall.add(1)).add(wall.max(0).mul(.42))
+ }
+ edge=edge.mul(.82).add(light.z.mul(1.74)).add(.072)
+ const vapor=baseTint.mul(interior).add(source.mul(edge.mul(weather.rim)))
  sky=mix(sky,vapor,cover)
  sky=sky.add(source.mul(sunDisk).mul(cover.oneMinus().pow(2)))
  const mat=new T.MeshBasicNodeMaterial({side:T.BackSide,depthWrite:false,fog:false})
@@ -100,12 +120,15 @@ function dippedBeam(uv){
 }
 export function lights(scene,id,quality,gpu,track){
  const [,,,,horizon,sunColor,density]=events[id],night=id===0||id===2
+ const weather=daylight(id)
  scene.fog=new T.FogExp2(horizon,density*(night?1:.88));scene.background=new T.Color(horizon)
- const hemi=new T.HemisphereLight(night?0xabcfff:0xddeeff,night?0x6c6585:0xc1ad9c,night?.95:1.42)
- const sun=new T.DirectionalLight(sunColor,night?1.1:2.2)
+ const hemi=new T.HemisphereLight(weather.sky,weather.ground,weather.fill)
+ const sun=new T.DirectionalLight(sunColor,weather.direct)
  const bearing=new T.Vector3(.45,[.34,.82,.2,.14,.68,.24,.65,.52,.36,.32,.74][id],-.85).normalize()
  const clouds=cloudField(id,Math.random()*760)
- scene.environment=probe(id,bearing,clouds);scene.environmentIntensity=night?.72:.9
+ const air={clouds,bearing,mist:1,solar:weather.direct}
+ airFields.set(scene,air)
+ scene.environment=probe(id,bearing,clouds);scene.environmentIntensity=weather.environment
  sun.castShadow=quality>0
  // The road mirror and chase camera share one world-space directional
  // shadow map. Refresh it once per simulation draw, not once per camera.
@@ -133,7 +156,9 @@ export function lights(scene,id,quality,gpu,track){
  const jet=new T.SpotLight(0x11baff,0,4,1.06,.83,2)
  scene.add(jet,jet.target)
  const clock=uniform(0)
- const {dome,beam}=weatherSky(id,quality,gpu,bearing,clouds,clock,sun,scene)
+ const {dome,beam}=weatherSky(id,quality,gpu,bearing,clouds,clock,sun,scene,weather)
+ const hazeTint=new T.Color(id===7?0x90a8b7:horizon)
+ const overcast=new T.Color(weather.sky)
  hemi.layers.enable(2)
  const fires=Array.from({length:quality===0?1:2},()=>{
   const flame=new T.PointLight(0xff7424,0,15,2)
@@ -144,17 +169,19 @@ export function lights(scene,id,quality,gpu,track){
   dome.position.copy(camera.position)
   clouds.advance(time)
   const cover=clouds.coverage(bearing.x,bearing.y,bearing.z,s.pos.x,s.pos.y,s.pos.z)
-  const mist=id===7?1.03+.43*cover+.23*Math.max(0,1-s.pos.y/80):night?1:.88
+  const mist=weather.mist(s.pos.y,cover)
+  air.mist=mist
   scene.fog.density=density*mist*(1-tunnel*.62)
-  if(id===7)scene.fog.color.setHex(0x90a8b7).lerp(tunnelWhite,tunnel*.24)
+  scene.fog.color.copy(hazeTint).lerp(overcast,cover*(night?.016:.15)).lerp(tunnelWhite,tunnel*(night?.025:.18))
   const sunlight=1-cover*clouds.shadow
   sun.target.position.copy(s.pos);sun.position.copy(s.pos).addScaledVector(bearing,84)
   sun.shadow.needsUpdate=sun.castShadow
   const player=vehicles[0],body=player.group
-  const lux=(night?1.1:2.2)*(1-tunnel*.988)
+  const lux=weather.direct*(1-tunnel*.988)
+  air.solar=lux
   beam.value.copy(sun.color).multiplyScalar(lux)
   sun.intensity=lux*sunlight
-  scene.environmentIntensity=(night?.72:.9)*(.74+.26*sunlight)*(1-tunnel*.69)
+  scene.environmentIntensity=weather.environment*(.74+.26*sunlight)*(1-tunnel*.69)
   const lateral=Math.sin(p.distance*.11)*3*(1-tunnel)+tunnel*Math.sign(p.offset)*Math.min(4,Math.abs(p.offset))
   point.position.copy(s.pos).addScaledVector(s.right,lateral)
   point.position.y+=3.6+(1-tunnel)*p.height+3.58*tunnel
@@ -163,9 +190,10 @@ export function lights(scene,id,quality,gpu,track){
    lamp.position.x*=side
    lamp.position.applyQuaternion(body.quaternion).add(body.position)
    lamp.target.position.set(side*.058,-.036-.009*p.brakePressure,-1).applyQuaternion(body.quaternion).add(lamp.position)
-   lamp.intensity=p.wreck?0:(night?1040:0)+tunnel*(night?1240:2280)
+   const dipped=night?1040:weather.dipped
+   lamp.intensity=p.wreck?0:dipped+tunnel*(2280-dipped)
   }
-  hemi.intensity=(night?.74:1.38)*(1-tunnel)+tunnel*.19
+  hemi.intensity=weather.fill*(1+cover*.055)*(1-tunnel)+tunnel*.19
   // The two overhead rows are spaced at 3.8 m. Their pools overlap.
   point.intensity=(night?16:4)*(1-tunnel)+tunnel*(74+6*Math.cos(p.distance*2*Math.PI/3.8))
   const station=id===3&&track?Math.round((p.distance%track.length-51)/24)*24+51:null

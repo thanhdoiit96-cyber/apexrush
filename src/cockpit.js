@@ -1,3 +1,4 @@
+import {driverOptics} from './driverOptics.js'
 import {raceInterior} from './raceInterior.js'
 import {tr} from './i18n.js'
 import * as T from 'three/webgpu'
@@ -50,11 +51,11 @@ export function showSennaDisplays(root){
 
 // Eye and display are mounted to the sprung chassis. Use the existing HUD map
 // so race positions and shortcut colours are identical on the centre screen.
-export function cockpit(root,radar,spec,color){
+export function cockpit(root,radar,spec,color,id,inTunnel){
  const cabin=root.getObjectByName('Passenger cell')
- if(!cabin)return raceInterior(root,radar,spec,color)
+ if(!cabin)return raceInterior(root,radar,spec,color,id,inTunnel)
  const screen=document.createElement('canvas')
- screen.width=512;screen.height=288
+ screen.width=512;screen.height=400
  const ctx=screen.getContext('2d'),map=new T.CanvasTexture(screen)
  map.colorSpace=T.SRGBColorSpace
  const panel=new T.Mesh(new T.PlaneGeometry(.358,.199),new T.MeshBasicMaterial({map,toneMapped:false}))
@@ -62,25 +63,46 @@ export function cockpit(root,radar,spec,color){
  panel.rotation.x=-Math.atan(.182)
  panel.visible=false
  cabin.add(panel)
- const forward=new T.Vector3()
+ // The centre display falls outside a narrow portrait frustum. Reuse its
+ // atlas for a compact driver binnacle mounted behind the wheel.
+ const binnacle=new T.Mesh(new T.PlaneGeometry(.209,.055),panel.material)
+ binnacle.name='EV driver display'
+ binnacle.position.set(-.405,1.103,-.673)
+ binnacle.rotation.x=-.23
+ const surround=new T.Mesh(new T.BoxGeometry(.225,.07,.035),
+  new T.MeshStandardMaterial({color:0x10151e,metalness:.25,roughness:.42}))
+ surround.position.z=-.018
+ binnacle.add(surround)
+ binnacle.visible=false
+ cabin.add(binnacle)
+ for(const m of [panel,binnacle]){
+  const uv=m.geometry.attributes.uv
+  for(let i=0;i<uv.count;i++){
+   const y=uv.getY(i)
+   uv.setY(i,(m===panel?112+288*y:112*y)/400)
+  }
+ }
+ const optics=driverOptics(root.getObjectByName('Race driver'),spec,id,inTunnel)
+ map.generateMipmaps=false;map.minFilter=T.LinearFilter
  const glass=root.getObjectByName('Tinted canopy')
  let last=-1
- return function drive(camera,driver,active,time,shake){
-  panel.visible=active
+ return function drive(camera,driver,active,time,shake,dt){
+  panel.visible=binnacle.visible=active
   // Keep the forward view clear without darkening the course twice.
   if(glass)glass.material.opacity=active?.085:.38
-  if(!active)return
-  cabin.updateWorldMatrix(true,false)
-  const world=cabin.matrixWorld
-  camera.position.set(-.371,1.302+shake*.23,-.041).applyMatrix4(world)
-  camera.up.set(0,1,0).transformDirection(world)
-  forward.set(.07+T.MathUtils.clamp(driver.steer*.12,-.12,.12),-.202,-1).transformDirection(world)
-  camera.lookAt(forward.add(camera.position))
+  const light=optics(camera,driver,active,time,shake,dt)
+  if(!active){last=-1;return}
+  panel.material.color.setScalar(light)
   if(time-last<.066&&time>=last)return
   last=time
   ctx.fillStyle='#091927';ctx.fillRect(0,0,512,288)
+  ctx.fillStyle='#32515e';ctx.fillRect(202,12,2,264)
   ctx.fillStyle='#102937';ctx.fillRect(215,12,285,264)
   ctx.drawImage(radar,215,42,285,204)
+  ctx.fillStyle='#62dcff';ctx.fillRect(215,268,285*driver.boost,5)
+  ctx.font='italic 800 19px "Fz Montserrat",sans-serif'
+  ctx.textAlign='left';ctx.fillText('NITRO',226,35)
+  ctx.textAlign='right';ctx.fillText(Math.round(driver.boost*100)+'%',490,35)
   ctx.textAlign='center'
   const gauge=(y,r,value,color,readout,label,aux,auxColor,name)=>{
    ctx.save();ctx.translate(108,y)
@@ -102,7 +124,18 @@ export function cockpit(root,radar,spec,color){
    ctx.restore()
   }
   gauge(86,75,driver.speed*3.6/400,'#deff38',Math.round(driver.speed*3.6),'KM/H',driver.boost,'#62dcff','NITRO')
-  gauge(221,55,driver.rpm/9000,'#ff5438','D','EV · RPM',driver.throttle,'#deff38',tr('GA'))
+  gauge(221,55,driver.rpm/9000,'#ff5438','D','EV',driver.throttle,'#deff38',tr('GA'))
+  ctx.fillStyle='#060c14';ctx.fillRect(0,288,512,112)
+  ctx.fillStyle='#eaf7ff';ctx.font='italic 800 77px "Fz Montserrat",sans-serif'
+  ctx.fillText(Math.round(driver.speed*3.6),121,365)
+  ctx.fillStyle='#96aebd';ctx.font='bold 28px "Fz Montserrat",sans-serif'
+  ctx.fillText('KM/H',256,362)
+  ctx.fillStyle='#62dcff';ctx.fillText('NITRO',399,327)
+  ctx.font='italic 800 42px "Fz Montserrat",sans-serif'
+  ctx.fillText(Math.round(driver.boost*100)+'%',399,369)
+  ctx.fillStyle='#2c3444';ctx.fillRect(28,380,456,9)
+  ctx.fillStyle=driver.brakePressure?'#ff7658':'#7dffd8'
+  ctx.fillRect(28,380,456*(driver.brakePressure||driver.throttle),9)
   map.needsUpdate=true
  }
 }

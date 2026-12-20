@@ -141,6 +141,7 @@ export function createWorld(scene,track,quality=1) {
     if(!clear(w*.74)||id===0&&protectedView(base.x,-base.z,w))return
     const ground=groundMap.ground(base.x,base.z)-base.y
     const bottom=Math.min(-2,ground-3)
+    groundMap.contact(base,w*1.1,.57)
     const tintColor=pick(id===0?[0xadbfea,0xbbdbff,0xe4eeff,0xd6cfe5,0xffe5dd]:[0x98bddb,0xffe5bf,0x9bd0ee,0xd5e6ee])
     const trim=id===0?0x192136:0xbccdd7
     const crown=pick(tint)
@@ -421,6 +422,7 @@ export function createWorld(scene,track,quality=1) {
     if(y+base.y<=groundMap.waterLine+.1&&[2,3,6,10].includes(id))return
     if(id===10&&d>5550&&Math.abs(groundMap.ground(base.x+3,base.z)-base.y-y)>3.65)return
     const h=(pine?6:5)+rnd()*(pine?13:6)
+    groundMap.contact(base,h*(pine?.37:.51),.46)
     const lean=(rnd()-.5)*h*.28
     const broad=!pine&&(id===10&&d>5550||id===9||id===3||id!==5&&Math.sin(d*1.76+s)>.07)
     if(id===0&&promenade)y=.72
@@ -467,6 +469,7 @@ export function createWorld(scene,track,quality=1) {
     const h=k*(.7+rnd()*1.25)
     const c=pick(id===1?[0xd4784d,0xb55e42,0xe58d5b,0xc7744d]:id===2?[0x9bcbde,0xb5deef,0xd8eff8,0x414858]:[0x968b7e,0x695e52,0x807e78,0x9c9484])
     const yaw=rnd()*PI,roll=(rnd()-.5)*.21
+    groundMap.contact(base,k*.82,.68)
     const shape=pick(cliffs.shapes)
     const height=h*(id===1?.62+.48*Math.sin(d*.009)**2:id===2?.94:id===9?1.12:.58)
     emit(shape,cliffs.surfaces,c,0,bottom,0,k,height,k*.94,0,yaw,roll,k>20?2:1)
@@ -855,6 +858,7 @@ export function createWorld(scene,track,quality=1) {
           const slope=Math.hypot(y-groundMap.ground(x+3,z),y-groundMap.ground(x,z+3))
           if(slope>(id===10?4.4:5.2))continue
           const h=6+rand()*14,span=h*(.84+.81*rand())
+          groundMap.contact(base,span*.36,.34)
           emit(geometry,material,[0x547046,0x698545,0x698545,0x52755c][Math.floor(rand()*4)],
             0,y-base.y-1.05,0,span,h,span,0,rand()*PI,0,2)
         }

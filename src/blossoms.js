@@ -157,6 +157,7 @@ export function blossoms(o){
   if(houses.some(h=>(h.x-base.x)**2+(h.z-base.z)**2<86))return
   const floor=groundMap.ground(base.x,base.z)-base.y
   if(floor< -8&&detail)return
+  groundMap.contact(base,h*.53,.4)
   const angle=rand()*PI*2,lean=(rand()-.5)*.23
   const width=h*((detail?.9:1.14)+rand()*.49),tone=tints[Math.floor(rand()*tints.length)]
   // Irregular ground cover at the drip line breaks up the planted rows.

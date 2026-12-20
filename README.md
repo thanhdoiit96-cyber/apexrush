@@ -106,7 +106,7 @@ Mở **Play Apex Rush.cmd** trong thư mục dự án. Bản dựng có sẵn tr
 | A D / ← → | Lái, đổi làn, chọn lối tắt |
 | Space + hướng lái | Drift khi có tốc độ. Cả bốn bánh để lại vệt lốp theo góc lái và độ trượt |
 | Shift hoặc N | Nitro |
-| C | Đổi giữa ba góc máy |
+| C | Nhấn một lần từ góc xuất phát để vào buồng lái. Nhấn tiếp để chuyển qua ba góc ngoài xe |
 | R | Quay về mốc vừa qua |
 | Esc | Tạm dừng hoặc tiếp tục |
 | M | Bật hoặc tắt âm khi đua |
@@ -139,7 +139,11 @@ Thông báo **DRIFT** hiển thị thời gian trượt liên tục. Khi dùng �
 
 Trên cả 11 đường đua, xe ngược chiều chạy trên tuyến chính và chuyển làn để tránh dốc nhảy. Cảnh báo **XE NGƯỢC CHIỀU** hiện khoảng cách đến xe gần nhất trên hướng di chuyển và chuyển đỏ khi còn dưới 0,65 giây trước điểm gặp dự kiến. Hãy quan sát phía trước và chuyển sang làn trống. Va chạm làm giảm tốc độ và gây hư hại. Xe giao thông không tính vào thứ hạng hay nhiệm vụ phá xe. Mỗi lượt Đua nhanh có dòng xe ngẫu nhiên. Trong **Multiple**, các tay đua dùng chung dòng xe và có thể va chạm với xe giao thông.
 
-Mức **Cân bằng** và **Chi tiết cao** bật hậu kỳ HDR, bóng tiếp xúc, nhiễu nhiệt, ánh đèn pha và tán xạ khí quyển theo độ sâu. Chọn **Hiệu năng** nếu GPU bị quá tải. Mục **Máu khi va đập** điều khiển hiệu ứng ở mép màn hình khi va mạnh, mặc định bật. Trò chơi nhập thiết lập và xe bản 1 khi dùng cùng địa chỉ. Kỷ lục cũ được lưu riêng do đường đua đã thay đổi.
+Trong **Cài đặt → Giới hạn FPS**, chọn **Tự động** (mặc định), 30, 45, 60, 90, 120, 144 FPS hoặc **Không giới hạn**. Game lưu lựa chọn trên thiết bị. Mức tự động ước tính 30 hoặc 60 FPS theo cấu hình trình duyệt cung cấp, kích thước khung hình và mức đồ họa. Khi có đủ mẫu trong cuộc đua, game điều chỉnh đề xuất riêng cho từng chặng và mức đồ họa trong phiên chơi. Lựa chọn thủ công luôn được giữ nguyên. Giới hạn chỉ áp dụng khi vẽ hình, mô phỏng vật lý vẫn chạy theo bước 1/120 giây.
+
+Khi thiếu mô hình cổng xuất phát, đèn đường hoặc cọc phản quang, game dựng phiên bản đơn giản để tiếp tục tải chặng. Nếu lỗi khi tải tài nguyên bắt buộc ở chế độ Đua nhanh, chọn **Thử lại** hoặc **Chọn đường đua** ngay trong trò chơi.
+
+Mức **Cân bằng** và **Chi tiết cao** bật hậu kỳ HDR, bóng tiếp xúc, nhiễu nhiệt, ánh đèn pha và tán xạ khí quyển theo độ sâu. Chọn **Hiệu năng** nếu GPU bị quá tải. Mục **Nứt kính khi va chạm** mặc định bật. Khi va mạnh, vết nứt lan từ phía chịu lực và làm lệch hình ảnh phía sau. Ở góc vô-lăng, vết nứt nằm trên kính chắn gió. Ở góc ngoài, vết nứt nằm trên ống kính camera. Va chạm tiếp theo cùng bên có thể làm vết nứt lan rộng hơn. Hai bên mờ dần độc lập sau khoảng 3–5 giây. Hiệu ứng này không thay đổi sát thương của xe. Trò chơi nhập thiết lập và xe bản 1 khi dùng cùng địa chỉ. Kỷ lục cũ được lưu riêng do đường đua đã thay đổi.
 
 ## 11 chặng
 
@@ -163,11 +167,17 @@ Các tuyến lấy cảm hứng từ địa danh thật. Chiều dài tính dọ
 
 ## Đồ họa đường đua
 
+Mỗi đường đua có trắc dọc riêng trong `src/elevation.js`. Các đoạn nối ở đỉnh và chân dốc được bo mượt để bánh xe, hệ treo, góc nhìn và chùm sáng cùng bám theo mặt đường. Mốc khoảng cách vẫn dùng tuyến gốc. Cao độ được thiết kế cho lối chơi. Độ chênh giữa điểm thấp nhất và cao nhất trong game lần lượt khoảng 10 m ở Hội An, 59 m ở Quy Nhơn, 129 m ở Đà Lạt, 158 m ở Hải Vân, 183 m ở Mù Cang Chải và 231 m ở Mã Pì Lèng.
+
+Camera buồng lái phản ứng theo gia tốc, trượt ngang và tiếp đất. Khi trời mưa hoặc có tuyết, cần gạt quét giọt nước trên kính và dừng sau khi xe vào hầm. Mức **Cân bằng** và **Chi tiết cao** thêm bóng dưới cây và chân đá, sương thung lũng và gợn nước khi mưa. Cột phản quang ven đèo được tạo lại bằng lệnh `blender -b --factory-startup --python-exit-code 1 -P tools/road-marker.py`.
+
 Chọn **Chi tiết cao** để xem phản chiếu mặt đường ở TP.HCM, Tromsø và Đà Lạt, giọt nước trên sơn xe trong mưa và bóng cây dọc đường. Mức **Cân bằng** tự chỉnh độ phân giải khi đua. Cả hai mức đều tính ánh sáng xuyên sương theo chiều sâu của cảnh và hướng đèn pha. Độ phản chiếu phụ thuộc độ nhám và nước trên từng bề mặt. Phản chiếu dùng mặt phẳng cục bộ và bản đồ môi trường nên có thể lệch trên dốc gắt.
 
 Để đo trên Windows với Microsoft Edge, chạy `node tools/visual-profile.mjs --drive w=1280 0 7`. Lệnh giữ ga trong 120 khung hình sau khi xuất phát và báo tốc độ khung hình trung bình cùng thời gian khung hình ở phân vị 95. Thêm `--gl` để thử WebGL 2 hoặc `q=1` để thử mức Cân bằng.
 
 Để so sánh tại các mốc cố định theo mét, chạy `node tools/visual-profile.mjs --grid w=1280 frames=12 0:152:760:4040 7:1300`. Giá trị `ms` là trung vị thời gian dựng hình có chờ GPU hoàn tất. Ảnh kiểm tra nằm trong thư mục tạm `apex-frames` của hệ điều hành. Dùng `node tools/track-posters.mjs` để cập nhật ảnh chọn chặng.
+
+Để so sánh hai đợt kết xuất, dùng `tag=road-before` và `tag=road-final` với `tools/visual-profile.mjs` cho cả 11 map, rồi chạy `node tools/terrain-review.mjs`. Báo cáo `apex-terrain.html` trong thư mục tạm chứa ảnh và biểu đồ cao độ dùng được khi ngoại tuyến.
 
 Chạy `node tools/driver-view-check.mjs 1 15 18` để kiểm tra phím C, đồng hồ, góc lái và nitro trên ba mẫu xe. Các số là chỉ mục xe tính từ 0. Ảnh kiểm tra được ghi vào thư mục tạm của hệ thống. Thêm `--gl` để thử WebGL 2.
 
@@ -200,4 +210,8 @@ Sau khi dựng game và chạy các bài kiểm tra, dùng `node tools/package-w
 - Với máy chủ bản dựng 5189, dùng `node tools/features.mjs` để kiểm tra các tình huống riêng. Bài này chủ động đặt xe tại các điểm kiểm tra và tạo va chạm thử. `node tools/options.mjs` kiểm tra thiết lập. `node tools/lap.mjs` chạy một vòng liên tục với phím mô phỏng.
 - Bài review 11 chặng lấy mẫu ngắn ở lưới xuất phát, dịch xe tới dốc bằng API kiểm thử rồi tăng tốc mô phỏng tới bảng kết quả. Không suy ra tốc độ cả vòng từ các mẫu này. Thêm `?gl` vào địa chỉ chơi để ép WebGL 2.
 
-Chế độ Đua nhanh có năm bot và trợ lái bám tuyến. Máy tính giải chuyển động hệ treo bốn góc và biến dạng cục bộ theo vùng va chạm, chưa mô phỏng phá hủy kết cấu. Cảnh tạo từ các mô-đun, đối thủ dùng lưới giảm chi tiết. Phản xạ dựa trên bản đồ môi trường và mặt phẳng cục bộ. Sương dùng xấp xỉ tán xạ đơn. Chưa có đánh giá độc lập về độ chân thực như ảnh, chất lượng AAA hoặc hiệu năng trên thiết bị khác.
+Trong **Đua nhanh**, năm đối thủ được chọn theo tốc độ tối đa và khả năng tăng tốc của xe đang đua, kể cả khi nâng cấp. Tốc độ tối đa cơ bản của bot nằm trong khoảng ±5% so với xe người chơi. Nitro, dốc và va chạm vẫn có thể tạo chênh lệch lớn hơn khi chạy. Hệ số kỹ năng tăng 15% ở mức Dễ, 20% ở mức Tiêu chuẩn và 25% ở mức Khó, tác động đến cách bot xử lý cua, vượt xe và tránh xe ngược chiều.
+
+Xe vẫn bám hướng đường ở mức cơ bản. Khi nhả lái, xe còn trượt ngang nên cần giảm ga trước cua và chủ động đánh lái để ổn định xe. Muốn nhảy qua dốc, hãy đưa cả hai bánh trước lên mặt dốc.
+
+Máy tính giải chuyển động hệ treo bốn góc và biến dạng cục bộ theo vùng va chạm, chưa mô phỏng phá hủy kết cấu. Cảnh tạo từ các mô-đun, đối thủ dùng lưới giảm chi tiết. Phản xạ dựa trên bản đồ môi trường và mặt phẳng cục bộ. Sương dùng xấp xỉ tán xạ đơn. Chưa có đánh giá độc lập về độ chân thực như ảnh, chất lượng AAA hoặc hiệu năng trên thiết bị khác.

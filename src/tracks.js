@@ -1,3 +1,4 @@
+import {verticalAlignment} from './elevation.js'
 import {quyHoa} from './quyHoa.js'
 import {roadSites} from './roadSites.js'
 import { CatmullRomCurve3, Vector3 } from 'three'
@@ -163,7 +164,12 @@ export function createTrack(id = 0) {
   const length = curve.getLength()
   const count = Math.ceil(length)
   const spacing = length / count
-  const points = Array.from({length:count}, (_,i) => curve.getPointAt(i/count))
+  const altitude=verticalAlignment(id,length)
+  const points = Array.from({length:count}, (_,i) => {
+    const p=curve.getPointAt(i/count)
+    p.y=altitude(i*spacing)
+    return p
+  })
   const at = i => points[wrap(i,count)]
   const tangents = points.map((_,i) => at(i+2).clone().sub(at(i-2)).normalize())
   const bends = tangents.map((_,i) => {

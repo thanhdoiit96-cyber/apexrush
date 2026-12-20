@@ -615,7 +615,10 @@ export class AudioEngine {
       this.shot('sine',rear?87:104,34,.21*hit,.38,pan*.25,.013,.004)
       layer(this.materials.panel,.27,rate*1.28,-pan*.3,.061+.021*variation)
     }
-    if(!rail&&energy>.59)layer(this.materials.shards,.58*energy,1+.14*variation,-pan*.64,.062)
+    if(rail?speed>11:energy>.59){
+      this.shot(null,6300,2200,.15*hit,.041,pan,.009,.001)
+      layer(this.materials.shards,(rail?.34:.58)*energy,1+.14*variation,pan*.84,.039)
+    }
   }
 
   chassis(dt, p, t, track, tunnel, wheelbase = 2.68) {
