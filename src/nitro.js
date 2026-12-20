@@ -1,11 +1,8 @@
 import * as T from 'three'
 
-// A point along the same curved axis used by all three combustion layers.
-// The first derivative at the outlet always points straight out of the pipe.
-export function exhaustPoint(jet,out,distance,lift=0){
-  const turn=jet.userData.bend*distance
-  const reach=distance/(1+.5*turn*turn)
-  return jet.localToWorld(out.set(reach*turn,lift,reach))
+// Keep the jet and its light/particle emitters on the local exhaust axis.
+export function exhaustPoint(jet,out,distance){
+  return jet.localToWorld(out.set(0,0,distance))
 }
 
 // One dynamic mesh shared between the exhaust tips on a car. Ring vertices
@@ -20,8 +17,8 @@ export function exhaustJets(body,ports,color,low){
   const normal=new T.BufferAttribute(new Float32Array(count*3),3)
   const rgba=new T.BufferAttribute(new Float32Array(count*4),4)
   const geometry=new T.BufferGeometry()
-  const tint=new T.Color(color),tip=new T.Color(0xffedce),tone=new T.Color()
-  const white=new T.Color(0xf5fbff),amber=new T.Color(0xff771c)
+  const tint=new T.Color(color),tip=new T.Color(0x408aff),tone=new T.Color()
+  const core=new T.Color(0xff6212),ice=new T.Color(0x85e6ff)
   const indices=[],rings=[],directions=[]
   for(let j=0;j<sides;j++){
     const a=j*2*Math.PI/sides
@@ -31,12 +28,15 @@ export function exhaustJets(body,ports,color,low){
   for(const [layer,[radius,length,alpha]] of layers.entries()){
     for(let row=0;row<=steps;row++){
       const t=row/steps
-      if(layer===0)tone.copy(tint).lerp(white,.28+.66*Math.min(1,t*6))
-      else if(layer===1)tone.copy(tint).lerp(white,.36*t)
-      else tone.copy(amber).lerp(tip,t**4)
+      // A dense hot root, the selected flame colour in the middle,
+      // then a translucent blue fringe shared by every paint preset.
+      if(layer===0)tone.copy(core).lerp(ice,T.MathUtils.smoothstep(t,.18,.63))
+      else if(layer===1)tone.copy(tint).lerp(tip,T.MathUtils.smoothstep(t,.1,.88))
+      else tone.copy(ice).lerp(tip,T.MathUtils.smoothstep(t,0,.74))
       const z=length*t
+      const envelope=layer===0?1:.04+.96*T.MathUtils.smoothstep(z,.105,.34)
       rings.push({layer,t,z,r:radius*(.78+.32*Math.min(1,z*7))*(1-.88*t**2),
-        red:tone.r,green:tone.g,blue:tone.b,opacity:alpha*(1-t**2)**1.28})
+        red:tone.r,green:tone.g,blue:tone.b,opacity:alpha*envelope*(1-t**2)**1.28})
       for(let j=0;j<sides;j++,index++){
         const next=j===sides-1?index-j:index+1
         if(row<steps)indices.push(index,next,next+sides,index,next+sides,index+sides)
@@ -55,15 +55,14 @@ export function exhaustJets(body,ports,color,low){
     const jet=new T.Mesh(geometry,material)
     jet.position.fromArray(port)
     jet.visible=false
-    jet.userData={tint,power:0,pressure:0,burst:0,flash:0,bend:0,bore:port[3]??.045,standby:true}
+    jet.userData={tint,power:0,pressure:0,burst:0,flash:0,bore:port[3]??.045,standby:true}
     body.add(jet)
     return jet
   })
-  let phase=0,power=0,previous,turnRate=0,bend=0,firing=false,launch=0
+  let phase=0,power=0,firing=false,launch=0
   const pulseAt=angle=>Math.max(0,Math.cos(angle))**6
   rgba.setUsage(T.DynamicDrawUsage)
-  function update(dt,{nitro,throttle=1,rpm=900,clutch=1,wreck,speed=0,flash=0,jump,
-    azimuth,steer=0,slipAngle=0,yaw=0,drift=false}){
+  function update(dt,{nitro,throttle=1,rpm=900,clutch=1,wreck,speed=0,flash=0,jump}){
     const load=T.MathUtils.clamp(throttle,0,1)
     const target=nitro?(.16+.84*load)*(.26+.74*clutch)*(jump?.36:1):0
     power=T.MathUtils.damp(power,target,nitro?32:24,dt)
@@ -81,22 +80,6 @@ export function exhaustJets(body,ports,color,low){
     firing=boosting
     const burst=flow>.02?Math.min(1,Math.max(launch,flash,power*pulseAt(phase))):0
     const pressure=flow>.02?Math.min(1,.82*flow+.18*burst):0
-    // A right turn decreases the world Y rotation. Hot gas emitted a moment
-    // ago trails towards the previous heading, even on a banked road or
-    // under countersteer. Unwrap the angle before differentiating.
-    if(!speed||wreck||dt>.25){
-      bend=turnRate=0
-    }else if(dt>0){
-      const delta=previous===undefined||azimuth===undefined?0:previous-azimuth
-      const rate=Math.atan2(Math.sin(delta),Math.cos(delta))/dt
-      turnRate=T.MathUtils.damp(turnRate,T.MathUtils.clamp(rate,-2,2),18,dt)
-      const slip=drift?yaw:slipAngle
-      const sweep=(jump?0:.42*steer)+.34*turnRate+slip
-      const wind=T.MathUtils.smoothstep(speed,3,43)
-      bend=T.MathUtils.damp(bend,.73*wind*Math.tanh(sweep/.73),14,dt)
-    }
-    previous=azimuth
-    const curvature=bend*(.34+.66*flow)
     for(let i=0;i<outlets.length;i++){
       const jet=outlets[i]
       jet.visible=flow>.02
@@ -104,7 +87,6 @@ export function exhaustJets(body,ports,color,low){
       jet.userData.pressure=pressure
       jet.userData.burst=burst
       jet.userData.flash=flash
-      jet.userData.bend=curvature
       if(!jet.visible)jet.userData.vapor=0
     }
     if(flow<=.02)return
@@ -118,24 +100,21 @@ export function exhaustJets(body,ports,color,low){
       const wave=phase-7.2*z,pulse=pulseAt(wave)*power
       const throat=.5-.5*Math.cos(frequency*z-.32*Math.sin(wave)*Math.min(1,8*z))
       const compression=throat*throat*pressure
-      const energy=layer===0?1.07+2.2*compression+1.26*pulse:
-        layer===1?1.05+.72*pulse+.52*compression:1.62+1.12*pulse
+      const energy=layer===0?1.04+1.8*compression+1.26*pulse:
+        layer===1?.91+.56*pulse+.36*compression:1.16+.82*pulse
       const radius=r*(1-(layer===0?.66:layer===1?.26:.08)*compression+.16*pulse)
       const eddy=wave*2.1+layer*2-7*z
-      const drift=.018*z*z*Math.sin(eddy*.6),rise=z*z*(.029+.018*Math.cos(eddy*.76))
-      const flame=(.24+.52*t)+.39*Math.sin(eddy)+.83*pulse+1.34*flash
+      const flame=(.69-.36*t)+.39*Math.sin(eddy)+.83*pulse+1.34*flash
       const turbulence=t*(layer===2?.34:layer===1?.18:.08)
-      const alpha=opacity*(layer===0?.49+.51*compression+.27*pulse:layer===2?.32+.68*Math.min(1,z*2):1)
+      const alpha=opacity*(layer===0?.74+.26*compression+.16*pulse:layer===2?.72:1)
       for(let j=0;j<sides;j++,vertex++){
         const {a,x,y}=directions[j]
         const flutter=Math.sin(3*a+eddy)+.56*Math.sin(5*a-eddy*1.33)
         const combustion=layer===2?Math.max(0,flame+.49*flutter):1
         const size=radius*(1+turbulence*flutter)
         rgba.setXYZW(vertex,red*energy,green*energy,blue*energy,alpha*combustion)
-        // All three layers bend along the same path as the vapor.
-        const travel=z*(1+.18*turbulence*flutter),turn=curvature*travel
-        const reach=travel/(1+.5*turn*turn)
-        position.setXYZ(vertex,x*size+drift+reach*turn,y*size+rise,reach)
+        const travel=z*(1+.18*turbulence*flutter)
+        position.setXYZ(vertex,x*size,y*size,travel)
       }
     }
     rgba.needsUpdate=position.needsUpdate=true

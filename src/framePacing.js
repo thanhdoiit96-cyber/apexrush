@@ -31,6 +31,29 @@ export function performanceHint(){
  }
 }
 
+// On the rainy city course, regulate pixel cost instead of letting the
+// opening bridge lower the automatic cap for the rest of the session.
+// Input is one sustained timing window. Recovery is slower than reduction
+// because resizing also reallocates the mirror and post-processing buffers.
+export function cityResolution(){
+ let slow=0,fast=0
+ return (ms,cap,quality,scale)=>{
+  if(!quality)return scale
+  const target=1000/Math.min(60,cap||60)
+  slow=ms>target*1.32?slow+1:0
+  fast=ms<target*1.08?fast+1:0
+  if(slow>=2){
+   slow=fast=0
+   return Math.max(quality===2?.84:.76,scale-.08)
+  }
+  if(fast>=6){
+   slow=fast=0
+   return Math.min(1,scale+.08)
+  }
+  return scale
+ }
+}
+
 // Skip draws only. Simulation, inputs and the online clock run on every
 // browser tick. Keep fractional deadlines across uneven refresh intervals.
 export function framePacer(){

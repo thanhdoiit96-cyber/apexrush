@@ -7,6 +7,7 @@ import {vergeKit} from './verge.js'
 import {moorings} from './vessels.js'
 import {vietnam} from './vietnam.js'
 import {saigon,protectedView} from './saigon.js'
+import {quays} from './tromso.js'
 import {routeArt} from './routeArt.js'
 import {routeInstances} from './routeInstances.js'
 import * as T from 'three/webgpu'
@@ -441,7 +442,7 @@ export function createWorld(scene,track,quality=1) {
     emit(grove.bark,grove.material,pine?0x9e7957:broad?0x8b7664:0xddc4a0,
       lean*.5,y+trunk*.5-.39,0,.042*h,trunk+.9,.042*h,0,0,-lean/trunk)
     if(pine){
-      const spread=h*(.96+rnd()*.41)
+      const spread=Math.min(h*(.96+rnd()*.41),Math.max(5,(dist-edge(d,s))*1.52))
       emit(fir.geometry,fir.material,pick([0x789352,0x708140,0x466849,0x849c67]),lean*.74,y+h*.16,0,spread,h*.87,spread,0,rnd()*PI,lean*.27/h,1)
       if(quality&&dist<28)for(let j=0;j<6;j++){
         const angle=j*2.4+d,a=h*(.27+.061*j)
@@ -661,7 +662,7 @@ export function createWorld(scene,track,quality=1) {
   for(const [distance,offset] of soundSites[id]||[]){
     track.audioSites.push({distance,offset,position:track.sample(distance,offset).pos})
   }
-  vietnam({track,frame,emit,block,beam,neon,globe,light,cube,pole,basic,steel,base,groundMap,cliffs,wall:highrise})
+  vietnam({track,frame,emit,block,beam,neon,globe,light,cube,pole,basic,steel,base,groundMap,cliffs,wall:highrise,group,quality,animated})
   lineTunnels(group,track,tunnels)
   for(const [start,end] of tunnels){
     for(let d=start;d<end;d+=3.8){
@@ -788,7 +789,7 @@ export function createWorld(scene,track,quality=1) {
           if(id===6&&d>395)tree(d,s,verge+3.4)
           d+=w+1+rnd()*3;continue
         }
-        if(id===2&&[95,length*.315,length*.893].some(q=>d>q-27&&d<q+214)){d+=18;continue}
+        if(id===2&&quays.some(q=>d>q-27&&d<q+214)){d+=18;continue}
         if(id===1||id===2||id===7){
           const k=8+rnd()*27
           if(rnd()>.22)rock(d,s,verge+k*.84+rnd()*12,id===7?k*.56:k)
@@ -801,7 +802,8 @@ export function createWorld(scene,track,quality=1) {
           if(s===-1&&[181,length*.28,length*.59,length*.91].some(q=>d>q-55&&d<q+215)){d+=13;continue}
           if(d>320||s<0)for(let j=0;j<3;j++)tree(d+rnd()*13,s,verge+5+rnd()*29)
           if(d%2100>1340){d+=13;continue}
-          frame(d,s*(verge+6))
+          // Allow for the full length of the pipe on a widening fork.
+          frame(d,s*(Math.max(verge,edge(d-8,s),edge(d+8,s))+6))
           emit(pole,steel,0xb9c4d2,0,1.6,0,1.2,14.25,1.2,PI/2)
           block(0x494f52,0,.25,0,1.7,2.4,.68)
           for(const z of [-4.5,4.5]){
@@ -857,7 +859,9 @@ export function createWorld(scene,track,quality=1) {
           if(id===8&&d<245&&Math.abs(x)<46)continue
           const slope=Math.hypot(y-groundMap.ground(x+3,z),y-groundMap.ground(x,z+3))
           if(slope>(id===10?4.4:5.2))continue
-          const h=6+rand()*14,span=h*(.84+.81*rand())
+          const h=6+rand()*14,desired=h*(.84+.81*rand())
+          // A tall stand on a switchback may overhang the next leg.
+          const span=clear(desired*.51)?desired:Math.min(desired,6)
           groundMap.contact(base,span*.36,.34)
           emit(geometry,material,[0x547046,0x698545,0x698545,0x52755c][Math.floor(rand()*4)],
             0,y-base.y-1.05,0,span,h,span,0,rand()*PI,0,2)

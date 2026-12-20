@@ -1,5 +1,5 @@
 import {matchRival,driverSkill} from './opponents.js'
-import {strikeProps,tumble} from './roadImpact.js'
+import {strikeProps,tumble,railLimit} from './roadImpact.js'
 import { wrap } from './tracks.js'
 import {approaching,gapTo,moveTraffic,meetTraffic} from './traffic.js'
 import {drivetrain,instruments,integrate,suspension,rev} from './vehicleDynamics.js'
@@ -78,6 +78,10 @@ export class Race {
 
   recover(car){
     if(!car.id)this.attempt.resets++
+    // Reset the panel behind the crash when returning to a checkpoint.
+    // Otherwise the next run can drop through the same hole at walking pace.
+    const panel=car.wreck?.exit?.panel
+    if(panel)panel.hit=null
     const {gate,lap,lapStart,checkpoint,bestLap,score,branchesTaken,chargeTime,
       totalDrift,totalAir,kills,wreckCount,rank} = car
     Object.assign(car,newCar(car.id,this.track),{
@@ -117,25 +121,44 @@ export class Race {
     const d=wrap(c.distance,this.track.length)
     const advance=Math.min((old+c.speed)*.5*dt,Math.max(0,this.track.length-d-.001))
     c.distance+=advance
+    c.spin=w.side*twoPi*(.72+w.severity*.67)*(1-(1-u)**3)
+    c.yaw*=Math.exp(-8*dt)
+    c.wreckRoll=w.side*.39*Math.sin(u*Math.PI*3)*decay
     if(w.exit){
       const landing=tumble(w.exit,dt)
       if(landing){
         c.landingSpeed=landing
         c.landing=1
       }else c.landing=Math.max(0,c.landing-3.6*dt)
-      c.offset=w.side*(this.track.width*.5-.99+w.exit.travel)
+      c.offset=w.side*(w.exit.origin+w.exit.travel)
     }else this.followLane(c,d,d+advance,dt,-w.side*6*decay)
-    c.spin=w.side*twoPi*(.72+w.severity*.67)*(1-(1-u)**3)
-    c.wreckRoll=w.side*.39*Math.sin(u*Math.PI*3)*decay
     c.height=w.initialHeight*Math.max(0,1-u*3)+Math.abs(c.wreckRoll)*.9
     if(w.exit){
       c.wreckRoll=w.exit.roll
       c.height=w.exit.height+Math.abs(Math.sin(c.wreckRoll))*.52
     }
-    c.yaw*=Math.exp(-8*dt);c.roll*=Math.exp(-9*dt);c.pitch*=Math.exp(-9*dt)
+    c.roll*=Math.exp(-9*dt);c.pitch*=Math.exp(-9*dt)
     c.steer=damp(c.steer,0,9,dt);c.hit=Math.max(0,c.hit-1.8*dt)
     c.rpm=damp(c.rpm,0,5,dt);c.slip=decay
     if(!coasting&&w.age>=w.duration-1e-8)this.recover(c)
+  }
+
+  railLimit(c,d,main=false){
+    const spec=this.specs[c.id]
+    // Above the rail or at a missing panel only the tyre's outside
+    // edge matters. Body overhang alone isn't a departure.
+    if(!c.fork&&!c.recovery&&Math.abs(c.offset)>this.track.width*.5-3&&
+      this.rails.some(r=>r.side*c.offset>0&&d>=r.start&&d<r.end&&(r.hit||c.jump&&c.height>1.08))){
+      return this.track.width*.5-spec.bodyWidth*.5
+    }
+    return railLimit(this.track,c,d,spec.bodyLength,spec.bodyWidth,main?null:c.fork)
+  }
+
+  contain(c,d){
+    if(c.wreck?.exit)return
+    const center=c.fork?.offset(d)??0
+    const limit=this.railLimit(c,d)
+    c.offset=center+clamp(c.offset-center,-limit,limit)
   }
 
   // During an unpowered slide keep lateral position relative to any fork
@@ -143,10 +166,9 @@ export class Race {
   followLane(c,from,to,dt,sideSpeed=0){
     const f=c.fork,oldCenter=f?.offset(from)??0
     const local=c.offset-oldCenter
-    const half=(f?.width??this.track.width)*.5
-    const clearance=Math.min(half-.99,.99+1.31*Math.abs(Math.sin(c.spin)))
-    c.offset=(f?.offset(to)??0)+clamp(local+sideSpeed*dt,-half+clearance,half-clearance)
+    c.offset=(f?.offset(to)??0)+local+sideSpeed*dt
     if(f&&to>=f.exit){c.branch=false;c.fork=null}
+    this.contain(c,to)
   }
 
   // Rivals anticipate bends, draft and commit to a passing lane. They have
@@ -285,7 +307,7 @@ export class Race {
       }
       if (c.branch) {
         if(center!==0) c.offset+=shift-center
-        if (next>=(fork.start+fork.end)/2 && Math.abs(shift)<t.width*.37 && (Math.abs(c.offset)<=t.width/2-.99 || next>=fork.end)) {
+        if (next>=(fork.start+fork.end)/2 && Math.abs(shift)<t.width*.37 && (Math.abs(c.offset)<=this.railLimit(c,next,true) || next>=fork.end)) {
           c.branch=false
           c.fork=null
           if(human&&fork.type==='cut')this.attempt.cuts++
@@ -295,10 +317,9 @@ export class Race {
     }
     strikeProps(this,c,spec,d,next)
     const target=(c.fork?.offset(next)??0)
-    const half=(c.fork?.width??t.width)/2-.99
+    const half=this.railLimit(c,next)
     if (Math.abs(c.offset-target)>half) {
       const side=Math.sign(c.offset-target)
-      c.offset=target+side*half
       const normal=side*c.lateral
       const pushed=c.shove?.side===side&&c.shove.force>5
       // A glancing scrape remains controllable. A hard lateral hit at race
@@ -307,6 +328,7 @@ export class Race {
       const rail=!c.branch&&!c.recovery&&this.rails.find(r=>r.side===side&&next>=r.start&&next<r.end)
       const vault=c.jump&&c.height>1.08&&normal>1
       const energy=.5*spec.mass*normal**2
+      c.offset=target+side*half
       if(rail&&normal>0&&(rail.hit||vault||energy>117000&&c.speed>32)){
         const breaking=!vault&&!rail.hit
         if(breaking){
@@ -316,7 +338,7 @@ export class Race {
         const vy=vault?c.vertical:Math.min(7.2,normal*.37)
         const vx=breaking?Math.sqrt(2*(energy-100000)/spec.mass):normal
         this.wreckCar(c,side,Math.max(.72,normal/18),pushed?c.shove.source:null,normal)
-        c.wreck.exit={travel:0,vx:clamp(vx,4,13),vy,height:c.height,roll:c.roll,
+        c.wreck.exit={panel:rail,origin:Math.abs(c.offset),travel:0,vx:clamp(vx,4,13),vy,height:c.height,roll:c.roll,
           omega:-side*Math.min(10.5,3+normal*.47)}
         c.roll=0
         c.wreck.speed*=breaking?.51:.69
@@ -330,8 +352,10 @@ export class Race {
       }
       if(!c.jump)c.railRub=side*clamp(.36+normal*.11+c.steer*side*.38,0,1)
       if(normal>1.5)this.impact(c,.30+normal*.055,side,normal,true,'rail')
-      c.lateral=-side*Math.abs(c.lateral)*.38
-      c.speed=Math.max(0,c.speed-dt*(c.speed*.58))
+      if(normal>0){
+        c.lateral=-side*normal*.38
+        c.speed=Math.max(0,c.speed-dt*(c.speed*.58))
+      }
     }
     const forkAngle=c.fork?Math.atan2(c.fork.offset(next+1)-c.fork.offset(next-1),2*(1-target*bend)):0
     const heading=Math.atan2(c.lateral,Math.max(9,c.speed))+forkAngle
@@ -340,6 +364,7 @@ export class Race {
     if(this.traffic.length&&c.distance<this.goal)meetTraffic(this,c)
     if(c.wreck)return
     suspension(c,spec,t,next,dt)
+    this.contain(c,next)
     if (c.drift){c.score+=c.speed*dt*2;c.totalDrift+=dt}
     if (c.distance>=this.goal) {
       c.finishTime=this.time-(c.distance-this.goal)/Math.max(velocity,1)
@@ -439,11 +464,12 @@ export class Race {
         const d=wrap(c.distance,this.track.length),advance=c.speed*step
         c.speed=Math.max(0,c.speed-step*(3.5+c.speed*.15))
         c.distance+=advance
+        c.yaw=damp(c.yaw,0,5,step)
         this.followLane(c,d,d+advance,step)
         if(c.finished)c.offset=damp(c.offset,0,2.8,step)
         c.flash=0
         c.nitro=c.drift=c.draft=false
-        c.steer=damp(c.steer,0,5,step);c.yaw=damp(c.yaw,0,5,step)
+        c.steer=damp(c.steer,0,5,step)
         c.throttle=damp(c.throttle,0,7,step);c.rpm=damp(c.rpm,900,.85,step)
         c.hit=Math.max(0,c.hit-step*1.9);c.landing=Math.max(0,c.landing-step*3.6)
         c.loadX=damp(c.loadX,0,6,step);c.loadZ=damp(c.loadZ,-.23,6,step)
@@ -527,7 +553,7 @@ export class Race {
           const impulse=relative*clamp(Math.sqrt(massRatio),.86,1.16)+(attacker.nitro&&relative>4?2.6:0)
           if(impulse>5&&attacker.speed>29){
             victim.shove={side:shoveSide,source:attacker.id,until:this.time+.74,force:impulse}
-            const edge=(victim.fork?.width??t.width)*.5-.99
+            const edge=this.railLimit(victim,wrap(victim.distance,t.length))
             const clearance=edge-shoveSide*(victim.offset-(victim.fork?.offset(wrap(victim.distance,t.length))??0))
             // Leave room for the wall impact to play out near a barrier.
             const threshold=!victim.id&&this.difficulty<2?16:13.7-clamp((attacker.speed-48)*.14,0,4)-victim.damage*1.6
@@ -545,6 +571,8 @@ export class Race {
           const share=this.specs[a.id].mass/(this.specs[a.id].mass+this.specs[b.id].mass)
           a.offset+=push*side*2*(1-share)
           b.offset-=push*side*2*share
+          this.contain(a,wrap(a.distance,t.length))
+          this.contain(b,wrap(b.distance,t.length))
           a.lateral=side*2.4
           b.lateral=-side*2.4
           if(impulse>5&&attacker.speed>29)victim.lateral=shoveSide*Math.min(16,impulse*.86+2)

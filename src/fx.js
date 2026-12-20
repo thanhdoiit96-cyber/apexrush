@@ -257,7 +257,7 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
     }
   }
   const patchAxis=new V(),tread=new V(),axle=new V(),dir=new V(),outer=new V(),inner=new V()
-  const exhaustColor=new T.Color(0xa4a9b8),hotGas=new T.Color(0xff862b)
+  const exhaustColor=new T.Color(0xa4a9b8),hotGas=new T.Color(0x418aff),ignition=new T.Color(0xff6715)
   const plumeLight=new T.Color()
   // Project the glow onto the road tangent. A camera-facing sprite here
   // would intersect the asphalt and leave a sharp line below the exhaust.
@@ -383,18 +383,16 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
     for(const jet of outlets){
       if(!jet.visible)continue
       const state=jet.userData
-      const {pressure,burst,tint,flash,bore,bend}=state
+      const {pressure,burst,tint,flash,bore}=state
       exhaustPoint(jet,p,.075)
       const glow=bore*(4.2+1.9*burst)
-      billboard(glare,p,glow,glow*.82,0,tint,.28*pressure+.36*burst)
-      // Heated pockets along the shear layer, with a warmer wake as the
-      // exhaust mixes with air. Reuse the glare and wake particle batches.
+      billboard(glare,p,glow,glow*.82,0,ignition,.28*pressure+.36*burst)
       if(!i){
         for(let k=0;k<3;k++){
           const z=.105+k*.193
-          exhaustPoint(jet,p,z,.022*z)
+          exhaustPoint(jet,p,z)
           const r=bore*(1.5+k*.35+burst*.52)
-          billboard(glare,p,r,r*.93,0,k===2?hotGas:white,pressure*(.31-.065*k))
+          billboard(glare,p,r,r*.93,0,k===2?hotGas:k===1?white:ignition,pressure*(.31-.065*k))
         }
       }
       if(!car.jump){
@@ -409,12 +407,12 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
       while(state.vapor>=1){
         state.vapor--
         const distance=.68+.26*rand()
-        exhaustPoint(jet,p,distance,.026)
+        exhaustPoint(jet,p,distance)
         const a=pool[particleHead++%pool.length]
         a.kind='exhaust';a.age=0;a.life=.135+.049*rand()+.042*burst
         a.p.copy(p)
         a.v.copy(dir).multiplyScalar(.81*car.speed-5-6*pressure)
-          .addScaledVector(axle,9*bend*distance+rand()*2.4-1.2)
+          .addScaledVector(axle,rand()*.9-.45)
         a.v.y+=.5+rand()*1.12
         a.spin=rand()*PI;a.size=(.17+.095*rand()+.13*burst)*Math.sqrt(bore/.045)
         a.heat=.39*pressure+.61*burst
@@ -475,8 +473,8 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
           // Stretch cooling gas along its velocity relative to the chase camera.
           h.copy(a.v).addScaledVector(view,-player.speed).multiplyScalar(.015)
           w.crossVectors(view,h).normalize().multiplyScalar(size*.79)
-          glare.card(a.p,w,h,hotGas,light*.89)
-          billboard(glare,a.p,size*.67,size*.93,turn,hotGas,.62*light)
+          glare.card(a.p,w,h,hotGas,light*.32)
+          billboard(glare,a.p,size*.67,size*.93,turn,hotGas,.33*light)
         }
       }else{
         if(spray||powder&&snow){

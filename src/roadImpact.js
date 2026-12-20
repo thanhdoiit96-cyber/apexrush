@@ -1,3 +1,27 @@
+// Project the complete chassis onto the rail normal. The rendered car
+// rotates relative to the main road, even on a diagonal shortcut.
+export function railLimit(track,c,d,bodyLength,bodyWidth,f=c.fork){
+  const half=(f?.width??track.width)*.5
+  const angle=c.yaw-c.spin,s=Math.sin(angle),co=Math.cos(angle)
+  const bend=track.curvature(d),scale=Math.max(.45,1-bend*c.offset)
+  const center=f?.offset(d)??0,front=f?.offset(d+1)??0,rear=f?.offset(d-1)??0
+  const slope=(front-rear)/(2*scale)
+  const span=(bodyLength*Math.abs(s-slope*co)+bodyWidth*Math.abs(co+slope*s))*.5
+  // Account for curvature between the centre and either bumper, roll
+  // at the height of the rail and the segmented edges of the road.
+  const reach=(bodyLength*Math.abs(co)+bodyWidth*Math.abs(s))*.5
+  // On the inside of a bend the same chassis covers a longer section
+  // of the spline. Include the fork's own change of slope over that span.
+  const branchCurve=Math.abs(front+rear-2*center)+2*Math.abs(bend)*slope*slope
+  const margin=(f?.15:.09)+.5*reach*reach*(Math.abs(bend)+branchCurve/scale)/scale+
+    .45*Math.abs(Math.sin(c.roll+(c.wreckRoll??0)))
+  // The branch has no divider yet at the split. Close the inner
+  // opening gradually while the two asphalt strips still overlap.
+  const overlap=f&&(c.offset-center)*f.side<0?
+    Math.max(0,track.width*.5+half-Math.abs(center)):0
+  return Math.max(0,half-span-margin+overlap*.31)
+}
+
 // Props are part of the race, never of the shared spline. Race.step uses
 // a swept longitudinal test even if a frame spans the entire contact.
 export function strikeProps(race,car,spec,d,next){

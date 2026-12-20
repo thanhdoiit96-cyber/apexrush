@@ -128,7 +128,7 @@ test('exhaust pulses with engine load, tapers to transparency and shuts off on w
  assert.ok(jet.scale.z<full*.6)
  const color=jet.geometry.getAttribute('color')
  assert.ok(color.getW(0)>0&&color.getW(color.count-1)===0)
- assert.ok(color.getX(color.count-1)>color.getX(0))
+ assert.ok(color.getZ(color.count-1)>color.getX(color.count-1))
  update(dt,{...cmd,wreck:{}})
  assert.equal(jet.visible,false)
 })
@@ -183,55 +183,45 @@ test('incandescent pulses travel from the nozzle towards the tip',()=>{
   if(last<.9&&jet.userData.burst>=.9)crests++
   if(!crests)continue
   if(crests===2)break
-  near.push(color.getY(8*12))
-  far.push(color.getY(24*12))
+  // Follow the dominant channel as the flame cools from orange to blue.
+  near.push(color.getX(8*12))
+  far.push(color.getZ(24*12))
  }
  const peak=signal=>signal.indexOf(Math.max(...signal))
  assert.ok(peak(near)>0&&peak(near)<peak(far))
  for(const signal of [near,far])assert.ok(Math.max(...signal)-Math.min(...signal)>.5)
 })
 
-test('nitro curves symmetrically behind a fixed outlet and follows the vapor path',()=>{
+test('steering and spin leave all three layers aligned with the exhaust in body space',()=>{
  for(const low of [false,true]){
   const run=steer=>{
-   const jets=exhaustJets(new T.Group(),[[.41,.2,2]],'#00cfff',low)
-   for(let i=0;i<20;i++)jets.update(1/60,{speed:52,nitro:true,steer,azimuth:-steer*i/120})
+   const body=new T.Group()
+   body.rotation.set(.15,steer*1.4,.12)
+   const jets=exhaustJets(body,[[.41,.2,2]],'#ff5522',low)
+   for(let i=0;i<20;i++)jets.update(1/60,{speed:52,nitro:true,steer,drift:true,yaw:steer*.6,azimuth:-steer*i/120})
    return jets.outlets[0]
   }
-  const straight=run(0),left=run(-1),right=run(1)
-  const positions=jet=>jet.geometry.getAttribute('position')
-  const sides=low?7:12,steps=low?12:32
-  for(let layer=0;layer<3;layer++){
-   const root=layer*sides*(steps+1)
-   const shift=row=>positions(right).getX(root+row*sides)-positions(straight).getX(root+row*sides)
-   assert.equal(shift(0),0)
-   assert.ok(shift(steps*.75)>3*shift(steps*.25))
-   const i=root+steps*.75*sides
-   assert.ok(Math.abs(positions(left).getX(i)-positions(straight).getX(i)+shift(steps*.75))<1e-6)
-   const travel=positions(straight).getZ(i)
-   const center=exhaustPoint(right,new T.Vector3(),travel)
-   assert.ok(Math.abs(center.x-right.position.x-shift(steps*.75)*right.scale.x)<1e-6)
-   assert.ok(Math.abs(center.z-right.position.z-positions(right).getZ(i)*right.scale.z)<1e-6)
+  const straight=run(0)
+  for(const steer of [-1,1]){
+   const jet=run(steer)
+   assert.deepEqual(jet.geometry.attributes.position.array,straight.geometry.attributes.position.array)
+   const p=jet.parent.worldToLocal(exhaustPoint(jet,new T.Vector3(),.83))
+   assert.ok(p.distanceTo(new T.Vector3(.41,.2,2+.83*jet.scale.z))<1e-6)
   }
  }
 })
 
-test('nitro follows yaw through the angle seam, responds to drift and settles after steering',()=>{
- const {outlets:[jet],update}=exhaustJets(new T.Group(),[[0,0,0]],'#00cfff',false)
- const frame=(state={})=>update(1/60,{nitro:true,speed:55,...state})
- frame({azimuth:-Math.PI+.001})
- frame({azimuth:Math.PI-.001})
- assert.ok(jet.userData.bend>0&&jet.userData.bend<.01)
- for(let i=0;i<24;i++)frame({steer:1})
- const normal=jet.userData.bend
- for(let i=0;i<24;i++)frame({steer:1,drift:true,yaw:.4})
- assert.ok(jet.userData.bend>normal+.1)
- frame({steer:-1})
- assert.ok(jet.userData.bend>0)
- for(let i=0;i<32;i++)frame()
- assert.ok(Math.abs(jet.userData.bend)<.001)
- frame({steer:-1})
- assert.ok(jet.userData.bend<0)
- frame({wreck:{}})
- assert.equal(jet.userData.bend,0)
+test('a warm dense core fades into a blue transparent jet even with a red tune',()=>{
+ for(const low of [false,true]){
+  const {outlets:[jet],update}=exhaustJets(new T.Group(),[[0,0,0]],'#ff3311',low)
+  update(.2,{speed:53,nitro:true})
+  const c=jet.geometry.attributes.color,sides=low?7:12,steps=low?12:32
+  assert.ok(c.getX(0)>c.getZ(0)&&c.getW(0)>.5)
+  for(let layer=0;layer<3;layer++){
+   const tip=(layer*(steps+1)+steps)*sides
+   const edge=tip-steps/4*sides
+   assert.ok(c.getZ(edge)>c.getX(edge)&&c.getW(edge)<c.getW(0))
+   assert.equal(c.getW(tip),0)
+  }
+ }
 })

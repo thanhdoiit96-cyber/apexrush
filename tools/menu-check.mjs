@@ -23,6 +23,7 @@ try{
  },n)
  await page.goto(server.resolvedUrls.local[0]+'?qa&gl')
  await wait('home')
+ await page.evaluate(()=>document.fonts.ready)
  assert.equal(await page.locator('header #sound').count(),0)
  assert.equal(await page.evaluate(()=>qa.settings.laps),2)
  const panel=await page.locator('#quick').boundingBox()
@@ -57,6 +58,32 @@ try{
  assert.ok(await page.locator('#go').isVisible())
  for(const [width,height] of [[320,568],[390,844],[844,390],[1024,768],[1280,720]]){
   await page.setViewportSize({width,height})
+  const names=await page.evaluate(()=>{
+   const city=document.getElementById('city'),quick=document.getElementById('quick')
+   const layout=new Set(),clipped=[]
+   // Each selection replaces the dots, so resolve each button again.
+   const count=document.querySelectorAll('#dots [data-index]').length
+   for(let i=count-1;i>=0;i--){
+    document.querySelector('#dots [data-index="'+i+'"]').click()
+    const label=city.firstElementChild||city
+    layout.add([getComputedStyle(label).fontSize,city.offsetTop,quick.offsetHeight].join('/'))
+    if(city.scrollWidth>city.clientWidth)clipped.push(city.textContent)
+   }
+   return {count,variants:layout.size,clipped}
+  })
+  assert.deepEqual(names,{count:courseCount,variants:1,clipped:[]},'Map titles at '+width+'×'+height)
+  const cardsFit=await page.evaluate(()=>{
+   document.getElementById('openTracks').click()
+   const cards=[...document.querySelectorAll('.circuit')]
+   const fits=cards.every(card=>{
+    const name=card.querySelector('strong')
+    return name.scrollWidth<=name.clientWidth+1&&
+     name.getBoundingClientRect().top>=card.querySelector('em').getBoundingClientRect().bottom
+   })
+   cards[0].click()
+   return fits
+  })
+  assert.ok(cardsFit,'Track cards overlap at '+width+'×'+height)
   const fits=await page.evaluate(()=>{
    const rect=s=>document.querySelector(s).getBoundingClientRect()
    const nav=rect('#multiple'),wallet=rect('#wallet'),go=rect('#go')

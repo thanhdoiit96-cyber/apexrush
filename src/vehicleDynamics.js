@@ -25,6 +25,7 @@ export function drivetrain(stats={},id=0,difficulty=1,upgrades={}){
   const grip=id?.968+.013*id:(.637+.0044*(stats.handling??90))*tune.handling
   const base=(stats.axles?stats.axles[1]-stats.axles[0]:1.2)*(stats.length??4.6)*.5
   return {mass,front,cg,base,contactLength:stats.compact?stats.length:4.4,contactWidth:stats.compact?stats.width:1.95,
+    bodyLength:stats.length??4.6,bodyWidth:stats.width??1.98,
     gears:stats.gears??defaultGears,track:stats.tracks?(stats.tracks[0]+stats.tracks[1])/2:(stats.width??1.98)*.84,cd,cl,top,accel,grip,
     boostForce:15.2*tune.force,boostDrain:.30*tune.drain,
     electric:type==='Electric', spring:(type==='Track Racing'?21.8:18.4)*Math.sqrt(1430/mass)}

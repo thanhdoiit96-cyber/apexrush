@@ -1,4 +1,5 @@
 import {vinfast} from './vinfast.js'
+import {railLimit} from './roadImpact.js'
 import {wrap} from './tracks.js'
 
 // An online match uses the same sequence on every client. No car is spawned
@@ -46,13 +47,14 @@ function deflect(track,car,time,viewer){
  if(car.wreck)car.wreck.age=age
  const u=Math.min(1,age/1.65),decay=(1-u)**2
  const travel=1.65*(1-(1-u)**3)/3
- const limit=track.width*.5-1.04
  car.distance=wrap(h.distance+h.speed*travel,track.length)
  car.travel=h.travel-h.speed*travel
  car.speed=-h.speed*decay
- car.offset=Math.max(-limit,Math.min(limit,h.offset+h.slide*travel))
  car.spin=h.spin*travel
  car.roll=h.slide*.052*Math.sin(u*11)*decay
+ const model=trafficSpecs[car.model]
+ const limit=railLimit(track,car,car.distance,model?.length??4.71,model?.width??2.21)
+ car.offset=Math.max(-limit,Math.min(limit,h.offset+h.slide*travel))
  car.height=Math.abs(car.roll)*.84
 }
 

@@ -159,7 +159,9 @@ export function blossoms(o){
   if(floor< -8&&detail)return
   groundMap.contact(base,h*.53,.4)
   const angle=rand()*PI*2,lean=(rand()-.5)*.23
-  const width=h*((detail?.9:1.14)+rand()*.49),tone=tints[Math.floor(rand()*tints.length)]
+  const desired=h*((detail?.9:1.14)+rand()*.49)
+  const width=clear(desired*.41)?desired:Math.min(desired,detail?7.2:9)
+  const tone=tints[Math.floor(rand()*tints.length)]
   // Irregular ground cover at the drip line breaks up the planted rows.
   if(kit?.herb&&detail&&quality){
    for(let j=0;j<5;j++){
@@ -250,7 +252,7 @@ export function blossoms(o){
   for(let d=8+rand()*5;d<track.length;d+=7+rand()*8){
    if(!open(d,s))continue
    const avenue=d<236||sin(.012*d+s*1.7)+.61*cos(d*.029)>-.14
-   if(avenue)plant(d,s,half+3.92+rand()*2.2,6.6+rand()*4.9,true)
+   if(avenue)plant(d,s,half+4.85+rand()*2.2,6.6+rand()*4.9,true)
    const n=avenue?2+Math.floor(rand()*4):rand()<.36?1:0
    for(let i=0;i<n;i++){
     const offset=half+8+rand()*25

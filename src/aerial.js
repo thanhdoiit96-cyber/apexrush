@@ -26,7 +26,10 @@ export function aerialPerspective(scene,id,quality,layer,basis,lens){
  const lamps=scene.children.filter(n=>n.isSpotLight).slice(0,2).map(light=>({
   light,position:uniform(new T.Vector3()),axis:uniform(new T.Vector3()),strength:uniform(0)
  }))
- const scale=quality===2?.5:.333,steps=quality===2?18:10
+ // The rainy skyline has soft haze. Keep the full beam sample count and
+ // depth-aware reconstruction at the edges of cars and tunnel fixtures.
+ const scale=id===0?(quality===2?.4:.28):quality===2?.5:.333
+ const steps=quality===2?18:10
  const ray=basis.mul(vec3(uv().sub(.5).mul(lens),-1))
  const range=layer.getViewZNode().negate().mul(ray.length()).min(290)
  const axis=ray.normalize()

@@ -4,10 +4,6 @@
 #home section:not(#quick),#home #tuning,#collection,#dialog,#online{border-radius:14px}
 #collection{background:var(--glass)}
 #home #quick{padding:var(--inset);background:linear-gradient(140deg,#142737ed,#07131fe6);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 48px #02091144}
-#city{container-type:inline-size;height:1em;white-space:nowrap;margin:.16em 0 .24em;line-height:1;font-size:min(5.15vw,9.5vh,94px)}
-#city span{display:flex;align-items:center;height:100%;font-size:min(1em,18.8cqw)}
-#city .mediumCity{font-size:min(1em,14.1cqw)}
-#city .longCity{font-size:min(1em,9.8cqw)}
 #quick .facts{margin:0;padding-block:clamp(14px,2.6vh,28px)}
 #quick .facts small{display:block;letter-spacing:.055em;margin-bottom:.32em}
 #quick .switch{gap:12px;border-top:1px solid var(--line);padding-top:clamp(10px,1.8vh,22px)}
@@ -105,7 +101,6 @@
  #quick .facts{padding-block:8px}
  #quick .switch{padding-top:6px}
  #home .tour{max-height:25vh}
- #city{font-size:min(6vw,8.3vh)}
  #home nav button{height:73%}
  #home #tuning .options :is(button:not(.chip)){min-width:0}
  #home .ratings{gap:5px}
@@ -136,7 +131,7 @@
 @media(orientation:portrait){
  #home #quick{padding:12px;grid-template-columns:48% 48%}
  #home:has(#quick:not([hidden])):not(.show-car) #focusCar{top:calc(var(--bar) + 24px);right:calc(var(--edge) + 10px)}
- #city{font-size:min(8.5vw,5.2vh);margin:.1em 0}
+ #quick .series{min-height:28px}
  #quick .facts{gap:9px 4px;padding:0}
  #quick .facts small{margin-bottom:0}
  #quick .switch{margin-top:3px;padding-top:7px}
@@ -147,7 +142,6 @@
 @media(orientation:portrait) and (max-height:680px){
  #home #quick{padding:8px}
  #home:has(#quick:not([hidden])):not(.show-car) #focusCar{top:calc(var(--bar) + 13px)}
- #city{font-size:7vw}
  #quick .facts{gap:4px}
 }
 @media(orientation:landscape) and (max-width:690px){

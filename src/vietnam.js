@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {dragonBridge} from './dragonBridge.js'
 
 // All station coordinates are measured along the drivable centre line.
 export function vietnam(o){
@@ -106,7 +107,7 @@ function hoiAn({track,frame,emit,block,beam,globe,light,pole,base,groundMap}){
  }
 }
 
-function daNang({track,frame,emit,block,beam,globe,cube,pole,steel,light,wall,cliffs}){
+function daNang({track,frame,base,emit,block,beam,cube,pole,steel,wall,cliffs,group,quality,groundMap,animated}){
  // Keep the bedrock above the tunnel lining and outside the driving envelope.
  const [entry,exit]=track.tunnels[0]
  const half=track.width*.5+1.65
@@ -125,69 +126,15 @@ function daNang({track,frame,emit,block,beam,globe,cube,pole,steel,light,wall,cl
    block(0x667265,s*(half+5),2,0,9,17,16)
   }
  }
- const yellow=0xffb510,orange=0xee7f08
- const gold=new T.MeshStandardMaterial({metalness:.39,roughness:.25,emissive:0x6d3200,emissiveIntensity:.32})
- // A single tubular spine and overlapping fins on the river side.
+ const bridge=dragonBridge(track,groundMap.waterLine,quality)
+ group.add(bridge)
+ animated.push((time,d)=>{
+  const distance=T.MathUtils.euclideanModulo(d,track.length)
+  bridge.visible=distance<940||distance>track.length-620
+ })
  frame(220,0)
- block(0x767f87,0,-1.55,0,28,2.7,292)
- for(let i=-2;i<=2;i++){
-  block(0xb4b6b2,0,-6,i*61,14,8,4)
-  block(0x8b8983,0,-3.53,i*61,24,2,5)
- }
- const y=i=>1.8+14*Math.sin(i*Math.PI/34)**2
- for(let i=0;i<102;i++){
-  const z=65-2*i
-  for(let k=0;k<6;k++){
-   const x=12.85+1.27*Math.sin(k*Math.PI/3),dy=1.27*Math.cos(k*Math.PI/3)
-   beam([x,y(i)+dy,z],[x,y(i+1)+dy,z-2],1.35,k%2?yellow:0xffc82d,gold,2)
-  }
-  if(i%2===0)beam([12.85,0,z],[12.85,y(i),z],.25,yellow,gold)
-  for(const s of [-1,1]){
-   beam([12.85+s*1.91,y(i),z],[12.85+s*1.42,y(i+1)+1,z-2],.23,orange,gold)
-   emit(cube,gold,yellow,12.85+s*.85,y(i)+2.27,z,.43,2.65,1.95,-.7,0,-s*.34)
-  }
- }
- // Raised neck, layered jaw, eyebrows, horns and swept whiskers.
- const neck=[[12.85,1.81,65],[13.1,3.55,69],[13.8,7.19,72],[14,10.43,76],[14,11.34,80]]
- for(let i=1;i<neck.length;i++){
-  beam(neck[i-1],neck[i],4.36,yellow,gold,2)
-  emit(globe,gold,yellow,...neck[i],4.54,4.64,4.55)
- }
- function scale(x,h,z,w,a,b,c=yellow,tilt=0){
-  emit(globe,gold,c,14+x,h,80+z,w,a,b,tilt,0,0,2)
- }
- scale(0,11.5,1,6.4,5.2,7.7)
- scale(0,11.35,5.1,5.4,2.6,7.8,yellow,-.19)
- scale(0,9.87,5,4.33,1.02,6.6,0x641e11)
- scale(0,9,4,4.9,1.71,8.8,yellow,.08)
- scale(0,12.15,7.88,5.54,2.12,3.3)
- // Layered crest and flared copper plates over the tubular neck.
- for(let k=0;k<12;k++){
-  const a=k/11
-  emit(cube,gold,k%2?yellow:orange,14,13.34+1.6*Math.sin(a*Math.PI),85-a*10,2.7-a*2,1.3+a*2.3,.42,-.64)
-  for(const s of [-1,1]){
-   const y=3.9+a*6.2,z=69+a*7.5
-   beam([13.6+s*2.3,y,z+.74],[13.6+s*1.64,y+.61,z-1],.31,0xffdf4e,gold)
-   beam([14+s*1.3,9.33,87-k*.24],[14+s*(.9+k*.17),7.1-k*.27,85-k*.46],.24,orange,gold)
-  }
- }
- for(const s of [-1,1]){
-  scale(s*1.41,12.26,9.31,1.29,.67,.38,0x6e280a)
-  beam([14+s*.9,13.7,81],[14+s*2.9,17.85,73],.65,0xffcc32,gold)
-  beam([14+s*2.48,16.3,75],[14+s*4.21,17.45,74.11],.44,0xffcc32,gold)
-  for(let k=0;k<5;k++)beam([14+s*1.69,10.25,84.7+k*.53],[14+s*(3.76+k*.42),10.19+k*.55,81-k*.76],.38,yellow,gold)
-  scale(s*2.24,12.5,3.16,1.67,1.75,1.1,orange)
-  emit(globe,light,0xf1340a,14+s*2.21,12.48,83.73,1.22,1.15,.62)
-  scale(s*2.25,12.48,4.04,.48,.67,.18,0x2b1711)
-  beam([14+s*.63,12.45,84],[14+s*3.5,14,82.6],.83,yellow,gold)
-  for(let i=0;i<5;i++){
-   const root=[14+s*1.66,10.1+i*.85,81.27-i*.56]
-   beam(root,[14+s*(3.45+i*.37),11+i*1.44,74-i*.4],.98,orange,gold)
-   beam([14+s*1.9,10.65,84+i*.83],[14+s*1.9,9.82,84+i*.83],.29,0xffe2ac)
-  }
-  const whisker=[[14+s*2.23,11.3,88],[14+s*4,11.18,88.5],[14+s*5.5,12.46,85],[14+s*5.6,13.48,80],[14+s*4.9,13.38,76]]
-  for(let j=1;j<whisker.length;j++)beam(whisker[j-1],whisker[j],.37,yellow,gold)
- }
+ // Keep the survey axes but anchor the podiums on the bank, below the crest.
+ base.y=track.sample(418).pos.y
  // Riverside hotels on the far bank with exposed balcony slabs.
  for(let j=-6;j<9;j++){
   if(j>=-2&&j<=0)continue
@@ -199,13 +146,14 @@ function daNang({track,frame,emit,block,beam,globe,cube,pole,steel,light,wall,cl
  }
  // The second crossing sits parallel across the river, on a circular pivot.
  frame(220,-91)
+ const footing=base.y-groundMap.waterLine+2
  block(0xd5d5ce,0,1,0,17,1.7,278,0,0,0,2)
- emit(pole,steel,0xa6a8a4,0,-3,0,22,8,22)
+ emit(pole,steel,0xa6a8a4,0,(1-footing)/2,0,22,footing+1,22)
  for(const s of [-1,1]){
   for(const a of [-1,1]){
    beam([s*8,1,a*22],[s*3,40,0],1.24,0x1367a0,steel,2)
    for(let j=0;j<10;j++)beam([s*3,38-j*.67,0],[s*8,2,a*(27+j*6)],.18,0x345e78,steel,2)
-   block(0xb0aaa6,s*5,-3,a*86,3,9,4)
+   block(0xb0aaa6,s*5,(1-footing)/2,a*86,3,footing+1,4)
   }
   beam([s*3,36,0],[s*3,47,0],1.32,0x1470b1,steel,2)
  }
@@ -268,7 +216,8 @@ function daLat({frame,emit,block,beam,cube,pole,basic,light,globe}){
  block(0x62574a,0,1.23,0,8,3.67,.58)
  emit(plane,plaque('LÂM VIÊN','#244337','#ffdd8c'),0xffffff,0,2.12,.33,7.42,1.49,1)
  // Station with three high gables, fanlight glazing and a cantilevered canopy.
- frame(268,-37,.55)
+ // Leave room for the rotated corner of the 66 × 45 m station forecourt.
+ frame(268,-52,.55)
  block(0x948778,0,-2,0,66,4.31,45)
  block(0xe1af58,0,4.21,-4,59,8.56,14)
  const gable=new T.Shape()

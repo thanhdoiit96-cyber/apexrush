@@ -1,3 +1,4 @@
+import {prepareCityPasses,cityCar,primeCity} from './saigonPasses.js'
 import {tr,decimal,lapCount} from './i18n.js'
 import * as T from 'three/webgpu'
 import {raceSignal,signalDisplay} from './raceSignals.js'
@@ -24,7 +25,7 @@ import {prepareCar} from './fleet.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {cinema} from './cinema.js'
 import {collisionLens} from './impactGlass.js'
-import {framePacer,performanceHint,pixelRatio,recommendFPS} from './framePacing.js'
+import {framePacer,performanceHint,pixelRatio,recommendFPS,cityResolution} from './framePacing.js'
 import {finishLoadFrame,drawStandby} from './renderPrep.js'
 import {createWorld} from './world.js'
 import {createRoad,preparePaving} from './road.js'
@@ -84,9 +85,8 @@ let camDistance=6.22,camHeight=2.22,inspectMix=0,lastMenuTime=0
 const lens=collisionLens()
 let displayInstruments
 const dir=new T.Vector3(),target=new T.Vector3(),aim=new T.Vector3(),up=new T.Vector3(0,1,0)
-// Adjust only the race canvas on Balanced. Keep text, the garage and
-// High at their requested resolution. Use sustained frame times to avoid
-// oscillation when entering tunnels or compiling materials on first use.
+// Adapt only the race canvas. The garage and HUD keep their own resolution.
+let cityScale=cityResolution()
 let renderScale=1,seconds=0,frames=0
 function adaptResolution(dt,p){
  if(dt<=0||document.hidden)return
@@ -100,7 +100,13 @@ function adaptResolution(dt,p){
  if(seconds<1.15||frames<12)return
  const ms=seconds*1000/frames
  seconds=frames=0
- const hint=observeFPS(ms,s.fpsLimit===-1?suggestedFPS:s.fpsLimit)
+ const cap=s.fpsLimit===-1?suggestedFPS:s.fpsLimit
+ if(race.track.id===0){
+  const next=cityScale(ms,cap,s.quality,renderScale)
+  if(Math.abs(next-renderScale)>.01){renderScale=next;resize()}
+  return
+ }
+ const hint=observeFPS(ms,cap)
  if(hint){
   measuredFPS.set(race.track.id*3+s.quality,hint)
   suggestedFPS=hint
@@ -207,6 +213,7 @@ function drawMenu(){
 function initRace(){
  seconds=frames=0
  observeFPS=performanceHint()
+ cityScale=cityResolution()
  suggestedFPS=recommendedFPS(s.quality,match?.track)
  pacer.reset()
  displayInstruments=instrumentsHUD($('meter'),s.hud)
@@ -275,6 +282,7 @@ async function loadRace(room,network){
  const paint=['#ff6a10','#27b7ff','#fff5e9','#df2748','#96d839','#773fc7']
  initRace()
  drawTraffic=trafficView(scene,t,q,world.inTunnel)
+ if(t.id===0&&q)prepareCityPasses(scene,camera)
  vehicles=race.cars.map(({id:i,player})=>{
   const driver=room?.players.find(p=>p.id===player)
   const index=i?rivals[i-1]:s.car,spec=cars[index]
@@ -284,6 +292,7 @@ async function loadRace(room,network){
    livery:spec.livery??false
   }:s.tune
   const v=createCar(index,tune,!!i,t.id)
+  if(t.id===0&&q)cityCar(v.root,spec,tune.color)
   // The honeycomb cells are smaller than a texel in the sun shadow map.
   // Their opaque radiator backing already casts the same shadow.
   v.root.traverse(o=>{if(o.material?.name==='Anodised graphite')o.castShadow=false})
@@ -302,6 +311,11 @@ async function loadRace(room,network){
  drawRace(0,'chase')
  await finishLoadFrame(renderer)
  await loading(97,tr('Khởi tạo hiệu ứng hình ảnh'))
+ // Prime the city materials used beyond the bridge before releasing the grid.
+ if(t.id===0){
+  drawRace(0,'gridEnd')
+  await finishLoadFrame(renderer)
+ }
  drawRace(0,'grid')
  await finishLoadFrame(renderer)
  await loading(100,tr('Sẵn sàng xuất phát'))
@@ -381,7 +395,7 @@ function drawRace(dt,preview){
   // Rotate around the center of mass during a roll, keeping wheels on the road at rest.
   v.root.position.y=-.52
   o.position.y+=.52
-  v.update(dt,{...c,time,azimuth:heading-c.yaw+c.spin,wheelRate:c.id?1:1-.8*pose.slow,night:t.id===0||t.id===2,tunnel:world.inTunnel(c.distance)})
+  v.update(dt,{...c,time,wheelRate:c.id?1:1-.8*pose.slow,night:t.id===0||t.id===2,tunnel:world.inTunnel(c.distance)})
   sh.position.copy(a.pos);sh.position.y+=.025+(c.ramp?c.height:0)
   const lift=c.ramp?0:Math.max(0,c.height)
   sh.material.opacity=(1-.4*Math.abs(Math.sin(visual.roll+c.wreckRoll)))/(1+lift*1.8)
@@ -431,7 +445,7 @@ function drawRace(dt,preview){
  const fov=mode==='coast'?dolly(race,camera,aim,here,p):driving?69+Math.min(6,p.speed*.07):[55,56,60][chase]+p.speed*.105+(p.nitro?6:0)-pose.slow*7
  // Frame the driver on the grid and cut back in time to judge the launch.
  // Keep the race clock, chosen camera and online grid timing untouched.
- const reveal=(mode==='count'||preview==='grid')&&remaining>1.55&&camIndex===0&&!reducedMotion.matches
+ const reveal=(mode==='count'||preview==='grid'||preview==='gridEnd')&&remaining>1.55&&camIndex===0&&!reducedMotion.matches
  $('hud').classList.toggle('grid-shot',reveal)
  if(t.id===9&&(reveal||preview==='gorge')){
   // Establish the river below the pass during the existing grid cut.
@@ -442,7 +456,7 @@ function drawRace(dt,preview){
   camera.fov=camera.aspect<1?72:54
  }else if(reveal){
   const car=vehicles[0].root,roof=cars[s.car].roof
-  const u=T.MathUtils.clamp((3-remaining)/1.45,0,1)
+  const u=preview==='gridEnd'?1:T.MathUtils.clamp((3-remaining)/1.45,0,1)
   car.localToWorld(camera.position.set(-.61-.41*u,roof-.06,-2.23-.52*u))
   car.localToWorld(aim.set(-.24,roof-.34,-.12))
   camera.lookAt(aim)
@@ -451,15 +465,17 @@ function drawRace(dt,preview){
  snap=reveal
  camera.updateProjectionMatrix()
  const tunnel=world.inTunnel(p.distance)
- lighting(time,camera,here,p,tunnel,vehicles,race.cars)
+ lighting(time,camera,here,p,tunnel,vehicles,race.cars,mode==='count')
  world.update(dt,time,p.distance,camera,race.time);road.update(dt,time,p.distance);fx.update(dt,time,race,camera,vehicles,pose.slow)
  life(dt,race)
+ const cracks=lens(dt,p,s.crackedGlass,driving,tunnel,!!preview)
+ if(!scene.matrixWorldAutoUpdate)scene.updateMatrixWorld()
  reflections?.update(vehicles[0].group.position,p.speed,tunnel,dt)
  if(!preview)audio.update(dt,race,tunnel)
  updateHUD(p)
- const cracks=lens(dt,p,s.crackedGlass,driving,tunnel,!!preview)
  const jets=driving?null:vehicles[0].outlets
- if(preview==='chase')drawStandby(scene,()=>film.draw(p,tunnel,here.pos.y,jets,time,pose.slow))
+ if(preview==='gridEnd')primeCity(world.group,road.group,()=>film.draw(p,tunnel,here.pos.y,jets,time,pose.slow))
+ else if(preview==='chase')drawStandby(scene,()=>film.draw(p,tunnel,here.pos.y,jets,time,pose.slow))
  else film.draw(p,tunnel,here.pos.y,jets,time,pose.slow,cracks)
 }
 function frame(now){
@@ -502,6 +518,7 @@ function bind(){
  addEventListener('resize',()=>{
   measuredFPS.clear()
   observeFPS=performanceHint()
+  cityScale=cityResolution()
   seconds=frames=0
   resize()
  })

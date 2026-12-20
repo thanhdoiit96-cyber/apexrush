@@ -1,3 +1,4 @@
+import {cityMirror} from './saigonPasses.js'
 import {Vector3} from 'three'
 import {attribute,cameraPosition,cameraViewMatrix,mat3,mix,normalMap,normalWorld,positionWorld,
   reflector,texture,uniform,uv,vec2,vec3} from 'three/tsl'
@@ -82,10 +83,11 @@ export function roadSurface(asphalt,track,quality,group){
   if(quality&&(id===0||ice||id===7&&quality===2)){
     // One shared planar capture. The rougher shoulders see a larger cone of
     // reflected light. Keep the grade approximation local to the camera.
-    mirror=reflector({resolutionScale:quality===2?(id===7?.42:.65):.4,generateMipmaps:true,bounces:false})
+    mirror=reflector({resolutionScale:id===0?(quality===2?.5:.32):quality===2?(id===7?.42:.65):.4,generateMipmaps:true,bounces:false})
     const perturb=normal.rg.sub(.5).add(slope.mul(.84))
     mirror.uvNode=mirror.uvNode.add(perturb.mul(vec2(.029,.123)))
     group.add(mirror.target)
+    if(id===0)cityMirror(mirror)
     const falloff=distance.smoothstep(9,id===7?31:52).oneMinus()
     const cos=normalWorld.dot(view.normalize()).abs().saturate()
     const fresnel=cos.oneMinus().pow(5).mul(.98).add(.02)

@@ -319,8 +319,11 @@ function passage({track,frame,emit,block,neon,beam,cube,steel,light,pole}){
  }
  for(const s of [-1,1])for(const [d,dir] of [[start,-1],[end,1]]){
   for(let j=0;j<96;j+=4){
-   frame(d+j*dir,0)
+   const station=d+j*dir
+   frame(station,0)
    const h=10-j*.08
+   // End the retaining wall before the parallel slip road opens.
+   if(track.forks.some(f=>f.side===s&&station>=f.start-3&&station<=f.end+3))continue
    block(0x6c7681,10.4*s,h/2-1,0,1.4,h+2,4.2)
    block(0x283448,9.66*s,h-.22,0,.22,.51,4.22)
    neon(0xffc775,9.64*s,1.11,0,.14,.06,4.15)

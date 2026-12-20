@@ -107,10 +107,7 @@ export function menu(changeCar,resize,audio,backend,loadingScore,recommendedFPS)
   $('honors').hidden=page!==1&&page!==3
   if(!$('honors').hidden)honorsButton($('honors'),bank)
   $('round').textContent=pad(i+1)+' / '+pad(courses.length)
-  const cityName=$('city').firstElementChild
-  cityName.textContent=events[i][0]
-  cityName.classList.toggle('longCity',cityName.textContent.length>9)
-  cityName.classList.toggle('mediumCity',cityName.textContent.length>=8&&cityName.textContent.length<=9)
+  $('city').textContent=events[i][0]
   $('sub').textContent=events[i][1]
   $('poster').src=poster(i)
   $('weather').innerHTML=icon(['M5 15a5 5 0 0 1 0-10 7 7 0 0 1 13 3 4 4 0 0 1 0 8M6 18l-1 3m7-3-1 3m7-3-1 3','M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0','M12 2v20M3 7l18 10M3 17 21 7M8 4l4 3 4-3M8 20l4-3 4 3'][i===0||i===7?0:i===2?2:1])+tr(events[i][2])

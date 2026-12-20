@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fpsLimits,fpsSetting,framePacer,recommendFPS,performanceHint} from '../src/framePacing.js'
+import {fpsLimits,fpsSetting,cityResolution,framePacer,recommendFPS,performanceHint} from '../src/framePacing.js'
 
 test('frame caps handle display refresh, uneven ratios and timestamp rounding',()=>{
  for(const hz of [60,90,120,144,165,240])for(const cap of fpsLimits.slice(1)){
@@ -36,6 +36,21 @@ test('only sustained unrestricted samples adjust the automatic limit',()=>{
  assert.equal(observe(29,60),30)
  for(const ms of [16,17])assert.equal(observe(ms,0),undefined)
  assert.equal(observe(16,0),60)
+})
+
+test('city load reduces resolution only after sustained pressure and recovers slowly',()=>{
+ for(const [quality,min] of [[0,1],[1,.76],[2,.84]]){
+  const regulate=cityResolution()
+  let scale=1
+  for(const ms of [40,17,28,16])assert.equal(regulate(ms,60,quality,scale),1)
+  for(let n=0;n<12;n++)scale=regulate(28,60,quality,scale)
+  assert.equal(scale,min)
+  for(let n=0;n<5;n++)assert.equal(regulate(17,60,quality,scale),min)
+  for(let n=0;n<20;n++)scale=regulate(17,60,quality,scale)
+  assert.equal(scale,1)
+ }
+ const regulate=cityResolution()
+ for(const cap of [30,45])for(let n=0;n<4;n++)assert.equal(regulate(1000/cap,cap,2,1),1)
 })
 
 test('recommendation respects device limits, render size, quality and invalid saves',()=>{

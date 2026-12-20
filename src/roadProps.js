@@ -49,6 +49,9 @@ export function roadProps(scene,t){
   mesh.frustumCulled=false;mesh.receiveShadow=mesh.castShadow=true
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.name='Roadside '+kind
+  // The first city sign comes into view mid-race. Prime its instanced
+  // vertex colours in both the main and wet-road passes during loading.
+  if(t.id===0&&mesh.count)mesh.userData.standby=true
   batches[kind]=mesh;scene.add(mesh)
  }
  const temp=new T.Object3D()

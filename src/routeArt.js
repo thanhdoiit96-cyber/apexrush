@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {fishingVillage} from './tromso.js'
 
 // Eroded arch, swept along a half ellipse. Bedding stays horizontal
 // through the keystone and the two flared feet.
@@ -40,36 +41,7 @@ export function routeArt({track,glass,cube,frame,emit,block,beam,neon,basic,stee
    }
   }
  }
- if(id===2){
-  for(const quay of [95,length*.315,length*.893]){
-   const s=quay===95?1:-1
-   for(let i=0;i<10;i++){
-    const d=quay+i*19
-    if(!open(d,13))continue
-    frame(d,s*(width/2+13+3*Math.cos(i*2)))
-    if(!clear(7))continue
-    const floor=-.62,h=5.5+i%3*.71,red=[0x96291b,0xc76e26,0x9e2b24,0x315769][i%4]
-    for(const a of [-1,1])for(const z of [-5,0,5])emit(pole,basic,0x463630,a*4,-5,z,.55,11,.55)
-    block(0x58473a,0,floor,0,12,.6,14)
-    block(red,0,h/2+floor,0,9,h,11.5)
-    for(const a of [-1,1]){
-     block(0xe2eeff,a*2.4,h+.48,0,5.91,.43,12.8,0,0,-a*.49)
-     for(const z of [-5.66,5.66])block(0xf5e6cc,a*4.47,h*.5+floor,z,.26,h,.28)
-     for(let k=0;k<10;k++){
-      const w=9-.87*k
-      block(red,0,h-.56+k*.238,a*5.66,w,.25,.18)
-     }
-    }
-    for(let k=-9;k<=9;k++)block(0x69302a,-s*4.52,h/2+floor,k*.59,.065,h,.054)
-    for(const z of [-3.7,0,3.7]){
-     block(0xf8ead2,-s*4.56,2.4,z,.19,2.22,2.11)
-     for(const a of [-1,1])for(const b of [-1,1])
-      neon(i%4||z?0xffc882:0x334d62,-s*4.68,2.4+a*.49,z+b*.46,.07,.87,.81)
-    }
-    block(0x362e29,2,h+1.75,2,.86,3.8,.88)
-   }
-  }
- }
+ if(id===2)fishingVillage({track,frame,clear,open,emit,block,beam,neon,basic,steel,cube,pole})
  if(id===3){
   track.lanterns=new Set()
   const silk=[0xff4824,0xffac36,0xff7745,0xf63968,0xffda7e]

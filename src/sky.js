@@ -164,7 +164,8 @@ export function lights(scene,id,quality,gpu,track){
   const flame=new T.PointLight(0xff7424,0,15,2)
   scene.add(flame);return flame
  })
- return (time,camera,s,p,tunnel,vehicles,racers)=>{
+ let held=false
+ return (time,camera,s,p,tunnel,vehicles,racers,countdown)=>{
   clock.value=time
   dome.position.copy(camera.position)
   clouds.advance(time)
@@ -175,7 +176,10 @@ export function lights(scene,id,quality,gpu,track){
   scene.fog.color.copy(hazeTint).lerp(overcast,cover*(night?.016:.15)).lerp(tunnelWhite,tunnel*(night?.025:.18))
   const sunlight=1-cover*clouds.shadow
   sun.target.position.copy(s.pos);sun.position.copy(s.pos).addScaledVector(bearing,84)
-  sun.shadow.needsUpdate=sun.castShadow
+  // The moving grid camera shares a static world-space shadow until launch.
+  const hold=id===0&&countdown
+  sun.shadow.needsUpdate=sun.castShadow&&!(held&&hold)
+  held=hold
   const player=vehicles[0],body=player.group
   const lux=weather.direct*(1-tunnel*.988)
   air.solar=lux
@@ -214,8 +218,7 @@ export function lights(scene,id,quality,gpu,track){
    lamp.intensity=rear.power.spill
   }
   jet.position.set(0,.065,player.length*.5+.18).applyQuaternion(body.quaternion).add(body.position)
-  const sweep=player.outlets[0]?.userData.bend??0
-  jet.target.position.set(.52*sweep,-.61,.78).applyQuaternion(body.quaternion).add(jet.position)
+  jet.target.position.set(0,-.61,.78).applyQuaternion(body.quaternion).add(jet.position)
   jet.intensity=p.nitro?7:0
   if(player.outlets.length){
    const {tint,pressure,burst}=player.outlets[0].userData

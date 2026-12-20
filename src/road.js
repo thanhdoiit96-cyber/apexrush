@@ -601,7 +601,8 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
       const shift=stations.some(l=>l.s===s&&Math.abs(l.a.d-d)<2.6)
       const site=shift?anchor(d-4.5):a
       if(shift&&(track.railAt(site.d,s)||track.waterAt(site.d)))continue
-      const x=s*(boundary(site,s)+.78)
+      // Include the inward corner of the 3 m sign, even on a widening fork.
+      const x=s*(Math.max(boundary(site,s),boundary(anchor(site.d-1),s),boundary(anchor(site.d+1),s))+1.86)
       const yaw=-s*.44
       for(const u of [-.86,.86])
         model(post,steel,site,x+u*Math.cos(yaw),.93,-u*Math.sin(yaw),.092,1.93,.092,0x9098a3)

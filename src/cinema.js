@@ -14,6 +14,12 @@ export function cinema(renderer,scene,camera,id,quality){
  const color=layer.getTextureNode('output')
  const depth=layer.getTextureNode('depth')
  const bloomPass=bloom(color.min(4),studio?.108:night?.235:.117,.36,.91)
+ // The city has broad light halos. Blur them at lower resolution while
+ // preserving full-resolution light sources, lettering and rain streaks.
+ if(id===0){
+  bloomPass.setResolutionScale(quality===2?.4:.32)
+  bloomPass.strength.value=.20
+ }
  const ambient=ao(depth,null,camera)
  ambient.resolutionScale=studio&&quality===2?1:studio||quality===2?.75:.5
  ambient.samples.value=quality===2?(studio?24:16):9

@@ -22,7 +22,20 @@ try{
  page.on('console',m=>{if(m.type()==='error'||/Validation Error|THREE.*(Invalid|Error)/.test(m.text()))error(m.text())})
  await page.route('**/src/main.js*',async route=>{
   const response=await route.fetch()
-  const body=(await response.text()).replace('get model()', 'get renderer(){return renderer},set timer(t){time=t},get model()')
+  let body=(await response.text()).replace('get model()', 'get vehicles(){return vehicles},get camera(){return camera},get renderer(){return renderer},set timer(t){time=t},get model()')
+  // A repeatable camera path for streaming and shader stalls. This mode
+  // measures rendering cadence only. Use --drive to include real physics.
+  if(args.includes('--lap')){
+   if(!body.includes('race.step(1/120,cmd)'))throw Error('Missing fixed step hook')
+   body=body.replace('race.step(1/120,cmd)',`
+    race.time+=1/120
+    for(const car of race.cars){
+     car.distance+=.72
+     car.speed=86.4
+     car.throttle=.84
+     car.rpm=5800
+    }`).replace('get model()', 'get cap(){return suggestedFPS},get model()')
+  }
   await route.fulfill({response,body:body.replace('drawRace(visualDt)','drawRace(visualDt);window.lastDraw=now')})
  })
  await page.addInitScript(()=>{let n=34087;Math.random=()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)})
@@ -36,6 +49,32 @@ try{
  for(const item of routes.length?routes:['0:152:760','7:1300','6:195']){
   const [track,...stations]=item.split(':').map(Number)
   await page.evaluate(async cfg=>{Object.assign(qa.settings,cfg);await qa.start()},{quality,track,muted:true,fpsLimit:Number(arg('fps',-1))})
+  if(args.includes('--lap')){
+   await page.waitForFunction(()=>qa.mode==='race',null,{timeout:90000})
+   const length=await page.evaluate(()=>qa.race.track.length)
+   for(let start=0;start<length;start+=1000){
+    const end=Math.min(start+1000,length)
+    console.log('lap',track,start,await page.evaluate(async end=>{
+     const times=[],car=qa.race.cars[0],start=performance.now()
+     let last=window.lastDraw
+     if(!Number.isFinite(last))throw Error('Missing render hook')
+     while(car.distance<end){
+      await new Promise(requestAnimationFrame)
+      if(performance.now()-start>60000)throw Error('Lap stalled')
+      if(last!==window.lastDraw){
+       times.push(window.lastDraw-last)
+       last=window.lastDraw
+      }
+     }
+     times.sort((a,b)=>a-b)
+     return {fps:Math.round(1000*times.length/times.reduce((a,b)=>a+b)),
+      p95:Math.round(times[Math.floor(times.length*.95)]),max:Math.round(times.at(-1)),
+      stalls:times.filter(t=>t>50).length,auto:qa.cap,scale:qa.stats.renderScale}
+    },end))
+   }
+   await page.evaluate(()=>qa.home())
+   continue
+  }
   if(args.includes('--drive')){
    // Measure actual presentation cadence separately from GPU-fenced samples.
    await page.waitForFunction(()=>qa.mode==='race',null,{timeout:90000})
@@ -64,9 +103,10 @@ try{
    await page.evaluate(()=>qa.home())
    continue
   }
+  if(args.includes('--cockpit'))await page.keyboard.press('c')
   await page.keyboard.press('Escape')
   for(const d of stations.length?stations:[100]){
-   const result=await page.evaluate(async({d,frames,grid,offset})=>{
+   const result=await page.evaluate(async({d,frames,grid,offset,breakdown,boost,yaw})=>{
     const {renderer,race}=qa,{backend,info}=renderer
     const flush=async()=>{if(backend.device)await backend.device.queue.onSubmittedWorkDone()
      else backend.gl.readPixels(0,0,1,1,backend.gl.RGBA,backend.gl.UNSIGNED_BYTE,new Uint8Array(4))}
@@ -79,10 +119,37 @@ try{
      c.retired=!!c.id&&!grid
      Object.assign(c,{distance:d+9*c.id,speed:51,throttle:.7,clutch:1,rpm:5820})
     }
+    if(boost)Object.assign(p,{nitro:true,throttle:1})
+    if(yaw){
+     Object.assign(p,{yaw,drift:true,steer:Math.sign(yaw)})
+     race.contain(p,d)
+    }
     qa.timer=10
     qa.drawRace(.85);qa.drawRace(.016)
     await flush()
     const samples=[]
+    const totals={}
+    if(breakdown){
+     await new Promise(resolve=>requestAnimationFrame(resolve))
+     const draw=backend.draw
+     backend.draw=function(obj,...args){
+      const c=obj.camera,o=obj.object
+      let root=o,vehicle
+      while(root.parent&&!root.parent.isScene){
+       if(!vehicle&&qa.vehicles.some(v=>v.root===root))vehicle=true
+       root=root.parent
+      }
+      const pass=c===qa.camera?'main':c.isOrthographicCamera?(root.parent?.isScene?'shadow':'post'):
+       c.parent?.type==='CubeCamera'?'probe':'mirror'
+      const key=pass+' '+(vehicle?'car':root.name||root.type)
+      const row=totals[key]??=[0,0]
+      const before=info.render.triangles
+      const result=draw.call(this,obj,...args)
+      row[0]++;row[1]+=info.render.triangles-before
+      return result
+     }
+     try{qa.drawRace(1/60)}finally{backend.draw=draw}
+    }
     info.autoReset=false
     for(let i=0;i<frames;i++){
      // Yield one browser frame so Three updates the post-processing
@@ -90,6 +157,7 @@ try{
      await new Promise(resolve=>requestAnimationFrame(resolve))
      qa.timer=10+i/60
      for(const c of race.cars)c.distance+=.85
+     if(yaw)race.contain(p,p.distance)
      info.reset()
      const start=performance.now()
      qa.drawRace(1/60)
@@ -99,8 +167,8 @@ try{
     }
     info.autoReset=true
     const median=k=>Math.round(samples.map(row=>row[k]).sort((a,b)=>a-b)[Math.floor(frames/2)])
-    return {distance:p.distance,ms:median(0),submit:median(1),draws:median(2),triangles:median(3),MB:Math.round(info.memory.total/1048576)}
-   },{d,frames,grid:args.includes('--grid'),offset:arg('offset')==null?null:Number(arg('offset'))})
+    return {totals:breakdown?totals:undefined,distance:p.distance,ms:median(0),submit:median(1),draws:median(2),triangles:median(3),MB:Math.round(info.memory.total/1048576)}
+   },{d,frames,boost:args.includes('--boost'),yaw:Number(arg('yaw',0)),breakdown:args.includes('--breakdown'),grid:args.includes('--grid'),offset:arg('offset')==null?null:Number(arg('offset'))})
    await page.screenshot({path:join(path,track+'-'+d+'.jpg'),quality:93})
    console.log(track,d,JSON.stringify(result))
   }
