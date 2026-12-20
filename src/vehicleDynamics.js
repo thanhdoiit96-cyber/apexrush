@@ -60,10 +60,10 @@ function canLift(c,s){
   return !s.electric&&!c.shift&&!c.brake&&!c.jump&&c.gear<s.gears.length-1&&
     c.throttle>.7&&c.speed>=s.top*s.gears[c.gear]*shiftStart
 }
-export function shiftCue(c,s,countdown){
+export function shiftCue(c,s,countdown,touch=false){
   if(countdown){
     const zone=launchBand(c,s)
-    return zone<0?tr('NHẤP GA  •  W / ↑'):zone>0?tr('NHẢ BỚT GA'):tr('GIỮ NHỊP  •  SẴN SÀNG')
+    return zone<0?tr(touch?'NHẤP GA':'NHẤP GA  •  W / ↑'):zone>0?tr('NHẢ BỚT GA'):tr('GIỮ NHỊP  •  SẴN SÀNG')
   }
   if(c.jump||c.wreck||c.brake)return ''
   if(c.wheelspin>.18)return tr('TRƯỢT BÁNH  •  GIẢM GA')

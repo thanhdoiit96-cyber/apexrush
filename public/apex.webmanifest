@@ -1,0 +1,10 @@
+{
+  "name": "Apex Rush World Series",
+  "short_name": "Apex Rush",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#07121e",
+  "theme_color": "#07121e",
+  "icons": [{"src":"/apex-icon.png","sizes":"512x512","type":"image/png"}]
+}

@@ -1,3 +1,4 @@
+import {touchDevice,touchHelp,installHint} from './mobileControls.js'
 import {tr,setLanguage,decimal,lapCount,carCount,soloCount} from './i18n.js'
 import {fpsSetting,fpsLimits} from './framePacing.js'
 import {hudStyles,hudStyle,instrumentsHUD} from './instruments.js'
@@ -28,6 +29,10 @@ delete settings.blood
 if(!settings.longCircuits){settings.laps=2;settings.longCircuits=true}
 settings.language=setLanguage(settings.language)
 settings.hud=hudStyle(settings.hud)
+settings.autoGas=settings.autoGas===0?0:1
+settings.autoFullscreen=settings.autoFullscreen===0?0:1
+settings.tiltSteering=settings.tiltSteering===1?1:0
+settings.tiltSensitivity=[0,1,2].includes(settings.tiltSensitivity)?settings.tiltSensitivity:1
 settings.career=career(settings.career)
 settings.finishes=currentFinishes(settings.finishes)
 const soundChannels={masterVolume:'Âm thanh tổng',musicVolume:'Nhạc nền',effectsVolume:'Hiệu ứng'}
@@ -326,7 +331,7 @@ export function menu(changeCar,resize,audio,backend,loadingScore,recommendedFPS)
  function attachMixer(){
   const panel=document.createElement('div')
   panel.className='mixer'
-  panel.innerHTML='<div class="mixerTitle"><b class="eyebrow">'+tr('Âm thanh')+'</b><label><input id="sound" type="checkbox"> '+tr('Tắt tiếng · M')+'</label></div>'+
+  panel.innerHTML='<div class="mixerTitle"><b class="eyebrow">'+tr('Âm thanh')+'</b><label><input id="sound" type="checkbox"> '+tr(touchDevice()?'Tắt tiếng':'Tắt tiếng · M')+'</label></div>'+
    Object.entries(soundChannels).map(([key,label])=>
     '<div class="volumeLine"><label for="'+key+'">'+tr(label)+'</label>'+
     '<input type="range" min="0" max="100" id="'+key+'" value="'+s[key]+'">'+
@@ -355,6 +360,7 @@ export function menu(changeCar,resize,audio,backend,loadingScore,recommendedFPS)
    }
    loadingScore.refreshPreview(preview)
   }
+  else if(touchDevice())$('dialog').append(panel)
   else $('dialog').querySelector('button').before(panel)
   const mute=$('sound')
   mute.checked=s.muted
@@ -375,6 +381,7 @@ export function menu(changeCar,resize,audio,backend,loadingScore,recommendedFPS)
  $('settings').onclick=()=>{
   const field=(label,key,values,first=0)=>`<label class="settingField" for="${key}">${tr(label)}
     <select id="${key}">${values.map((v,i)=>`<option value="${i+first}" ${s[key]===i+first?'selected':''}>${tr(v)}</option>`).join('')}</select></label>`
+  const mobile=touchDevice()
   const fpsOptions=fpsLimits.map(value=>{
    const label=value===-1?tr('Tự động'):value===0?tr('Không giới hạn'):value+' FPS'
    return '<option value="'+value+'" '+(value===s.fpsLimit?'selected':'')+'>'+label+'</option>'
@@ -393,6 +400,11 @@ export function menu(changeCar,resize,audio,backend,loadingScore,recommendedFPS)
    <fieldset class="hudChoices"><legend>${tr('Đồng hồ HUD')}</legend><div>${tiles}</div></fieldset>
    <div class="settingsColumns">
     <div class="raceFields">
+     ${mobile?field('Điều khiển','tiltSteering',['Chạm trái / phải','Nghiêng máy'])+
+       field('Độ nhạy nghiêng','tiltSensitivity',['Thấp','Vừa','Cao'])+
+       field('Ga tự động','autoGas',['Tắt','Bật'])+
+       field('Toàn màn hình khi đua','autoFullscreen',['Tắt','Bật'])+
+       (installHint()?'<p class="installHint">'+installHint()+'</p>':''):''}
      ${field('Đồ họa','quality',['Hiệu năng','Cân bằng','Chi tiết cao'])}
      <div class="fpsChoice">
       <label class="settingField" for="fpsLimit">${tr('Giới hạn FPS')}
@@ -405,11 +417,12 @@ export function menu(changeCar,resize,audio,backend,loadingScore,recommendedFPS)
      ${field('Nứt kính khi va chạm','crackedGlass',['Tắt','Bật'])}
     </div>
    </div>
-   <div class="shortcuts"><b>${backend}</b><span>WASD / ↑↓←→</span><span>Space · Drift</span><span>Shift · Nitro</span><span>R · ${tr('Cứu xe')}</span><span>C · Camera</span><span>Esc · ${tr('Tạm dừng')}</span></div>
+   <div class="shortcuts"><b>${backend}</b>${mobile?tr(touchHelp):`<span>WASD / ↑↓←→</span><span>Space · Drift</span><span>Shift · Nitro</span><span>R · ${tr('Cứu xe')}</span><span>C · Camera</span><span>Esc · ${tr('Tạm dừng')}</span>`}</div>
   </div>`,[[tr('Áp dụng'),()=>{
    loadingScore.stop()
    const oldQuality=s.quality // Language and HUD changes do not require a new renderer.
    for(const key of ['laps','difficulty','quality','crackedGlass','fpsLimit'])s[key]=+$(key).value
+   if(mobile)for(const key of ['tiltSteering','tiltSensitivity','autoGas','autoFullscreen'])s[key]=+$(key).value
    s.hud=hudStyle($('dialog').querySelector('[name="hud"]:checked').value)
    s.language=setLanguage($('language').value)
    if(oldQuality!==s.quality)resize()

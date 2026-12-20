@@ -1,5 +1,12 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Apex Rush World Series | Đua siêu xe cùng bạn bè</title>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Apex Rush World Series | Đua siêu xe cùng bạn bè</title>
+<link rel="manifest" href="/apex.webmanifest">
+<meta name="theme-color" content="#07121e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Apex Rush">
+<link rel="apple-touch-icon" href="/apex-icon.png">
 <meta name="description" content="Chọn siêu xe, bật nitro và tranh từng mét trên 11 đường đua. Đua ngay trên trình duyệt hoặc lập phòng cho 2–4 tay đua.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Apex Rush">
@@ -12,8 +19,8 @@
 <meta property="og:image:alt" content="Apex Rush — siêu xe tăng tốc qua đường hầm giữa thành phố về đêm">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Apex Rush | Dám đua một vòng cùng tôi?">
-<meta name="twitter:image" content="https://apexrush-kohl.vercel.app/share.jpg"><link rel="icon" href="data:,">  <script type="module" crossorigin src="/assets/index-Buhltd9S.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-xKT8xmdg.css">
+<meta name="twitter:image" content="https://apexrush-kohl.vercel.app/share.jpg"><link rel="icon" href="data:,">  <script type="module" crossorigin src="/assets/index-Cgdp-5Mn.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-ClyX3vTD.css">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -67,11 +74,36 @@
 <div id="arrival" hidden><div><small id="arrivalCity"></small><strong id="arrivalRank"></strong></div><span id="arrivalPay"></span></div>
 <div id="pos"><small>VỊ TRÍ</small><b id="rank">6</b><i>/6</i></div>
 <div id="clock"><small id="lap"></small><strong id="timer"></strong></div>
-<button id="pause" aria-label="Tạm dừng">Ⅱ</button>
+<button id="pause" aria-label="Tạm dừng">
+ <svg viewBox="0 0 24 24" aria-hidden="true">
+  <path d="M9.5 2h5l.6 2.6 1.7 1 2.6-.8 2.5 4.3-2 1.8v2.2l2 1.8-2.5 4.3-2.6-.8-1.7 1-.6 2.6h-5l-.6-2.6-1.7-1-2.6.8-2.5-4.3 2-1.8v-2.2l-2-1.8 2.5-4.3 2.6.8 1.7-1z"/>
+  <circle cx="12" cy="12" r="3.5"/>
+ </svg>
+ <span hidden aria-hidden="true">×</span>
+</button>
 <canvas id="radar" width="460" height="330"></canvas>
 <div id="meter"></div>
 <div id="message" hidden></div><div id="count"></div><div id="guide">W / ↑ &nbsp; <span>Ga</span>　 S / ↓ &nbsp; <span>Phanh</span>　 A D / ← → &nbsp; <span>Đánh lái</span>　 SPACE &nbsp; Drift　 R &nbsp; <span>Cứu xe</span>　 C &nbsp; Camera</div>
-<div id="touch"><div><button data-key="ArrowLeft">◀</button><button data-key="ArrowRight">▶</button></div><div><button data-key="ShiftLeft">ϟ</button><button data-key="Space">D</button><button data-key="ArrowDown">▼</button><button data-key="ArrowUp">▲</button></div></div>
+<div id="raceTools">
+ <button id="tiltMode" aria-pressed="false" aria-label="Lái bằng cách nghiêng máy"><svg viewBox="0 0 24 24"><path d="M2 9a11 11 0 0 1 19-3m0-4v5h-5M22 15a11 11 0 0 1-19 3m0 4v-5h5M5 12l12-5 2 5-12 5z"/></svg></button>
+ <button id="raceCamera" aria-label="Đổi góc nhìn"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></button>
+ <button id="raceRecover" aria-label="Cứu xe"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
+ <button id="raceFull" aria-label="Toàn màn hình" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+</div>
+<div id="touch">
+ <div id="steering">
+  <button data-drive="left" aria-label="Lái trái"><svg viewBox="0 0 32 32"><path d="M22 6 11 16l11 10"/></svg></button>
+  <button data-drive="right" aria-label="Lái phải"><svg viewBox="0 0 32 32"><path d="m10 6 11 10-11 10"/></svg></button>
+ </div>
+ <div id="pedals">
+  <button data-drive="brake" aria-label="Phanh và drift"><svg viewBox="0 0 32 32"><path d="M6 6c14 8-8 10 6 20M15 6c14 8-8 10 6 20M24 6c14 8-8 10 6 20"/></svg><span>Phanh</span></button>
+  <button data-drive="gas"><svg viewBox="0 0 32 32"><path d="m5 23 11-10 11 10M5 14 16 4l11 10"/></svg><span>Ga</span></button>
+  <button data-drive="boost" aria-pressed="false"><svg viewBox="0 0 32 32"><path d="M19 2 5 18h10l-2 12 14-17H17z"/></svg><span>Nitro</span></button>
+ </div>
+ <div id="tiltGauge" aria-hidden="true"><i></i></div>
+</div>
+<div id="mobileHint" role="status" hidden></div>
+<div id="rotatePhone">Xoay ngang để đua</div>
 </div>
 <dialog id="collection" aria-labelledby="collectionTitle">
  <div class="collectionHead">

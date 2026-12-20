@@ -14,6 +14,8 @@ import './garage.css'
 import './interface.css'
 import './milestones.css'
 import './social.css'
+import './mobile.css'
+import {mobileControls,touchHelp} from './mobileControls.js'
 import {prepareVerge} from './verge.js'
 import {trophyCase} from './trophyCase.js'
 import {setupOnline} from './online.js'
@@ -37,7 +39,7 @@ import {Race} from './race.js'
 import {selectRivals} from './opponents.js'
 import {createTraffic} from './traffic.js'
 import {prepareTraffic,trafficView} from './trafficView.js'
-import {$,menu,courses,mapPainter,modal,format,selectedCarLocked,settings as s} from './ui.js'
+import {$,menu,courses,mapPainter,modal,format,selectedCarLocked,settings as s,save} from './ui.js'
 import {restorePlayer} from './player.js'
 import {LM} from './career.js'
 import {resetDisplay,showProgress,crossLine,dolly,showResults} from './raceDisplay.js'
@@ -78,7 +80,7 @@ function recommendedFPS(quality,track=s.track){
   software:renderer.backend.device?.adapterInfo?.isFallbackAdapter
  })
 }
-let online,match,stream,goAt,rivals
+let online,match,stream,goAt,rivals,mobile
 let drawTraffic
 let display,film,inspect=false,inspectAngle=.18,light,look=0,sway=0,heave=0,bank=0,forkSlope=0
 let camDistance=6.22,camHeight=2.22,inspectMix=0,lastMenuTime=0
@@ -225,8 +227,11 @@ function initRace(){
  }
  resetDisplay()
  $('pos').querySelector('i').textContent='/'+race.cars.length
- $('pause').textContent=match?'×':'Ⅱ'
- $('pause').setAttribute('aria-label',match?tr('Rời cuộc đua'):tr('Tạm dừng'))
+ const pauseButton=$('pause')
+ pauseButton.querySelector('svg').toggleAttribute('hidden',!!match)
+ pauseButton.querySelector('span').hidden=!match
+ pauseButton.title=match?tr('Rời cuộc đua'):tr('Tạm dừng')
+ pauseButton.setAttribute('aria-label',pauseButton.title)
  radar=mapPainter($('radar'),race.track)
  remaining=3;acc=0;snap=true;lastBeat=4
  lens(0,null,false)
@@ -238,6 +243,7 @@ async function start(room=null,network=null){
  if(mode!=='home')return
  if(selectedCarLocked())return ui.unlock()
  try{
+  mobile?.start()
   await loadRace(room,network)
  }catch(error){
   // The lobby owns network cleanup and the ready handshake.
@@ -254,7 +260,7 @@ async function start(room=null,network=null){
 async function loadRace(room,network){
  match=room;stream=network
  const index=room?.track??s.track
- mode='loading';keys.clear();$('boot').hidden=false
+ mode='loading';releaseInputs();$('boot').hidden=false
  const t=courses[index],q=s.quality
  $('boot').classList.add('race-load')
  $('loadRound').textContent=tr('Chặng')+' '+String(index+1).padStart(2,'0')+'  /  '+courses.length
@@ -321,16 +327,18 @@ async function loadRace(room,network){
  await loading(100,tr('Sẵn sàng xuất phát'))
  $('boot').hidden=true;prev=performance.now()
  mode='count'
+ mobile?.ready()
  if(room)mode='grid'
  else{loadingScore.stop();audio.mute(s.muted)}
 }
 function home(){
+ mobile?.stop()
  lens.unmount()
  loadingScore.stop()
  drawTraffic=null
  match=stream=goAt=null
  $('boot').hidden=true
- audio.stop();keys.clear();mode='home'
+ audio.stop();releaseInputs();mode='home'
  $('hud').hidden=true;$('home').hidden=false;$('overlay').hidden=true
  if(scene){reflections?.dispose();reflections=null;film?.dispose();film=null;road?.dispose();dispose(scene);scene=world=road=fx=life=vehicles=lighting=race=radar=null}
  seconds=frames=0
@@ -339,27 +347,28 @@ function home(){
  ui.tab(0);drawMenu()
 }
 function restart(){
- keys.clear()
+ releaseInputs()
  audio.stop();audio.start(s.track,s.car,rivals)
  audio.mute(s.muted)
  // The effect pool clears when its race clock rolls back.
  initRace()
+ mobile?.ready()
 }
 function resume(){
  pacer.reset()
- mode=frozen;prev=performance.now();keys.clear();audio.pause(false);audio.mute(s.muted);$('overlay').hidden=true
+ mode=frozen;prev=performance.now();releaseInputs();audio.pause(false);audio.mute(s.muted);$('overlay').hidden=true
 }
 function pause(){
- if(match){keys.clear();online.confirmExit();return}
+ if(match){releaseInputs();online.confirmExit();return}
  if(mode==='paused')return resume()
  if(!['race','count','coast'].includes(mode))return
  audio.pause(true)
- frozen=mode;mode='paused';keys.clear();audio.mute(true)
- modal('<h3>'+tr('Tạm dừng')+'</h3><p>'+events[s.track][0]+' · '+format(race.time)+'</p><p>'+tr('W / ↑ ga &nbsp; S / ↓ phanh &nbsp; A D / ← → lái')+'</p><p>'+tr('Space drift · Shift nitro · R cứu xe · C camera')+'</p>',[[tr('Tiếp tục'),resume,'primary'],[tr('Đua lại'),restart],[tr('Về garage'),home]])
+ frozen=mode;mode='paused';releaseInputs();audio.mute(true)
+ modal('<h3>'+tr('Tạm dừng')+'</h3><p>'+events[s.track][0]+' · '+format(race.time)+'</p><p>'+(mobile?tr(touchHelp):tr('W / ↑ ga &nbsp; S / ↓ phanh &nbsp; A D / ← → lái')+'</p><p>'+tr('Space drift · Shift nitro · R cứu xe · C camera'))+'</p>',[[tr('Tiếp tục'),resume,'primary'],[tr('Đua lại'),restart],[tr('Về garage'),home]])
  ui.attachMixer()
 }
 function finish(){
- mode='done';audio.stop();keys.clear()
+ mode='done';audio.stop();releaseInputs()
  showResults(race,[[tr('Chặng tiếp theo'),()=>{s.track=(race.track.id+1)%courses.length;home();start()},'primary'],[tr('Nâng cấp'),()=>{home();ui.shop()}],[tr('Đua lại'),restart],[tr('Về garage'),home]])
 }
 function updateHUD(p){
@@ -371,7 +380,7 @@ function updateHUD(p){
  $('count').textContent=counting?Math.ceil(remaining):race.time<.75?'GO!':''
  if(match)online.standings(race)
  const kills=match?0:showProgress(race,p)
- displaySignal(raceSignal(race,mode,kills))
+ displaySignal(raceSignal(race,mode,kills,mobile?s:null))
 }
 function drawRace(dt,preview){
  const t=race.track,p=race.cars[0],here=t.sample(p.distance,p.offset)
@@ -485,7 +494,7 @@ function frame(now){
  const visualDt=pacer.sample(now,dt,s.fpsLimit===-1?suggestedFPS:s.fpsLimit)
  if(mode==='home'){if(visualDt!==null)drawMenu();return}
  if(mode==='count'){
-  race.rev(dt,keys.has('KeyW')||keys.has('ArrowUp'))
+  race.rev(dt,keys.has('KeyW')||keys.has('ArrowUp')||(mobile?.rev()??false))
   remaining=match?(goAt-performance.now())/1000:remaining-dt
   const beat=Math.max(0,Math.ceil(remaining))
   if(beat<lastBeat){audio.beep(beat);lastBeat=beat}
@@ -495,17 +504,25 @@ function frame(now){
   stream?.tick(dt)
   const held=(...k)=>k.some(x=>keys.has(x))
   const cmd={gas:held('KeyW','ArrowUp'),brake:held('KeyS','ArrowDown'),steer:+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),drift:held('Space'),nitro:held('ShiftLeft','ShiftRight','KeyN')}
+  if(mobile&&!document.hidden&&!$('online').open){
+   const touch=mobile.sample(dt,race.cars[0])
+   cmd.steer||=touch.steer
+   cmd.gas||=touch.gas
+   cmd.brake||=touch.brake
+   cmd.drift||=touch.drift
+   cmd.nitro||=touch.nitro
+  }
   acc+=dt
   // Anchor traffic to the shared start even when a slow frame caps dt.
   if(match)race.trafficOffset=Math.max(0,(performance.now()-goAt)/1000-acc-race.time)
   while(acc>=1/120){race.step(1/120,cmd);acc-=1/120}
   if(race.finished){
    if(match){
-    mode='done';keys.clear()
+    mode='done';releaseInputs()
     audio.finish(race.cars[0].rank,true)
     online.finish();return
    }
-   mode='coast';keys.clear()
+   mode='coast';releaseInputs()
    crossLine(race);audio.finish(race.cars[0].rank)
   }
  }else if(mode==='coast')race.coast(dt)
@@ -514,7 +531,23 @@ function frame(now){
  drawRace(visualDt)
  if(mode==='coast'&&race.coastTime>=3.5)finish()
 }
+function releaseInputs(){
+ keys.clear()
+ mobile?.clear()
+}
+function cycleView(){
+ if(mode!=='race'&&mode!=='count')return
+ camIndex=[3,2,0,1][camIndex]
+ snap=true
+}
+function recoverCar(){
+ if(mode!=='race'||race.cars[0].wreck)return
+ race.respawn()
+ snap=true
+ mobile?.clear()
+}
 function bind(){
+ mobile=mobileControls(s,{save,camera:cycleView,recover:recoverCar,playing:()=>mode==='race'||mode==='count'})
  addEventListener('resize',()=>{
   measuredFPS.clear()
   observeFPS=performanceHint()
@@ -564,15 +597,14 @@ function bind(){
   if(['race','count','coast'].includes(mode)&&!e.repeat&&e.code==='KeyM')ui.toggleMute()
   if(mode!=='race'&&mode!=='count')return
   if(['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault()
-  if(!e.repeat&&e.code==='KeyC'){camIndex=[3,2,0,1][camIndex];snap=true}
-  if(!e.repeat&&e.code==='KeyR'&&mode==='race'&&!race.cars[0].wreck){race.respawn();snap=true}
+  if(!e.repeat&&e.code==='KeyC')cycleView()
+  if(!e.repeat&&e.code==='KeyR')recoverCar()
   keys.add(e.code)
  })
  addEventListener('keyup',e=>keys.delete(e.code))
- addEventListener('blur',()=>{keys.clear();if(!match&&['race','count','coast'].includes(mode))pause()})
- document.querySelectorAll('[data-key]').forEach(b=>{
-  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)}
-  b.onlostpointercapture=()=>keys.delete(b.dataset.key)
+ addEventListener('blur',()=>{releaseInputs();if(!match&&['race','count','coast'].includes(mode))pause()})
+ document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&!match&&['race','count','coast'].includes(mode))pause()
  })
 }
 async function init(){

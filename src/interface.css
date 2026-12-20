@@ -160,6 +160,3 @@
  .settingsColumns>*{padding:10px}
  .settingsHead select,.settingField select{padding-block:6px}
 }
-@media(pointer:coarse) and (orientation:landscape){
- #hud #meter,#hud #radar{bottom:calc(8vw + 5vh)}
-}

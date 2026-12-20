@@ -1,0 +1,136 @@
+#raceTools,#mobileHint,#rotatePhone{display:none}
+.touch-device{
+ --safe-x:max(env(safe-area-inset-left),env(safe-area-inset-right));
+ --safe-y:env(safe-area-inset-top);
+ --safe-b:env(safe-area-inset-bottom);
+ --pad-edge:max(3vw,calc(var(--safe-x) + 10px));
+ --pad-bottom:max(4vh,calc(var(--safe-b) + 9px));
+ --pad-size:clamp(54px,min(9.2vw,20vh),94px);
+ --tool:clamp(38px,10vh,46px);
+ --tool-top:calc(var(--safe-y) + 9px);
+ overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent
+}
+.touch-device body{overscroll-behavior:none}
+.touch-device #home{--edge:max(3.4vw,calc(var(--safe-x) + 9px))}
+.touch-device :is(#overlay,#boot){--margin:max(6vw,var(--pad-edge))}
+.touch-device #overlay{padding:var(--safe-y) var(--safe-x) var(--safe-b)}
+.touch-device #dialog{max-width:100%;max-height:calc(94dvh - var(--safe-y) - var(--safe-b))}
+.touch-device #home header{padding-top:var(--safe-y)}
+.touch-device #home footer{padding-bottom:var(--safe-b)}
+.touch-device #dialog:has(>.mixer){display:grid;gap:9px;align-items:center}
+.touch-device #dialog:has(>.mixer)>*{margin:0}
+.touch-device #dialog:has(>.mixer)>button{min-height:43px}
+@media(orientation:landscape) and (min-width:600px){
+ .touch-device #dialog:has(>.mixer){
+  width:min(740px,96vw);grid-template-columns:1fr 1.26fr;column-gap:18px
+ }
+ .touch-device #dialog>.mixer{grid-column:2;grid-row:1/7;align-self:stretch;padding:12px}
+ .touch-device #dialog:has(>.mixer)>h3{font-size:22px}
+ .touch-device #dialog:has(>.mixer)>p{font-size:12px;line-height:1.35}
+ .touch-device #dialog:has(>.mixer) .volumeLine{font-size:12px;gap:5px}
+ .touch-device #dialog:has(>.mixer) .volumeLine label{width:6em}
+}
+.touch-device #guide{display:none}
+.installHint{margin:0;color:var(--acid);font-size:12px;line-height:1.5}
+.touch-device #hud{touch-action:none}
+.touch-device #hud:not(.coasting) #touch{
+ display:flex;align-items:end;justify-content:space-between;left:var(--pad-edge);right:var(--pad-edge);
+ bottom:var(--pad-bottom);pointer-events:none
+}
+#touch>div{display:flex;align-items:end;gap:clamp(7px,1.4vw,16px)}
+#touch button,#raceTools button,.touch-device #pause{
+ pointer-events:auto;touch-action:none;display:grid;justify-items:center;align-content:center;
+ color:white;background:linear-gradient(145deg,#243c50bc,#06111ecc);border:1px solid #c8edff69;
+ box-shadow:inset 0 1px 1px #fff2,0 4px 12px #00112638;padding:0
+}
+#touch button{
+ width:var(--pad-size);height:var(--pad-size);border-radius:50%;
+ font:italic 850 clamp(9px,1.2vw,12px) var(--display);text-transform:uppercase;gap:2px
+}
+#touch svg{width:44%;height:auto;stroke-width:3;stroke-linejoin:round;pointer-events:none}
+#touch span{pointer-events:none}
+#touch [data-drive=gas] span{font-size:.86em}
+#steering button{border-radius:26% 36%;width:calc(var(--pad-size)*1.06)}
+#steering button+button{border-radius:36% 26%}
+#touch [data-drive=brake]{background:linear-gradient(155deg,#64302eba,#1e0b11c9);border-color:#ff977cbb}
+#touch [data-drive=boost]{background:linear-gradient(155deg,#116e82d9,#041b36dc);border-color:#6adfff;color:#b7f9ff}
+#touch [data-drive=boost] svg{fill:currentColor;stroke-width:1.8}
+#touch button.pressed,#touch.boosting [data-drive=boost],#raceTools [aria-pressed=true]{
+ background:var(--acid);border-color:#d2fff6;color:#002e31;box-shadow:0 0 18px #43efc456
+}
+#touch button.pressed{transform:scale(.95)}
+#touch.sliding [data-drive=brake],#touch [data-drive=brake].pressed{background:#ff673b;color:#170d0c}
+#touch:not(.manual) [data-drive=gas],#touch.tilting #steering,#touch:not(.tilting) #tiltGauge{display:none}
+#touch.tilting #pedals{width:100%}
+/* Extend the thumb targets into the empty lower corners in tilt mode. */
+#touch.tilting:not(.manual) button::after{
+ content:"";position:absolute;bottom:0;width:36%;height:max(100%,38vh)
+}
+#touch.tilting:not(.manual) [data-drive=brake]::after{left:0}
+#touch.tilting:not(.manual) [data-drive=boost]::after{right:0}
+#touch.tilting:not(.manual) button:active,#touch.tilting:not(.manual) button.pressed{transform:none}
+#touch.tilting [data-drive=brake]{margin-right:auto}
+#touch.tilting:not(.manual) button{width:calc(var(--pad-size)*1.27);border-radius:30%}
+#touch.tilting #tiltGauge{
+ position:absolute;width:22%;bottom:9%;left:39%;height:4px;border-radius:4px;
+ background:linear-gradient(to right,#fff5 49%,white 49% 51%,#fff5 51%)
+}
+#tiltGauge i{position:absolute;top:-3px;left:calc(50% + var(--turn,0%) - 6px);width:12px;height:10px;background:var(--acid);border-radius:3px}
+.touch-device #hud:not(.coasting) #raceTools{
+ display:flex;gap:5px;top:var(--tool-top);right:calc(var(--pad-edge) + var(--tool) + 5px)
+}
+#raceTools button,.touch-device #pause{width:var(--tool);height:var(--tool);border-radius:12px}
+#raceTools svg{width:55%;height:55%;min-height:20px;stroke-width:2}
+.touch-device #pause{top:var(--tool-top);right:var(--pad-edge);font-size:18px}
+.touch-device #pos{top:var(--tool-top);left:var(--pad-edge)}
+.touch-device #rank{font-size:clamp(32px,9vh,49px)}
+.touch-device #pos i{font-size:18px}
+.touch-device #clock{top:var(--tool-top)}
+.touch-device #clock strong{font-size:clamp(17px,4.6vh,25px)}
+.touch-device :is(#pos,#clock) small{margin:0;font-size:10px}
+.touch-device #hud :is(#radar,#meter){bottom:calc(var(--pad-bottom) + var(--pad-size) + 8px)}
+.touch-device #radar{left:var(--pad-edge);width:min(19vw,38vh)}
+.touch-device #meter{right:var(--pad-edge);width:min(23vw,46vh)}
+.touch-device #meter[data-hud=compact]{width:min(14vw,26vh)}
+.touch-device #goals{
+ top:calc(var(--tool-top) + var(--tool) + 6px);right:var(--pad-edge);
+ font-size:clamp(9px,2.25vh,12px);min-width:0;line-height:1.42
+}
+.touch-device #hud:not(.coasting) #mobileHint,.touch-device #rotatePhone{
+ display:block;background:linear-gradient(110deg,#081422db,#05101ae0);border:1px solid #9cefd653;
+ padding:7px 11px;border-radius:9px;color:#e8fffa;text-align:center;font-size:clamp(11px,1.42vw,14px);
+ line-height:1.36;left:50%;transform:translateX(-50%);width:max-content;max-width:42%;bottom:calc(var(--pad-bottom) + 18px)
+}
+.touch-device #rotatePhone{display:none}
+@media(orientation:landscape){
+ .touch-device #hud:not(.coasting) #touch.manual:not(.tilting)~#mobileHint{
+  max-width:calc(94% - var(--pad-edge)*2 - var(--pad-size)*5.2);
+  left:calc(50% - var(--pad-size)*.5);padding-inline:5px;font-size:10px
+ }
+}
+@media(orientation:landscape) and (max-height:420px){
+ .touch-device #home{--base:calc(50px + var(--safe-b))}
+ .touch-device #home footer{height:var(--base)}
+ .touch-device #home #quick{max-height:calc(100dvh - var(--bar) - var(--base) - 5px);overflow-y:auto}
+ .touch-device #goals{font-size:9px}
+}
+@media(orientation:landscape) and (max-height:360px){
+ .touch-device #hud #goals{display:none}
+}
+@media(orientation:landscape) and (max-width:710px){
+ .touch-device #clock{left:37%}
+ .touch-device #hud:not(.coasting) #mobileHint{bottom:calc(var(--pad-bottom) + var(--pad-size) + 6px)}
+ .touch-device #hud:not(.coasting) #touch.manual:not(.tilting)~#mobileHint{max-width:45%;left:50%}
+}
+@media(orientation:portrait){
+ .touch-device{--pad-size:min(15.6vw,80px);--tool:clamp(36px,10vw,44px)}
+ .touch-device #home{--bar:calc(84px + var(--safe-y));--base:calc(82px + var(--safe-b))}
+ .touch-device #home #quick{width:calc(100% - var(--edge)*2)}
+ .touch-device #hud:not(.coasting) #raceTools{top:calc(var(--tool-top) + var(--tool) + 12px);right:var(--pad-edge)}
+ .touch-device #goals{top:calc(var(--tool-top) + var(--tool)*2 + 18px)}
+ .touch-device #meter{width:49vw}
+ .touch-device #meter[data-hud=compact]{width:31vw}
+ .touch-device #radar{width:35vw}
+ .touch-device #hud:not(.coasting) #rotatePhone{display:block;top:calc(var(--tool-top) + 78px);bottom:auto;left:var(--pad-edge);transform:none;max-width:36%;color:var(--acid)}
+ .touch-device #hud:not(.coasting) #mobileHint{bottom:calc(var(--pad-bottom) + var(--pad-size) + 34vw);max-width:85%}
+}

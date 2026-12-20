@@ -1,6 +1,17 @@
 // Vietnamese is the source language. Translate UI strings only, never player
 // names, room codes, server data or saved profile fields.
 const english={
+ "Điều khiển":"Steering","Chạm trái / phải":"Tap left / right","Nghiêng máy":"Tilt",
+ "Độ nhạy nghiêng":"Tilt sensitivity","Thấp":"Low","Vừa":"Medium","Cao":"High",
+ "GA TỰ ĐỘNG":"AUTO THROTTLE","NHẤP GA":"TAP THROTTLE",
+ "Ga tự động":"Auto throttle","Toàn màn hình khi đua":"Fullscreen racing",
+ "Chạm Nitro để bật hoặc tắt. Chạm phanh khi cua để drift, giữ để giảm tốc.":"Tap Nitro to toggle. Tap the brake while turning to drift, hold to slow down.",
+ "Không nhận được cảm biến. Dùng nút trái và phải để lái.":"No tilt signal. Use the steering buttons.",
+ "Trong Safari, chọn Chia sẻ → Thêm vào Màn hình chính → Mở dưới dạng ứng dụng web.":"In Safari choose Share → Add to Home Screen → Open as Web App.",
+ "Trình duyệt chưa cho phép toàn màn hình. Hãy xoay ngang máy.":"Fullscreen is unavailable. Rotate your device to landscape.",
+ "Lái bằng cách nghiêng máy":"Tilt steering","Đổi góc nhìn":"Change camera","Toàn màn hình":"Fullscreen",
+ "Lái trái":"Steer left","Lái phải":"Steer right","Phanh và drift":"Brake and drift",
+ "Xoay ngang để đua":"Rotate to landscape","Nghiêng máy để lái":"Tilt to steer","Chạm trái hoặc phải để lái":"Tap left or right to steer",
  "Tủ cúp":"Trophy case",
  "Đồng":"Bronze","Bạc":"Silver","Vàng":"Gold","Bạch kim":"Platinum","Kim cương":"Diamond",
  "Sự nghiệp":"Career","Thử thách":"Challenges","Cấp huy hiệu":"Medal tiers",
@@ -187,6 +198,7 @@ const english={
  "Nhạc nền": "Music",
  "Nguồn âm thanh động cơ": "Engine recording credits",
  "Hiệu ứng": "Effects",
+ "Tắt tiếng":"Mute",
  "Tắt tiếng · M": "Mute · M",
  "Đồ họa": "Graphics",
  "Giới hạn FPS": "FPS limit",
