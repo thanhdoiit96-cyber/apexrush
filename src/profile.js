@@ -40,7 +40,7 @@ const previousParts={engine:[500,950,1550],grip:[400,800,1200],boost:[450,850,14
 
 // Solo races run locally. Check CR accounting even when several offline
 // races and purchases arrive together. The browser still simulates the race.
-export function validProgress(previous,next,importing=false){
+export function validProgress(previous,next,importing=false,migrating=importing){
  let spent=0
  for(const [i,price] of prices.entries()){
   if(previous.owned[i]&&!next.owned[i])return false
@@ -55,17 +55,25 @@ export function validProgress(previous,next,importing=false){
  const races=next.races-previous.races,laps=next.records.laps-previous.records.laps
  const awards=next.awardCredits-previous.awardCredits
  if(races<0||laps<races||laps>3*races||awards<0)return false
+ // A guest import or pending offline save may span both reward schedules.
+ // Once D1 has the snapshot, subsequent revisions cannot extend it.
+ const prior=previous.legacyRewards,legacy=next.legacyRewards
+ const oldRaces=legacy.races-prior.races,oldLaps=legacy.laps-prior.laps,oldAwards=legacy.awardCredits-prior.awardCredits
+ if(!migrating&&(oldRaces||oldLaps||oldAwards))return false
+ if(oldRaces<0||oldRaces>races||oldLaps<oldRaces||oldLaps>3*oldRaces||oldAwards<0||oldAwards>awards)return false
+ const newRaces=races-oldRaces,newLaps=laps-oldLaps
+ if(newLaps<newRaces||newLaps>3*newRaces)return false
  // A garage transaction can unlock medals, but cannot change race history.
  if(!importing&&!races&&(JSON.stringify(previous.records)!==JSON.stringify(next.records)||
     previous.stamps.some((bits,i)=>bits!==next.stamps[i])))return false
  if(!importing&&(next.records.original&~previous.records.original))return false
  if(next.awardCredits){
   const all=achievements(next)
-  if(next.awardCredits!==awardValue(all))return false
+  if(next.awardCredits!==awardValue(all,legacy.awardCredits))return false
   if(achievements(previous).some((a,i)=>a.level>all[i].level))return false
  }
- // Legacy guest saves can include races paid at the old minimum of 150 CR.
- // The server computes the medal entitlement separately from repeatable pay.
+ // Earlier guest saves paid as little as 150 CR per race.
  const earned=next.balance-previous.balance+spent-awards
- return earned>=150*races&&earned<=finishPay(1,laps,2)+maxMissionPay*races
+ return earned>=150*oldRaces+finishPay(6,newLaps,0)&&
+  earned<=2100*oldLaps+2800*oldRaces+finishPay(1,newLaps,2)+maxMissionPay*newRaces
 }

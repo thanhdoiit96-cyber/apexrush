@@ -17,19 +17,19 @@ Mỗi lần về đích, bạn nhận CR theo thứ hạng và số vòng, cộn
 
 | CR mỗi vòng | Hạng 1 | Hạng 2 | Hạng 3 | Hạng 4 | Hạng 5 | Hạng 6 |
 |---|---:|---:|---:|---:|---:|---:|
-| Dễ | 1.500 | 1.150 | 900 | 700 | 550 | 450 |
-| Tiêu chuẩn | 1.800 | 1.380 | 1.080 | 840 | 660 | 540 |
-| Khó | 2.100 | 1.610 | 1.260 | 980 | 770 | 630 |
+| Dễ | 1.200 | 920 | 720 | 560 | 440 | 360 |
+| Tiêu chuẩn | 1.440 | 1.104 | 864 | 672 | 528 | 432 |
+| Khó | 1.680 | 1.288 | 1.008 | 784 | 616 | 504 |
 
-Nhiệm vụ thứ hạng trả 500, 650 hoặc 800 CR tùy mục tiêu Top 3, Top 2 hoặc về nhất. Drift và thời gian bay trả 400 CR mỗi mục tiêu. Phá xe trả 600 hoặc 1.200 CR tùy yêu cầu một hay hai xe. Thắng hai vòng Tiêu chuẩn ở chặng đầu và đạt cả bốn nhiệm vụ sẽ nhận 5.500 CR trước thưởng huy hiệu và danh hiệu.
+Nhiệm vụ thứ hạng trả 400, 520 hoặc 640 CR tùy mục tiêu Top 3, Top 2 hoặc về nhất. Drift và thời gian bay trả 320 CR mỗi mục tiêu. Phá xe trả 480 hoặc 960 CR tùy yêu cầu một hay hai xe. Thắng hai vòng Tiêu chuẩn ở chặng đầu và đạt cả bốn nhiệm vụ sẽ nhận 4.400 CR trước thưởng huy hiệu và danh hiệu.
 
 ### Thưởng một lần
 
 | Bậc huy hiệu | Đồng | Bạc | Vàng | Bạch kim | Kim cương |
 |---|---:|---:|---:|---:|---:|
-| Thưởng mỗi bậc (CR) | 1.200 | 2.500 | 5.000 | 9.000 | 15.000 |
+| Thưởng mỗi bậc (CR) | 960 | 2.000 | 4.000 | 7.200 | 12.000 |
 
-Mở **Tủ cúp → Danh hiệu** để xem danh hiệu hiện tại và sáu mốc thưởng. Khi đạt tổng cộng 5, 15, 30, 60, 90 và 120 huy hiệu, bạn lần lượt nhận thêm 3.000, 6.000, 12.000, 20.000, 35.000 và 60.000 CR.
+Mở **Tủ cúp → Danh hiệu** để xem danh hiệu hiện tại và sáu mốc thưởng. Khi đạt tổng cộng 5, 15, 30, 60, 90 và 120 huy hiệu, bạn lần lượt nhận thêm 2.400, 4.800, 9.600, 16.000, 28.000 và 48.000 CR.
 
 Game tự cộng tiền cho tất cả các mốc vừa đạt khi bạn về đích đua đơn, mua xe hoặc nâng cấp. Phần thưởng của các mốc cũ chưa nhận cũng được cộng vào lần đầu bạn thực hiện một trong các thao tác này. Khi mua hàng, số dư ban đầu phải đủ trả giá niêm yết.
 

@@ -2,11 +2,11 @@ import {tr,locale} from './i18n.js'
 
 export const shelfSize=12
 export const metals=['Đồng','Bạc','Vàng','Bạch kim','Kim cương']
-const medalPay=[1200,2500,5000,9000,15000]
+const medalPay=[960,2000,4000,7200,12000]
 const titles=[
- [5,'Tay lái triển vọng',3000],[15,'Tay đua chuyên nghiệp',6000],
- [30,'Ngôi sao đường đua',12000],[60,'Bậc thầy tốc độ',20000],
- [90,'Nhà vô địch thế giới',35000],[120,'Biểu tượng Apex',60000]
+ [5,'Tay lái triển vọng',2400],[15,'Tay đua chuyên nghiệp',4800],
+ [30,'Ngôi sao đường đua',9600],[60,'Bậc thầy tốc độ',16000],
+ [90,'Nhà vô địch thế giới',28000],[120,'Biểu tượng Apex',48000]
 ]
 export const finishes=['#f0a276','#d0ddeb','#ffd063','#75f2cf','#82cbff']
 export const medalCount=all=>all.reduce((sum,a)=>sum+a.level,0)
@@ -107,16 +107,17 @@ export function driverTitles(all){
   description:text('Đạt '+target+' huy hiệu','Earn '+target+' medals')}))
 }
 const sumPay=list=>list.reduce((sum,a)=>sum+a.pay,0)
-export function awardValue(all){
- return sumPay(all.flatMap(a=>a.tiers.slice(0,a.level)))+sumPay(driverTitles(all).filter(t=>t.earned))
+export function awardValue(all,legacyPaid=0){
+ // Keep the extra 20% already paid at the former rate in lifetime earnings.
+ return legacyPaid/5+sumPay(all.flatMap(a=>a.tiers.slice(0,a.level)))+sumPay(driverTitles(all).filter(t=>t.earned))
 }
 
 // Old saves already have medals. Pay their outstanding value once, without
 // replaying all of their unlock animations on the next finish or purchase.
-export function awardPayout(before,after,paid){
+export function awardPayout(before,after,bank){
  const earned=newAwards(before,after)
  const previous=medalCount(before)
  earned.push(...driverTitles(after).filter(t=>t.earned&&t.target>previous))
- const total=Math.max(0,awardValue(after)-paid)
+ const total=Math.max(0,awardValue(after,bank.legacyRewards.awardCredits)-bank.awardCredits)
  return {earned,total,backpay:Math.max(0,total-sumPay(earned))}
 }

@@ -10,7 +10,7 @@ async function saved(db,id){
  return row?{profile:JSON.parse(row.data),revision:row.revision}:{revision:0}
 }
 
-const referralBonus=1500
+const referralBonus=1200
 const maxRewards=10
 async function invitations(db,id){
  await db.prepare('INSERT INTO invite_codes(owner,code) VALUES(?,?) ON CONFLICT(owner) DO NOTHING')
@@ -128,7 +128,7 @@ async function handle(request,env,headers,origin){
   // Expand older saves to the current garage before comparing upgrades.
   const previous=profile(old.profile).career
   // The first import may include pre-lock upgrades bought on a guest save.
-  if(!validProgress(previous,next.career,!old.revision))return fail('fields')
+  if(!validProgress(previous,next.career,!old.revision,!old.profile?.career?.legacyRewards))return fail('fields')
   const data=JSON.stringify(next),now=Date.now()
   const write=old.revision
    ?env.DB.prepare('UPDATE player_profiles SET data=?,updated_at=?,revision=revision+1 WHERE user_id=? AND revision=?').bind(data,now,user.id,old.revision)

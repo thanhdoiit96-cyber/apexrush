@@ -42,7 +42,7 @@ export function honorsButton(button,bank){
 }
 export function showAwards(dialog,bank){
  const all=achievements(bank),titles=driverTitles(all)
- const unlocked=titles.filter(t=>t.earned),pending=awardValue(all)-bank.awardCredits
+ const unlocked=titles.filter(t=>t.earned),pending=awardValue(all,bank.legacyRewards.awardCredits)-bank.awardCredits
  dialog.innerHTML='<div class="awardHead"><div><small>APEX RUSH　/　'+tr('Tủ cúp')+'</small><h3 id="awardTitle">'+tr('Thành tựu')+'</h3></div>'+
   '<div class="awardCount">'+icon('cup')+medalCount(all)+' / '+medalTotal(all)+'</div><button aria-label="'+tr('Đóng')+'">×</button></div>'+
   '<div class="shelves">'+['Sự nghiệp','Thử thách'].map((title,i)=>{

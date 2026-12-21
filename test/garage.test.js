@@ -44,7 +44,7 @@ test('stock ratings leave space for all upgrades and each purchase matches the r
     const before=structuredClone(bank)
     assert.ok(purchase(bank,i,key))
     // The fifth and ninth levels unlock Tool and Motor bronze respectively.
-    const bonus=level===2&&key==='grip'||level===3&&key==='boost'?1200:0
+    const bonus=level===2&&key==='grip'||level===3&&key==='boost'?960:0
     assert.equal(bank.awardCredits-before.awardCredits,bonus)
     assert.equal(before.balance-bank.balance+bonus,part.prices[level-1])
     assert.ok(validProgress(before,bank))

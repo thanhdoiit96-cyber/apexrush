@@ -46,6 +46,11 @@ export function career(raw={}){
    Object.keys(parts).map(k=>[k,int(raw?.upgrades?.[i]?.[k],3)])))
  }
  bank.records=records(raw?.records,bank)
+ // Freeze pre-cut progress on first load. Old CR stay in the wallet and
+ // only these races can use the former payout ceiling when syncing.
+ const prior=raw?.legacyRewards??{races:bank.races,laps:bank.records.laps,awardCredits:bank.awardCredits}
+ bank.legacyRewards={races:int(prior.races,bank.races),laps:int(prior.laps,bank.records.laps),
+  awardCredits:int(prior.awardCredits,bank.awardCredits)}
  return bank
 }
 
@@ -116,7 +121,7 @@ export function offer(profile,car,key){
   next.upgrades=profile.upgrades.slice()
   next.upgrades[car]={...profile.upgrades[car],[key]:level}
  }
- const rewards=awardPayout(achievements(profile),achievements(next),profile.awardCredits)
+ const rewards=awardPayout(achievements(profile),achievements(next),profile)
  return {cost,level,rewards}
 }
 export function purchase(profile,car,key){
@@ -135,7 +140,7 @@ const goals=[
  [2,3.5,1.3,1],[2,4.5,1.4,1],[1,3,1.6,1]
 ]
 export const courseCount=goals.length
-const perLap=[1500,1150,900,700,550,450]
+const perLap=[1200,920,720,560,440,360]
 export const difficultyBonus=[0,20,40]
 export function finishPay(rank,laps,difficulty=1){
  return perLap[rank-1]*laps*(100+difficultyBonus[difficulty])/100
@@ -147,10 +152,10 @@ export function missions(track,p={}){
   title,tag,value:seconds(n),target:seconds(goal),pay,ok:n+1e-8>=goal
  })
  return [
-  {title:tr('Về đích'),tag:tr('Đích'),value:p.rank?'#'+p.rank:'–',target:rank===1?tr('Hạng nhất'):'Top '+rank,pay:500+(3-rank)*150,ok:p.rank>0&&p.rank<=rank},
-  timer(tr('Drift tích lũy'),'Drift',p.totalDrift||0,drift,400),
-  timer(tr('Thời gian bay'),tr('Bay'),p.totalAir||0,air,400),
-  {title:tr('Phá xe đối thủ'),tag:tr('Phá xe'),value:String(p.kills||0),target:carCount(kills),pay:600*kills,ok:p.kills>=kills}
+  {title:tr('Về đích'),tag:tr('Đích'),value:p.rank?'#'+p.rank:'–',target:rank===1?tr('Hạng nhất'):'Top '+rank,pay:400+(3-rank)*120,ok:p.rank>0&&p.rank<=rank},
+  timer(tr('Drift tích lũy'),'Drift',p.totalDrift||0,drift,320),
+  timer(tr('Thời gian bay'),tr('Bay'),p.totalAir||0,air,320),
+  {title:tr('Phá xe đối thủ'),tag:tr('Phá xe'),value:String(p.kills||0),target:carCount(kills),pay:480*kills,ok:p.kills>=kills}
  ]
 }
 export const maxMissionPay=Math.max(...goals.map((_,id)=>missions(id).reduce((sum,g)=>sum+g.pay,0)))
@@ -170,7 +175,7 @@ export function settle(profile,race){
  profile.stamps[id]|=mask
  profile.races++
  recordFinish(profile,race,p,mask)
- const rewards=awardPayout(before,achievements(profile),profile.awardCredits)
+ const rewards=awardPayout(before,achievements(profile),profile)
  const total=base+bonus+rewards.total
  profile.awardCredits+=rewards.total
  profile.balance+=total

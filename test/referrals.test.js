@@ -16,10 +16,11 @@ test('invites qualify after sync, only pay the correct profile once and preserve
  }
  const signup=(name,invite)=>api(null,'signup',{email:name+'@example.invalid',password:'test-invite',invite})
  const save=(u,revision,races,balance=races*500)=>api(u.token,'saveProfile',{
-  owner:u.user.id,revision,profile:profile({career:{races,balance}})
+  owner:u.user.id,revision,profile:profile({career:{...profile().career,races,balance}})
  })
  const a=await signup('pilot')
  const {code,bonus}=await api(a.token,'invites')
+ assert.equal(bonus,1200)
  assert.match(code,/^[0-9a-f]{20}$/)
  assert.equal((await api(a.token,'invites')).code,code)
  assert.equal((await signup('pilot',code)).error,'user_already_exists')
