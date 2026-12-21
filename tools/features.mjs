@@ -30,7 +30,7 @@ try{
  assert.equal(await p.evaluate(()=>qa.canopy),false);await snap('engine')
  await p.click('#inspect');assert.equal(await p.evaluate(()=>qa.canopy),true)
  await choose(0)
- await p.click('#settings');await p.selectOption('#crackedGlass','0');await p.click('#dialog .primary')
+  await p.click('#settings');await p.click('#tab-graphics');await p.selectOption('#crackedGlass','0');await p.click('#dialog .primary')
  await p.reload();await wait('home')
  assert.equal(await p.evaluate(()=>qa.settings.crackedGlass),0)
  await p.evaluate(()=>qa.settings.crackedGlass=1)

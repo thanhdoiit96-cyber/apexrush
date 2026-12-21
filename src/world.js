@@ -62,7 +62,7 @@ function waterfall(atlas,side){
  * Group all static props by shared mesh and material. Far silhouettes stay
  * resident. The packed near-detail instance buffers slide with the player.
  */
-export function createWorld(scene,track,quality=1) {
+export function createWorld(scene,track,quality=1,ultra=false) {
   const {id,length,width}=track
   track.audioSites=[]
   const group=new T.Group()
@@ -70,16 +70,17 @@ export function createWorld(scene,track,quality=1) {
   let seed=6918197+id*111
   function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
   const pick=a=>a[Math.floor(rnd()*a.length)]
-  const groundMap=terrain(group,track,quality,rnd)
+  const groundMap=terrain(group,track,quality,rnd,ultra)
   const batches=new Map(), animated=[]
-  const cube=new T.BoxGeometry(), pole=new T.CylinderGeometry(.5,.5,1,10)
-  const cone=new T.CylinderGeometry(.04,.5,1,10)
-  const drum=new T.CylinderGeometry(.455,.5,1,9)
-  const globe=new T.SphereGeometry(.5,12,8)
+  const cube=new T.BoxGeometry(), pole=new T.CylinderGeometry(.5,.5,1,ultra?5:10)
+  const cone=new T.CylinderGeometry(.04,.5,1,ultra?5:10)
+  const drum=new T.CylinderGeometry(.455,.5,1,ultra?6:9)
+  const globe=new T.SphereGeometry(.5,ultra?6:12,ultra?4:8)
   const cliffs=[1,2,6,7,8,9,10].includes(id)?geology(id,quality,groundMap.atlas):null
-  const ring=new T.TorusGeometry(.5,.032,6,36)
+  const ring=new T.TorusGeometry(.5,.032,ultra?3:6,ultra?16:36)
   const fern=new T.IcosahedronGeometry(.5,0)
-  const basic=weathered(groundMap.atlas,false,quality),steel=weathered(groundMap.atlas,true,quality),light=flat(0xffffff)
+  const basic=ultra?new T.MeshLambertMaterial():weathered(groundMap.atlas,false,quality)
+  const steel=ultra?basic:weathered(groundMap.atlas,true,quality),light=flat(0xffffff)
   const glass=solid(0x9eb5cf,.19,.57)
   const wall=[0,3,4,5,6].includes(id)?facade(id,rnd):null
   const highrise=id===6?facade(5,rnd):wall
@@ -426,7 +427,7 @@ export function createWorld(scene,track,quality=1) {
     groundMap.contact(base,h*(pine?.37:.51),.46)
     const lean=(rnd()-.5)*h*.28
     const broad=!pine&&(id===10&&d>5550||id===9||id===3||id!==5&&Math.sin(d*1.76+s)>.07)
-    if(id===7&&pine&&dist>[23,32,46][quality]){
+    if(id===7&&pine&&dist>(ultra?14:[23,32,46][quality])){
       // The outer stand needs a full silhouette but not 74 folded boughs
       // per tree. Keep the same random sequence for subsequent landmarks.
       const span=h*(.96+rnd()*.41)
@@ -858,7 +859,7 @@ export function createWorld(scene,track,quality=1) {
         const plaza=id===7&&d>86&&d<340
         const offset=plaza?111+rand()*49:56+rand()*88
         const density=.63+.26*Math.sin(d*.037+s)+.23*Math.cos(d*.011)
-        for(let k=0;k<Math.floor(density*[9,16,25][quality]);k++){
+        for(let k=0;k<Math.floor(density*(ultra?4:[9,16,25][quality]));k++){
           frame(d+rand()*37,s*(offset+(rand()-.5)*48))
           if(!clear(3))continue
           const {x,z}=base,y=groundMap.ground(x,z)
@@ -1052,9 +1053,11 @@ export function createWorld(scene,track,quality=1) {
     const pine=b.shape===fir?.geometry
     const detail=b.shape===kit?.herb?.geometry||b.shape===kit?.scree?.geometry
     const local=pine||id===9&&b.material===cliffs?.surfaces||b.material.userData.blossom||b.shape===kit?.trunk?.geometry||b.shape===kit?.crown?.geometry
-    const range=detail?[130,170,238][quality]:pine?[200,250,327][quality]:[200,325,460][quality]
-    const {mesh,update}=routeInstances(group,b.shape,b.material,b.items,length,range,detail?32:local?66:120,
-      detail||pine?range:[480,680,840][quality],local&&quality>0)
+    // Keep distant landmarks longer than foliage and roadside detail.
+    const range=detail?(ultra?68:[130,170,238][quality]):ultra?135:pine?[200,250,327][quality]:[200,325,460][quality]
+    const behind=detail?32:ultra?48:local?66:120
+    const far=detail||pine?range:ultra?340:[480,680,840][quality]
+    const {mesh,update}=routeInstances(group,b.shape,b.material,b.items,length,range,behind,far,local&&quality>0)
     b.update=update
     mesh.name='Scenery instances'
     if(b.shape===cube||b.shape===pole||b.shape===cone||b.material===cliffs?.surfaces||

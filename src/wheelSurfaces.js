@@ -1,5 +1,28 @@
 import * as T from 'three'
 
+// A single shared geometry per race for rivals below High. The hub
+// still supplies steering, camber and spin. Scale along the axle separately
+// so staggered tyres retain their real width and rolling radius.
+export function compactWheels(){
+ const profile=[[0,-.4],[.94,-.47],[1,-.35],[1,.35],[.94,.49],[.77,.5],[.70,.5],[.67,.35],[.18,.35],[.15,.5],[0,.5]]
+ const geo=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),20)
+ const rgb=[],rubber=new T.Color(0x14161a),rim=new T.Color(0x8e97a1),disc=new T.Color(0x292c32)
+ for(let i=0;i<geo.attributes.position.count;i++){
+  const row=i%profile.length,spoke=Math.floor(i/profile.length)%4===0
+  const c=row<5?rubber:!spoke&&(row===7||row===8)?disc:rim
+  rgb.push(c.r,c.g,c.b)
+ }
+ geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+ const material=new T.MeshLambertMaterial({vertexColors:true})
+ return (spin,side,radius,width)=>{
+  const wheel=new T.Mesh(geo,material)
+  wheel.name='Compact wheel'
+  wheel.rotation.z=-side*Math.PI/2
+  wheel.scale.set(radius,width,radius)
+  spin.add(wheel)
+ }
+}
+
 // Planar projection along the axle keeps the machining rings concentric even
 // on imported wheels with different UV layouts and front/rear diameters.
 function radialUV(geometry,radius,side){

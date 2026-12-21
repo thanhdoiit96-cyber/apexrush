@@ -198,7 +198,7 @@ export function lights(scene,id,quality,gpu,track){
   const sunlight=1-cover*clouds.shadow
   sun.target.position.copy(s.pos);sun.position.copy(s.pos).addScaledVector(bearing,84)
   // The moving grid camera shares a static world-space shadow until launch.
-  const hold=id===0&&countdown
+  const hold=countdown
   sun.shadow.needsUpdate=sun.castShadow&&!(held&&hold)
   held=hold
   const player=vehicles[0],body=player.group

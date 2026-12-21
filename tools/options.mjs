@@ -21,8 +21,13 @@ try{
  }
  for(const q of [0,2]){
   await p.click('#settings')
+  await p.click('#tab-audio')
   await p.check('#sound')
-  for(const key of ['quality','difficulty','laps'])await p.selectOption('#'+key,String(key==='laps'?2:q))
+  await p.click('#tab-graphics')
+  await p.selectOption('#quality',String(q))
+  await p.click('#tab-game')
+  await p.selectOption('#difficulty',String(q))
+  await p.selectOption('#laps','2')
   await p.locator('#dialog .primary').click()
   await p.click('[data-tab="2"]')
   await p.click('[data-map="'+(q===0?4:7)+'"]')

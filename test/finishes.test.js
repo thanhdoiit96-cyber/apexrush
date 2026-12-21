@@ -6,11 +6,37 @@ import {rearPower} from '../src/tailLights.js'
 import {cars,createCar} from '../src/cars.js'
 import {prepareCar} from '../src/fleet.js'
 import {carReflections} from '../src/carReflections.js'
+import {compactWheels} from '../src/wheelSurfaces.js'
 
 async function asset(path){
  const bytes=await readFile(new URL('../public'+path,import.meta.url))
  return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)
 }
+
+test('Ultra Low shares rival wheel geometry without changing contact, steering or spin',async()=>{
+ const wheel=compactWheels(),spec=cars[16]
+ await prepareCar(spec,true,asset)
+ const normal=createCar(16,{},true,0)
+ const light=createCar(16,{},true,0,wheel)
+ const state={speed:32,steer:.4,brake:true,slip:.1}
+ for(const v of [normal,light])v.update(1/60,state)
+ const shapes=new Set()
+ assert.equal(light.contactPatches.length,4)
+ for(const [i,{hub,front}] of light.contactPatches.entries()){
+  const reference=normal.contactPatches[i].hub
+  assert.ok(hub.position.equals(reference.position))
+  assert.ok(hub.quaternion.equals(reference.quaternion))
+  assert.equal(hub.children.length,1)
+  const [spin]=hub.children
+  assert.equal(spin.rotation.x,reference.children[0].rotation.x)
+  assert.equal(spin.children.length,1)
+  const [mesh]=spin.children,[width,radius]=spec.tires[front?0:1]
+  assert.deepEqual(mesh.scale.toArray(),[radius,width,radius])
+  shapes.add(mesh.geometry)
+ }
+ assert.equal(shapes.size,1)
+ assert.equal(normal.root.getObjectByName('Compact wheel'),undefined)
+})
 
 test('slot 17 transfers paint and lines up the GT3 centre exhaust and rear lamps at both detail levels',async()=>{
  const spec=cars[16]

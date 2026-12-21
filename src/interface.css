@@ -39,12 +39,62 @@
 #dialog .primary:focus-visible{outline:none}
 
 /* Settings use the actual instruments, frozen at the same telemetry sample. */
-#dialog:has(.settingsBody){width:min(770px,94vw);max-height:94dvh;padding:0;display:flex;flex-direction:column;overflow:hidden}
-.settingsBody{padding:var(--inset) var(--inset) 0;min-height:0;overflow:auto;scrollbar-width:thin;touch-action:pan-y}
-.settingsHead,.settingsColumns,.shortcuts,.hudChoices>div,.settingsHead label,.settingField{display:flex;align-items:center;gap:12px}
-.settingsHead{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:16px}
+#dialog:has(.settingsBody){width:min(740px,95vw);max-height:94dvh;padding:var(--inset);display:flex;flex-direction:column;overflow:hidden}
+.settingsBody{height:clamp(310px,46vh,370px);min-height:0;padding:4px;overflow:auto;scrollbar-width:thin;touch-action:pan-y}
+.settingsHead,.hudChoices>div,.settingsHead label,.settingField,.keyHead,.settingsActions,.settingsTabs button{display:flex;align-items:center;gap:12px}
+.settingsHead,.keyHead,.settingsActions{justify-content:space-between}
+.settingsHead{padding:0 3px 16px}
+.settingsTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;background:var(--well);border-radius:11px;margin-bottom:14px}
+.settingsTabs button{justify-content:center;gap:8px;min-width:0;margin:0;font-size:14px;color:var(--muted);font-weight:700}
+.settingsTabs svg{width:21px;stroke-linejoin:round}
+.settingsTabs [aria-selected=true]{background:#58f3cc1c;color:var(--acid);box-shadow:inset 0 0 0 1px #58f3cc54}
+.settingsTabs button:hover{color:white}
+.settingsHead,.settingsTabs,.settingsActions{flex:none}
+.settingsActions{border-top:1px solid var(--line);padding-top:14px;margin-top:10px}
+.settingsActions button,.keyHead button{margin:0;font-size:13px;width:auto;min-width:0;font-weight:700}
+.settingsActions .primary{font-size:16px;padding:0 2em;min-height:45px}
+#resetSettings{margin-right:auto;color:var(--muted)}
+#cancelSettings,#resetKeys{padding:0 18px;background:var(--raised);border:1px solid var(--line)}
+#resetSettings:hover,#resetKeys:hover{color:var(--acid)}
+.settingsBody p{margin:8px 0 14px;font-size:13px;line-height:1.5;color:var(--muted)}
+.keyHead b,.graphicsDevice{font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.graphicsDevice{display:inline-block;margin-top:14px;color:var(--acid)}
+#keyList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px}
+#keyList>div{display:flex;align-items:center;gap:5px;min-height:38px;border-bottom:1px solid var(--line);padding-bottom:6px;font-size:13px}
+#keyList span{margin-right:auto}
+#keyList button,#keyList kbd{min-width:46px;min-height:33px;margin:0;width:auto;background:var(--well);border:1px solid #afcbe44a;border-bottom-width:3px;font:700 13px var(--ui);border-radius:7px;display:grid;place-items:center;padding:4px 8px}
+#keyList button[aria-pressed=true]{color:#071519;background:var(--acid)}
+#keyList kbd{opacity:.65}
+#resetKeys{min-height:34px}
+#panel-graphics .raceFields{gap:18px}
+#panel-graphics p{margin:-10px 0 0}
+#panel-audio .mixer{gap:12px}
+@media(max-width:650px){
+ .settingsTabs button{flex-direction:column;gap:1px;font-size:clamp(10px,2.75vw,13px);padding:4px 0}
+ .settingsTabs svg{height:19px}
+ #keyList{grid-template-columns:1fr}
+ #keyList button{min-height:38px}
+ .settingsActions{gap:5px}
+ .settingsActions button,#cancelSettings{font-size:12px;padding:0 8px}
+ .settingsActions .primary{font-size:14px;min-width:30%;padding:0 7px}
+ #resetSettings{text-align:left;padding-left:0}
+ .settingsBody{height:min(54dvh,480px)}
+}
+@media(max-height:520px){
+ #dialog:has(.settingsBody){padding:9px 14px}
+ .settingsHead small,.settingsHead label>span{display:none!important}
+ .settingsTabs{margin-bottom:6px}
+ .settingsTabs button{min-height:33px;flex-direction:row}
+ .settingsTabs svg{display:none}
+ .settingsActions{padding-top:6px;margin-top:4px}
+ .settingsActions button,.settingsActions .primary{min-height:36px}
+}
+@media(max-height:520px) and (min-width:650px){
+ #panel-game .raceFields{display:grid;grid-template-columns:1fr 1fr;padding:8px}
+ #panel-game .settingField:last-child:nth-child(3){grid-column:span 2}
+}
 .settingsHead h3{font-size:clamp(24px,2.25vw,35px);margin:0 0 5px}
-.settingsHead small,.shortcuts{font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;white-space:normal;font-weight:600}
+.settingsHead small{font-size:12px;color:var(--muted);text-transform:none;letter-spacing:0;white-space:normal;font-weight:600}
 .settingsHead label,.settingField{font-size:13px;color:#d9e6ef;justify-content:space-between}
 .settingsHead select,.settingField select{background:var(--well);border:1px solid #b5daff42;border-radius:7px;min-width:130px;color:white;font-size:13px;padding:8px 10px}
 .settingsHead select{color:var(--acid)}
@@ -60,12 +110,11 @@
 .instrumentSample svg{stroke:none;fill:initial;width:100%;height:100%;min-height:0;max-width:90%}
 .instrumentSample text{stroke:none}
 .instrumentSample :is([id$="-speed"],[id$="-gear"]){font-family:var(--display);font-weight:800}
-.settingsColumns{align-items:stretch}
-.settingsColumns>*{flex:1;min-width:0;background:#081522a3;border:1px solid var(--line);border-radius:10px;padding:12px 16px}
 .raceFields,.mixer{display:flex;flex-direction:column;justify-content:space-between;gap:7px}
+.settingsBody .raceFields,.settingsBody .mixer{padding:14px;background:#081522a3;border:1px solid var(--line);border-radius:10px;gap:12px}
 .settingField select{width:51%;min-width:0}
 #fpsHint{display:block;color:var(--acid);font-size:11px;line-height:1.3;font-weight:600;margin-top:4px;text-align:right}
-.settingsColumns .volumeLine{font-size:13px;gap:9px;min-height:30px}
+.settingsBody .volumeLine{font-size:13px;gap:9px;min-height:30px}
 .volumeLine label{width:7.6em}
 .mixerTitle{margin:0 0 4px}
 .audioCredit{font-size:11px;align-self:flex-start}
@@ -79,10 +128,7 @@
  .songPicker select{grid-column:1/-1}
  .songPicker a{grid-row:3;justify-self:start;align-self:center}
 }
-.shortcuts{padding:15px 0;flex-wrap:wrap;justify-content:space-between;gap:6px 10px;font-size:11px;line-height:1.5}
-.shortcuts b{color:var(--acid)}
-#dialog:has(.settingsBody)>.primary{width:auto;box-shadow:0 -8px 0 #091521;position:relative;flex:none;min-height:46px;margin:0 var(--inset) var(--inset);font-size:17px}
-#guide{background:#06111fbc;color:#e8f4ff;padding:.55em 1em;border-radius:6px}
+#guide{background:#06111fbc;color:#e8f4ff;padding:.55em 1em;border-radius:6px;white-space:normal;max-width:55vw;line-height:1.6}
 @media(min-width:851px) and (max-width:1160px){#guide{white-space:normal;width:40vw;line-height:1.6;bottom:0}}
 #meter[data-hud="compact"]{width:clamp(175px,min(19vw,31vh),400px)}
 #meter[data-hud="digital"]{width:clamp(238px,min(26vw,48vh),520px)}
@@ -114,13 +160,11 @@
  .settingsHead label{align-items:flex-start;flex-direction:column;gap:4px;font-size:11px}
  .settingsHead select{min-width:0;width:114px}
  .settingsHead small{display:block;font-size:10px;line-height:1.55;text-wrap:balance}
- .settingsColumns{flex-direction:column}
- .settingsColumns>*{padding:10px 12px}
+ .settingsBody .raceFields,.settingsBody .mixer{padding:10px}
  .instrumentOption{font-size:clamp(9px,2.6vw,13px);padding:6px 2px;gap:2px}
  .instrumentOption input{top:5px;right:5px;width:12px;height:12px}
  .instrumentSample{height:clamp(60px,17vw,88px);margin-top:9px}
  .hudChoices>div{gap:6px}
- .shortcuts{justify-content:flex-start}
  .settingField select{width:55%}
 }
 @media(orientation:portrait),(max-width:690px){
@@ -156,7 +200,5 @@
  .hudChoices legend{margin-bottom:6px}
  .instrumentOption{padding:6px;gap:3px}
  .instrumentSample{height:clamp(58px,16vh,84px)}
- #dialog:has(.settingsBody)>.primary{min-height:38px;margin-block:8px}
- .settingsColumns>*{padding:10px}
  .settingsHead select,.settingField select{padding-block:6px}
 }

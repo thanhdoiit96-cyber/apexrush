@@ -174,7 +174,7 @@ function nearest(node,x,z,best){
 }
 
 
-export function terrain(scene,track,q,rng){
+export function terrain(scene,track,q,rng,ultra=false){
   const {id,length,width}=track,box=new T.Box3(),sea=[2,3,6,9,10].includes(id),rice=id===8||id===9
   const points=[]
   for(let d=0;d<length;d+=4){
@@ -376,7 +376,8 @@ export function terrain(scene,track,q,rng){
   }
   // Neighbouring tiles share identical height samples and border normals.
   // Frustum and fog culling no longer draw the entire city in each reflection.
-  const land=landMaterial(q,id,atlas,false,clock,waterLine),tiles=[]
+  // Reuse the terrain's baked slope, colour and occlusion at low resolution.
+  const land=ultra?new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}):landMaterial(q,id,atlas,false,clock,waterLine),tiles=[]
   const contact=groundContact(land,q,x0,z0,cell*(nx-1),cell*(nz-1))
   const terraces=rice&&riceTerraces(id,heights,col,fields,x0,z0,nx,cell)
   const harvest=rice&&q>0?riceHeads(id):null
@@ -431,7 +432,7 @@ export function terrain(scene,track,q,rng){
   let mountains
   if([1,2,4,5,6,7,8,9,10].includes(id)){
     const verts=[],rgb=[],indices=[]
-    const n=[324,576,864][q],sub=[12,22,34][q]
+    const n=ultra?192:[324,576,864][q],sub=ultra?8:[12,22,34][q]
     const h=[0,122,185,0,61,48,106,137,167,222,112][id],ice=id===2
     const shade=new T.Color(ice?0x516171:0x8498ab)
     for(let i=0;i<=n;i++){
@@ -462,14 +463,14 @@ export function terrain(scene,track,q,rng){
         if(j&&i)indices.push(k-sub-2,k-1,k,k-sub-2,k,k-sub-1)
       }
     }
-    mountains=make(scene,verts,rgb,indices,landMaterial(q,id,atlas,true))
+    mountains=make(scene,verts,rgb,indices,ultra?land:landMaterial(q,id,atlas,true))
     mountains.layers.enable(2)
     mountains.receiveShadow=false
   }
   return {ground,contact,waterLine,atlas,riverX:id===9?riverX:null,update(t,camera){
     for(const {tile,grain,x,z} of tiles){
       const dist2=(x-camera.position.x)**2+(z-camera.position.z)**2
-      tile.visible=dist2<([780,1040,1340][q])**2
+      tile.visible=dist2<(ultra?600:[780,1040,1340][q])**2
       if(grain)grain.visible=dist2<(q===2?410:310)**2
     }
     if(mountains){

@@ -2,10 +2,27 @@
 export const fpsLimits=[-1,30,45,60,90,120,144,0]
 export const fpsSetting=value=>fpsLimits.includes(value)?value:-1
 
+// Existing saves use 0, 1 and 2. Only pass non-negative detail indices
+// to the renderers, where 0 disables the expensive passes.
+export const ultraLow=-1
+export const qualitySetting=value=>[ultraLow,0,1,2].includes(value)?value:1
+export const detailLevel=quality=>Math.max(0,quality)
+
+// Seed the existing adaptive presets with the cost of two warmed chase
+// frames. Ignore an isolated stall and leave headroom for moving traffic.
+export function gridScale(quality,cap,samples){
+ const budget=1000/Math.min(60,cap||60)
+ const ms=Math.min(...samples)
+ if(ms<=budget*1.12)return 1
+ const floor=quality===2?.84:.76
+ return Math.max(floor,Math.round(100*Math.sqrt(budget/ms))/100)
+}
+
 // Use the same render target dimensions as the race, not CSS resolution
 // alone. Browsers may omit deviceMemory or round hardwareConcurrency.
 export function pixelRatio(quality,width,dpr,height=0){
  // Limit bandwidth on high-DPI phones and integrated GPUs, including portrait.
+ if(quality===ultraLow)return Math.min(dpr,.65,960/Math.max(width,height))
  if(quality===0)return Math.min(dpr,.77,1280/Math.max(width,height))
  return Math.min(dpr,quality===1?1:1.55,2200/width)
 }
@@ -33,7 +50,7 @@ export function performanceHint(){
  }
 }
 
-// On the rainy city course, regulate pixel cost instead of letting the
+// In the rainy city, Ultra Low and capped Balanced, regulate pixel cost instead of letting the
 // opening bridge lower the automatic cap for the rest of the session.
 // Input is one sustained timing window. Recovery is slower than reduction
 // because resizing also reallocates the mirror and post-processing buffers.

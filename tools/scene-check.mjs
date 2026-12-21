@@ -45,6 +45,7 @@ try{
    const r=await page.evaluate(async ({track,quality})=>{
     const now=performance.now()
     Object.assign(qa.settings,{track,quality,muted:true})
+    window.dispatchEvent(new Event('resize'))
     await qa.start()
     await new Promise(requestAnimationFrame)
     await new Promise(requestAnimationFrame)

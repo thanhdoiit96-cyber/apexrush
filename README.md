@@ -27,12 +27,24 @@ Trong **Garage**, chọn **Đầu xe**, **Toàn xe** hoặc **Đuôi xe** rồi 
 
 - **Chi tiết cao** tăng số mẫu sương và bóng che tiếp xúc, dùng MSAA 4× và có thể giảm độ phân giải cảnh đua tại TP.HCM khi tải cao. **Cân bằng** dùng FXAA trong cuộc đua và tự điều chỉnh độ phân giải khi cần. Chữ và bảng điều khiển vẫn ở độ phân giải gốc.
 - Trên máy dùng GPU tích hợp, chọn **Cài đặt → Đồ họa → Hiệu năng → Áp dụng**. Mức này giới hạn cạnh dài của cảnh 3D ở 1280 pixel, tắt MSAA, bóng động, phản chiếu thời gian thực trên thân xe và mặt đường cùng các hiệu ứng hậu kỳ. Một nguồn sáng chung cho hai đèn pha giúp soi đường ban đêm và trong hầm. Xe đối thủ dùng mô hình rút gọn ở cả ba mức.
+- Nếu máy vẫn giật, chọn **Cài đặt → Đồ họa → Ultra Low → Áp dụng**. Cạnh dài của cảnh 3D tối đa 960 pixel. Game tự giảm độ phân giải khi tải cao kéo dài và tăng lại khi máy theo kịp. Mức này rút ngắn tầm vẽ cảnh vật, giảm hạt thời tiết, đơn giản hóa vật liệu và bánh xe đối thủ. Giao diện, mô phỏng vật lý và số xe được giữ nguyên. Game lưu mức đã chọn trên thiết bị.
 - Các mốc trên màn hình tải tương ứng với từng bước chuẩn bị xe, cảnh, đường đua và khung hình đầu tiên. Phần trăm biểu thị tiến độ theo bước.
 - Để so sánh toàn bộ garage, chạy `node tools/fleet/inspection.mjs before` trước khi sửa và `node tools/fleet/inspection.mjs` sau khi sửa. Mở `evidence/detail/compare.html` để xem kết quả.
 
-## Ngôn ngữ và đồng hồ đua
+## Xuất phát và cài đặt
 
-Mở **Cài đặt** ở góc trên bên phải, chọn **Tiếng Việt** hoặc **English** và chọn một kiểu **Đồng hồ HUD**. Nhấn **Áp dụng** để lưu trên trình duyệt. Các lựa chọn này dùng chung cho khách và tài khoản trên thiết bị.
+Các ô xuất phát so le trái và phải, cách nhau 11 m dọc theo đường. Xe có gia tốc thấp hơn đứng gần vạch hơn. Đua nhanh tính cả nâng cấp đang dùng và sức xe sau khi cân bằng đối thủ. Đua trực tuyến dùng cấu hình gốc của từng xe và ưu tiên thứ tự vào phòng khi bằng nhau. Xe ngược chiều bắt đầu cách xa đội hình. Riêng Quy Hòa có vạch xuất phát trắng sau cua chữ U, vạch đích ca rô vẫn ở vị trí cũ.
+
+Mở **Cài đặt** ở góc trên bên phải. Chọn **Tiếng Việt** hoặc **English** và chỉnh các mục sau.
+
+- **Trò chơi** cho phép chọn độ khó, số vòng, đồng hồ HUD và chế độ toàn màn hình khi đua trên điện thoại.
+- **Âm thanh** có nút tắt tiếng, âm lượng tổng, nhạc, hiệu ứng và nghe thử nhạc tải game.
+- **Đồ họa** có bốn mức từ Ultra Low tới Chi tiết cao, giới hạn FPS và hiệu ứng nứt kính. Với các mức có độ phân giải tự động, game đo hai khung hình sau khi tải cảnh để chọn độ phân giải 3D lúc xuất phát. Kích thước giao diện giữ nguyên.
+- **Điều khiển** cho phép chọn một phím rồi nhấn chữ, số, mũi tên, Shift hoặc Space. Nếu phím mới đã được gán, hai phím đổi chỗ. Nhấn Esc để hủy thao tác gán hoặc **Đặt lại phím** để dùng lại bảng phím bên dưới. Trên điện thoại có thêm cách lái, độ nhạy nghiêng và ga tự động.
+
+Nhấn **Áp dụng** để lưu. **Hủy** bỏ các thay đổi chưa áp dụng. **Khôi phục mặc định** đặt lại cả bốn mục và ngôn ngữ khi nhấn **Áp dụng**, giữ nguyên xe, tiền, nâng cấp và thành tích. Trình duyệt lưu riêng thiết lập của khách và từng tài khoản theo địa chỉ truy cập. Khi đăng nhập lần đầu trên thiết bị, tài khoản dùng thiết lập của khách làm điểm bắt đầu. Thiết lập này không đồng bộ qua D1.
+
+### Đồng hồ đua
 
 - **Đồng hồ kép** hiển thị tốc độ và vòng tua trên hai mặt số riêng. Đây là kiểu mặc định.
 - **Đồng hồ đơn** đặt tốc độ và số trong vòng cung tua máy, với ga và nitro bên dưới.
@@ -99,7 +111,7 @@ Xem [hướng dẫn triển khai Vercel, Cloudflare D1 và đăng nhập](DEPLOY
 
 Mở **Play Apex Rush.cmd** trong thư mục dự án. Bản dựng có sẵn trong `dist`, chỉ cần Node.js và trình duyệt hỗ trợ WebGPU hoặc WebGL 2. Cửa sổ dòng lệnh hiển thị địa chỉ máy chủ cục bộ và phải mở trong lúc chơi. Cổng mặc định là 5189. Nếu cổng đang bận, launcher sẽ chọn cổng trống. Dùng Ctrl+C để dừng. Chơi đơn không cần mạng hay Blender. Multiple kết nối tới Cloudflare Worker và D1. Dùng đúng cổng 5188 hoặc 5189 theo danh sách địa chỉ được phép trong `wrangler.jsonc`.
 
-| Phím | Tác dụng |
+| Phím mặc định | Tác dụng |
 |---|---|
 | W / ↑ | Tăng ga, nhả nhanh theo gợi ý để lên số mượt |
 | S / ↓ | Phanh |
@@ -139,7 +151,7 @@ Thông báo **DRIFT** hiển thị thời gian trượt liên tục. Khi dùng �
 
 Trên cả 11 đường đua, xe ngược chiều chạy trên tuyến chính và chuyển làn để tránh dốc nhảy. Cảnh báo **XE NGƯỢC CHIỀU** hiện khoảng cách đến xe gần nhất trên hướng di chuyển và chuyển đỏ khi còn dưới 0,65 giây trước điểm gặp dự kiến. Hãy quan sát phía trước và chuyển sang làn trống. Va chạm làm giảm tốc độ và gây hư hại. Xe giao thông không tính vào thứ hạng hay nhiệm vụ phá xe. Mỗi lượt Đua nhanh có dòng xe ngẫu nhiên. Trong **Multiple**, các tay đua dùng chung dòng xe và có thể va chạm với xe giao thông.
 
-Trong **Cài đặt → Giới hạn FPS**, chọn **Tự động** (mặc định), 30, 45, 60, 90, 120, 144 FPS hoặc **Không giới hạn**. Game lưu lựa chọn trên thiết bị. Mức tự động ước tính 30 hoặc 60 FPS theo cấu hình trình duyệt cung cấp, kích thước khung hình và mức đồ họa. Khi có đủ mẫu trong cuộc đua, game điều chỉnh đề xuất riêng cho từng chặng và mức đồ họa trong phiên chơi. Lựa chọn thủ công luôn được giữ nguyên. Giới hạn chỉ áp dụng khi vẽ hình, mô phỏng vật lý vẫn chạy theo bước 1/120 giây.
+Trong **Cài đặt → Đồ họa → Giới hạn FPS**, chọn **Tự động** (mặc định), 30, 45, 60, 90, 120, 144 FPS hoặc **Không giới hạn**. Game lưu lựa chọn trên thiết bị. Mức tự động ước tính 30 hoặc 60 FPS theo cấu hình trình duyệt cung cấp, kích thước khung hình và mức đồ họa. Khi có đủ mẫu trong cuộc đua, game điều chỉnh đề xuất riêng cho từng chặng và mức đồ họa trong phiên chơi. Lựa chọn thủ công luôn được giữ nguyên. Giới hạn chỉ áp dụng khi vẽ hình, mô phỏng vật lý vẫn chạy theo bước 1/120 giây.
 
 Để so sánh WebGL 2 với WebGPU trên cùng máy, thêm `?gl` vào cuối địa chỉ game, ví dụ `http://127.0.0.1:5189/?gl`. Dùng cổng mà launcher hiển thị. Kiểm tra tên bộ kết xuất trong **Cài đặt** và thử cùng chặng, mức đồ họa và giới hạn FPS. Bỏ `?gl` rồi tải lại để trở về chế độ tự chọn.
 

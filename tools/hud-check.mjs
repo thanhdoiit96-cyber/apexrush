@@ -33,7 +33,9 @@ try{
   await shot('settings-'+w)
   assert.ok(await page.evaluate(()=>[...document.querySelectorAll('.settingsBody,.instrumentOption,.raceFields,.settingsHead,.mixer')].every(el=>el.scrollWidth<=el.clientWidth+1)))
  }
+ await page.click('#tab-graphics')
  await page.selectOption('#quality','0')
+ await page.click('#tab-game')
  for(const [hud,language] of [['compact','en'],['digital','vi']]){
   await page.selectOption('#language',language)
   await page.check('[name=hud][value='+hud+']')

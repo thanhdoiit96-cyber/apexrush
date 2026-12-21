@@ -1,8 +1,9 @@
 import {tr} from './i18n.js'
 import {api,configured} from './cloudflare.js'
 import {profile} from './profile.js'
+import {preferences} from './preferences.js'
 
-// Shared device preferences, separate guest and account saves. A pending
+// Separate device preferences for the guest and each account. A pending
 // revision can survive closing the tab, including during a network outage.
 let active,guest,timer
 const key=id=>'apex-player:'+id
@@ -31,13 +32,14 @@ export function playerStatus(){
 export function savePlayer(settings){
  const current=profile(settings)
  if(!active)return put('apex-v2',settings)
+ const options=put('apex-settings:'+active.owner,preferences(settings))
  const local=put('apex-v2',{...settings,...guest})
  if(JSON.stringify(current)!==JSON.stringify(active.current)){
   active.current=current
   clearTimeout(timer)
   timer=setTimeout(retry,450)
  }
- return cache(active)&&local
+ return cache(active)&&local&&options
 }
 async function send(state){
  while(state===active&&state.synced!==state.current){
@@ -67,13 +69,13 @@ export function switchPlayer(settings,session){
  if(owner&&owner===active?.owner&&active.revision===session.revision)return false
  clearTimeout(timer)
  status('')
- guest??=profile(settings)
+ guest??={...profile(settings),...preferences(settings)}
  let selected=guest
  if(owner){
   const cached=read(key(owner)),revision=session.revision??0
   const claimed=read('apex-imported')
   const remote=session.profile?profile(session.profile):null
-  selected=remote??(!claimed||claimed===owner?guest:profile())
+  selected=remote??(!claimed||claimed===owner?profile(guest):profile())
   if(cached?.pending&&cached.revision===revision)selected=profile(cached.profile)
   if(!claimed)put('apex-imported',owner)
   active={user:session.user,owner,revision,current:selected,synced:remote}
@@ -81,7 +83,8 @@ export function switchPlayer(settings,session){
  // The menu keeps a reference to the career object between tab changes.
  const bank=settings.career,copy=profile(selected)
  Object.assign(bank,copy.career)
- Object.assign(settings,copy,{career:bank})
+ const options=owner?read('apex-settings:'+owner):guest
+ Object.assign(settings,copy,preferences(options??guest),{career:bank})
  if(!owner)guest=null
  savePlayer(settings)
  if(owner)retry()

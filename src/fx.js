@@ -115,12 +115,12 @@ const profiles=[
   [102,-3.4,.32,0xffecba,'wind']
 ]
 
-export function createFX(scene,track,quality=1,inTunnel=()=>0){
+export function createFX(scene,track,quality=1,inTunnel=()=>0,ultra=false){
   const root=new T.Group()
   root.name='Weather and tyre effects'
   scene.add(root)
   const [density,wind,fall,tint,type=track.precipitation]=profiles[track.id]
-  const scale=[.46,.74,1][quality]
+  const scale=ultra?.18:[.46,.74,1][quality]
   const rain=type==='rain',dust=type==='sand',snow=type==='snow',leaf=type==='leaf'
   const soft=mask('soft'),vapor=mask('vapor')
   const count=Math.round(density*scale)
@@ -310,7 +310,7 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
   function vehicle(car,dt,player,model,camera){
     const {outlets,rear}=model
     const i=car.id,delta=abs(car.distance-player.distance)%track.length
-    if(min(delta,track.length-delta)>95){
+    if(model.group?.visible===false||min(delta,track.length-delta)>95){
       for(let j=i*4;j<i*4+4;j++){wheels[j].wet=wheels[j].valid=false;wheels[j].credit=0}
       return
     }

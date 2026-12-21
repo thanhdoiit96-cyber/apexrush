@@ -7,6 +7,12 @@ const flags=['nitro','drift','brake','jump']
 export function snapshot(car,seq){
  const packet={seq}
  for(const key of fields)packet[key]=Math.round(car[key]*1000)/1000
+ // Older room relays validate non-negative lap progress. Carry the
+ // pre-line distance separately until the car crosses the stripe.
+ if(packet.distance<0){
+  packet.runUp=-packet.distance
+  packet.distance=0
+ }
  if(car.wreckRoll){
   const angle=car.roll+car.wreckRoll
   packet.roll=Math.round(Math.atan2(Math.sin(angle),Math.cos(angle))*1000)/1000
@@ -21,6 +27,7 @@ export function validSnapshot(packet){
  return Number.isSafeInteger(packet?.seq)&&packet.seq>0&&
   fields.every((k,i)=>Number.isFinite(packet[k])&&Math.abs(packet[k])<=limits[i])&&
   packet.distance>=0&&packet.speed>=0&&packet.height>=0&&
+  (packet.runUp==null||packet.distance===0&&Number.isFinite(packet.runUp)&&packet.runUp>=0&&packet.runUp<=100)&&
   extras.every((k,i)=>packet[k]==null||Number.isFinite(packet[k])&&Math.abs(packet[k])<=extraLimits[i])
 }
 
@@ -32,6 +39,7 @@ export function receive(car,packet,now){
  const old=car.sample
  const next={seq:packet.seq,at:now}
  for(const key of motion)next[key]=packet[key]??0
+ next.distance-=packet.runUp??0
  for(const key of flags)next[key]=packet[key]===true
  // Sender timestamps preserve the spacing of updates delivered in a burst.
  // A clock offset cancels out. Reset on a long outage, respawn or clock jump.

@@ -48,7 +48,13 @@ try{
  const routes=args.filter(x=>/^\d+(:\d+)*$/.test(x))
  for(const item of routes.length?routes:['0:152:760','7:1300','6:195']){
   const [track,...stations]=item.split(':').map(Number)
-  await page.evaluate(async cfg=>{Object.assign(qa.settings,cfg);await qa.start()},{quality,track,muted:true,fpsLimit:Number(arg('fps',-1))})
+  await page.evaluate(async cfg=>{
+   Object.assign(qa.settings,cfg)
+   // Direct QA assignments bypass the settings dialog's resolution change.
+   window.dispatchEvent(new Event('resize'))
+   await qa.start()
+  },{quality,track,muted:true,fpsLimit:Number(arg('fps',-1))})
+  console.log('canvas',track,await page.evaluate(()=>[qa.renderer.domElement.width,qa.renderer.domElement.height]))
   if(args.includes('--lap')){
    await page.waitForFunction(()=>qa.mode==='race',null,{timeout:90000})
    const length=await page.evaluate(()=>qa.race.track.length)
@@ -79,13 +85,14 @@ try{
    // Measure actual presentation cadence separately from GPU-fenced samples.
    await page.waitForFunction(()=>qa.mode==='race',null,{timeout:90000})
    await page.keyboard.down('w')
-   const run=await page.evaluate(async()=>{
+   const run=await page.evaluate(async driveFrames=>{
+    if(!Number.isInteger(driveFrames)||driveFrames<1)throw Error('Invalid driveFrames')
     const car=qa.race.cars[0],start=car.distance
     const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
     let last=window.lastDraw
     if(!Number.isFinite(last))throw Error('Race draw timing hook was not installed')
     const times=[]
-    while(times.length<120){
+    while(times.length<driveFrames){
      await frame()
      const now=window.lastDraw
      if(now===last)continue
@@ -93,9 +100,9 @@ try{
      last=now
     }
     times.sort((a,b)=>a-b)
-    return {metres:Math.round(car.distance-start),fps:Math.round(120000/times.reduce((a,b)=>a+b)),
-     p95:Math.round(times[113]),scale:qa.stats.renderScale,cars:qa.race.cars.length}
-   })
+    return {metres:Math.round(car.distance-start),fps:Math.round(1000*times.length/times.reduce((a,b)=>a+b)),
+     p95:Math.round(times[Math.ceil(times.length*.95)-1]),scale:qa.stats.renderScale,cars:qa.race.cars.length}
+   },Number(arg('driveFrames',120)))
    await page.keyboard.up('w')
    if(run.metres<=0)throw Error('Vehicle did not move')
    console.log('drive',track,JSON.stringify(run))

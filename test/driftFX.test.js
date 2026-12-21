@@ -21,7 +21,7 @@ test('rain spray follows the loaded tyre path between slow frames and stops at l
   car.distance+=5;race.time+=.1
   fx.update(.1,race.time,race,camera,[model])
  }
- Object.assign(car,{distance:150,speed:50,wheelLoad:[0,0,4000,0]})
+ Object.assign(car,{distance:150,offset:0,speed:50,wheelLoad:[0,0,4000,0]})
  step()
  step()
  const points=fog.attributes.position,centres=[]

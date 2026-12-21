@@ -18,10 +18,11 @@ function prepare(buffer,song){
  return {buffer,loopStart:from/buffer.sampleRate,loopEnd:end/buffer.sampleRate}
 }
 
-export function loadingMusic(audio,settings,button){
+export function loadingMusic(audio,defaults,button){
+ let settings=defaults
  let current,quiet=false,next=0
  const clips=new Map()
- const enabled=()=>!settings.muted&&settings.masterVolume>0&&settings.musicVolume>0
+ const enabled=mix=>!mix.muted&&mix.masterVolume>0&&mix.musicVolume>0
  const volume=()=>.28*settings.masterVolume*settings.musicVolume/10000
  const selected=()=>loadingTracks.find(song=>song.id===settings.loadingSong)
  function label(){
@@ -56,12 +57,13 @@ export function loadingMusic(audio,settings,button){
    track.source.stop(now+.26)
   }else track.source.stop()
  }
- function play(preview){
+ function play(preview,mix=defaults){
   stop()
+  settings=mix
   if(!globalThis.AudioContext||settings.muted||!settings.masterVolume)return
   const ctx=audio.ctx??=new AudioContext({latencyHint:'interactive'})
   if(ctx.state==='suspended')ctx.resume().catch(()=>{})
-  if(!enabled())return
+  if(!enabled(settings))return
   const pinned=selected(),song=pinned??loadingTracks[next]
   const track=current={preview,song}
   ctx.addEventListener('statechange',label)
@@ -105,12 +107,12 @@ export function loadingMusic(audio,settings,button){
    if(preview)preview.textContent=tr('Thử lại')
   })
  }
- function refreshPreview(preview){
-  preview.disabled=!enabled()||!globalThis.AudioContext
+ function refreshPreview(preview,mix=defaults){
+  preview.disabled=!enabled(mix)||!globalThis.AudioContext
   if(current?.preview!==preview)return
   if(preview.disabled)stop()
   else current.level?.gain.setTargetAtTime(volume(),audio.ctx.currentTime,.02)
  }
  return {start:()=>play(null),stop,refreshPreview,
-  preview:button=>current?.preview===button?stop():play(button)}
+  preview:(button,mix)=>current?.preview===button?stop():play(button,mix)}
 }

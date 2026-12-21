@@ -1,4 +1,5 @@
 import {matchRival,driverSkill} from './opponents.js'
+import {placeGrid} from './startGrid.js'
 import {strikeProps,tumble,railLimit} from './roadImpact.js'
 import { wrap } from './tracks.js'
 import {approaching,gapTo,moveTraffic,meetTraffic} from './traffic.js'
@@ -17,9 +18,9 @@ function cutFactor(fork,d,bend) {
   return 1 / Math.hypot(1-x*bend,(fork.offset(d+1)-fork.offset(d-1))*.5)
 }
 
-function newCar(i,track) {
+function newCar(i) {
   return {
-    ...instruments(),id:i, name:names[i], rank:6-i, distance:i*5.5, offset:lanes[i]*track.width*.5,
+    ...instruments(),id:i, name:names[i],
     speed:0, water:0, steer:0, railRub:0, collision:null, brake:false, nitro:false, drift:false, damage:0, landing:0,
     height:0, roll:0, yaw:0, pitch:0, boost:.68, finishTime:null, finished:false,
     lap:1, checkpoint:0, hit:0, jump:false, branch:false, airTime:0, driftTime:0,
@@ -44,7 +45,7 @@ export class Race {
     // than on the car, which gets rebuilt on every recovery.
     this.attempt={car:carStats.index,stock:!upgrades.engine&&!upgrades.grip&&!upgrades.boost,
       resets:0,boosted:false,rolls:0,cuts:0,draft:0,drift:0}
-    this.cars = Array.from({length:6},(_,i)=>newCar(i,track))
+    this.cars = Array.from({length:6},(_,i)=>({...newCar(i),slot:i}))
     const types=['Hypercar','Street Sports','Muscle','Supercar','Track Racing','Concept','Electric']
     const index=carStats.index??Math.max(0,types.indexOf(carStats.type))
     const stock=drivetrain(carStats)
@@ -55,6 +56,7 @@ export class Race {
       const stats=model??{type:types[(index+id)%types.length],speed:carStats.speed,accel:carStats.accel}
       return matchRival(drivetrain(stats,id,this.difficulty),model?player:stock,this.difficulty,id)
     })
+    placeGrid(track,this.cars,this.specs)
     this.top=this.specs[0].top
     this.accel=this.specs[0].accel
     this.control=this.specs[0].grip
@@ -63,12 +65,13 @@ export class Race {
     this.coastTime = 0
   }
 
-  // Keep the local car at index zero on every client. Grid slots follow join order.
-  multiplayer(players,me){
+  // All clients use stock specs and break ties by room order.
+  multiplayer(players,me,models=[]){
     this.online=true
     this.cars=players.map((p,slot)=>({...p,slot})).sort((a,b)=>+(b.id===me)-+(a.id===me))
-      .map((p,i)=>({...newCar(i,this.track),player:p.id,slot:p.slot,name:p.name,rank:p.slot+1,
-        distance:0,offset:(p.slot-(players.length-1)/2)*2.6}))
+      .map((p,i)=>({...newCar(i),player:p.id,slot:p.slot,name:p.name}))
+    this.specs=this.cars.map(c=>drivetrain(models[players[c.slot].car]))
+    placeGrid(this.track,this.cars,this.specs)
   }
 
   rev(dt,heldGas){
@@ -82,10 +85,10 @@ export class Race {
     // Otherwise the next run can drop through the same hole at walking pace.
     const panel=car.wreck?.exit?.panel
     if(panel)panel.hit=null
-    const {gate,lap,lapStart,checkpoint,bestLap,score,branchesTaken,chargeTime,
+    const {name,gate,lap,lapStart,checkpoint,bestLap,score,branchesTaken,chargeTime,
       totalDrift,totalAir,kills,wreckCount,rank} = car
-    Object.assign(car,newCar(car.id,this.track),{
-      name:car.name,distance:gate,offset:0,gate,lap,lapStart,checkpoint,bestLap,score,branchesTaken,chargeTime,
+    Object.assign(car,newCar(car.id),{
+      name,distance:gate,offset:gate===car.grid.distance?car.grid.offset:0,gate,lap,lapStart,checkpoint,bestLap,score,branchesTaken,chargeTime,
       totalDrift,totalAir,kills,wreckCount,rank,
       recovery:1.75,boost:Math.min(.4,car.boost),damage:car.wreck?0:car.damage
     })
@@ -294,6 +297,7 @@ export class Race {
     const factor=c.fork?cutFactor(c.fork,d,bend):1
     const advance=velocity*factor*dt
     c.distance+=advance
+    if(c.gate<0&&c.distance>=0)c.gate=0
     c.offset+=c.lateral*dt
     const next=d+advance
     if (fork) {
@@ -366,18 +370,20 @@ export class Race {
     suspension(c,spec,t,next,dt)
     this.contain(c,next)
     if (c.drift){c.score+=c.speed*dt*2;c.totalDrift+=dt}
+    // The run-up wraps through the end of the spline, but is not a lap.
+    if (c.distance<0)return
     if (c.distance>=this.goal) {
       c.finishTime=this.time-(c.distance-this.goal)/Math.max(velocity,1)
       c.finished=true
       c.bestLap=Math.min(c.bestLap??Infinity,c.finishTime-c.lapStart)
       if(human) this.finished=true
-    } else if(next>=t.length) {
+    } else if(c.distance>=c.lap*t.length) {
       c.lap++
       c.checkpoint=0
       c.gate=t.length*(c.lap-1)
       c.bestLap=Math.min(c.bestLap??Infinity,this.time-c.lapStart)
       c.lapStart=this.time
-    } else if(next>=t.checkpoints[c.checkpoint+1]) {
+    } else if(c.distance>=(c.lap-1)*t.length+t.checkpoints[c.checkpoint+1]) {
       c.checkpoint++
       c.gate=t.length*(c.lap-1)+t.checkpoints[c.checkpoint]
     }

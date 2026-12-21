@@ -27,7 +27,7 @@ const app=createServer(async (req,res)=>{
     return
   }
   const key=file==='/'?'/index.html':file
-  if(!/^\/(index\.html|(collect|modern)-cars\.txt|THREE-LICENSE\.txt|FzMontserrat-OFL\.txt|(launch|share)\.jpg|circuits\/(?:[0-9]|10)\.jpg|garage\/[a-z0-9-]+\.webp|audio\/[\w.-]+\.(mp3|ogg|wav)|(light|streetlight|road-marker|gate|vesper|verge)\.glb|fleet\/[a-z0-9-]+\.(glb|png)|assets\/[\w.-]+\.(css|js|woff2))$/.test(key)){
+  if(!/^\/(index\.html|(collect|modern)-cars\.txt|(engine|music)-credits\.txt|THREE-LICENSE\.txt|FzMontserrat-OFL\.txt|(launch|share)\.jpg|circuits\/(?:[0-9]|10)\.jpg|garage\/[a-z0-9-]+\.webp|audio\/[\w.-]+\.(mp3|ogg|wav)|(light|streetlight|road-marker|gate|vesper|verge)\.glb|fleet\/[a-z0-9-]+\.(glb|png)|assets\/[\w.-]+\.(css|js|woff2))$/.test(key)){
     res.writeHead(404);res.end();return
   }
   try{

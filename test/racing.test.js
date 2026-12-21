@@ -86,10 +86,10 @@ for (const t of tracks) {
   test('circuit '+t.id+' reaches the finish with bots on two laps',()=>{
     const race=new Race(t,stats,2,1)
     const p=player(race)
-    let checkpoints=0, previous=0
+    let checkpoints=0, previous=p.gate
     while(!race.finished && race.time<race.goal/23) {
       race.step(dt,{gas:true,steer:steerTo(t,p,0)})
-      if(p.gate!==previous) {checkpoints++;previous=p.gate}
+      if(p.gate!==previous) {if(p.gate>0)checkpoints++;previous=p.gate}
     }
     assert.ok(race.finished)
     assert.equal(p.lap,2)
@@ -106,7 +106,7 @@ for (const t of tracks) {
 test('all 64 alternate routes accept a steered entry and rejoin smoothly',()=>{
   for(const t of tracks) for (const f of t.forks) {
     const race=new Race(t),p=player(race)
-    p.distance=f.start-65
+    p.distance=f.start-65;p.offset=0
     p.speed=51
     p.boost=.15
     let used=false
@@ -181,6 +181,7 @@ test('controls change player dynamics, recharge nitro and allow checkpoint recov
   const race=new Race(tracks[0],stats)
   race.cars.length=1
   const p=player(race)
+  p.distance=0;p.offset=0
   for(let i=0;i<120*5;i++) race.step(dt,drive)
   const charge=p.boost,speed=p.speed
   for(let i=0;i<50;i++) race.step(dt,{gas:true,nitro:true})
@@ -243,6 +244,7 @@ test('wall and rear impacts expose speed, side and a bounded impulse',()=>{
     assert.ok(p.damage>0&&p.speed<55)
   }
   const race=new Race(tracks[0],stats),p=player(race),other=race.cars[1]
+  p.distance=0;p.offset=0
   other.distance=4.3;other.offset=0;other.speed=20;p.speed=39
   race.step(dt,drive)
   assert.ok(p.hit>0&&p.impactSpeed>17&&p.impactSide===0)
@@ -292,7 +294,7 @@ test('holding W preloads the launch and automatic shifts release and re-engage t
   assert.ok(p.rpm>4000&&p.throttle>.98)
   assert.equal(p.clutch,0)
   assert.equal(race.time,0)
-  assert.equal(p.distance,0)
+  assert.equal(p.distance,p.grid.distance)
   let shifts=0,cut=false,revDrop=false,maxDelta=0
   for(let i=0;i<700;i++){
     const gear=p.gear,rpm=p.rpm
@@ -359,7 +361,7 @@ test('nitro takedowns and shoves into a wall credit the driver once and bots aut
   for(const shove of [false,true]){
     const race=new Race(tracks[0],stats),p=player(race),bot=race.cars[1]
     race.cars.length=2
-    p.distance=60;p.speed=72
+    p.distance=60;p.speed=72;p.offset=0
     if(shove){
       p.offset=5.84;p.lateral=10.2
       bot.distance=60.5;bot.offset=7.7;bot.speed=71

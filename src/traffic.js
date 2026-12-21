@@ -1,6 +1,7 @@
 import {vinfast} from './vinfast.js'
 import {railLimit} from './roadImpact.js'
 import {wrap} from './tracks.js'
+import {gridSlot} from './startGrid.js'
 
 // An online match uses the same sequence on every client. No car is spawned
 // relative to the camera, so looking back or recovering cannot reroll a lane.
@@ -14,6 +15,9 @@ export function createTraffic(track,key){
   lane:(random()<.5?-1:1)*track.width*(.186+.134*random()),
   phase:random()*Math.PI*2,model:Math.floor(random()*3),paint:Math.floor(random()*8)
  }))
+ // Keep the whole grid clear, including its tail across the lap seam.
+ fleet[0].start=Math.max(fleet[0].start,gridSlot(track,0).distance+205)
+ fleet.at(-1).start=Math.min(fleet.at(-1).start,track.length+gridSlot(track,5).distance-55)
  moveTraffic(track,fleet,0)
  return fleet
 }

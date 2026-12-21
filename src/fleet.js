@@ -49,7 +49,7 @@ export async function prepareCar(spec,low=false,read){
   return library.get(url)
 }
 
-export function assemble(template,spec,root,body,low,options,materials){
+export function assemble(template,spec,root,body,low,options,materials,rivalWheel=null){
   const wheels=[]
   const wing=new T.Group()
   const hinge=spec.key==='p1gtr'?.965:1.014
@@ -96,6 +96,7 @@ export function assemble(template,spec,root,body,low,options,materials){
     hub.position.set(side*tracks[i]/2,radius,z)
     hub.name=i?'Rear carrier':'Steering knuckle'
     hub.add(spin)
+    rivalWheel?.(spin,side,radius,tires[i][0])
     root.add(hub)
     const corner={hub,spin,z,radius,frontWheel:!i,side,blurOffset:spec.imported?tires[i][0]/2+.002:undefined}
     hubs[i+(side<0?'L':'R')]=corner
@@ -109,9 +110,10 @@ export function assemble(template,spec,root,body,low,options,materials){
     const solid=finish==='StripeM'&&!options.livery
     if(finish.startsWith('Stripe')&&!options.livery&&!solid)return
     if(part==='Flares'&&options.kit===false)return
+    const wheel=hubs[part.slice(-2)]
+    if(wheel&&rivalWheel)return
     const geo=mesh.geometry.clone()
     let parent=part==='Cover'&&!low?cover:body
-    const wheel=hubs[part.slice(-2)]
     if(wheel){
       parent=part.startsWith('Wheel')?wheel.spin:wheel.hub
       const p=wheel.hub.position

@@ -17,6 +17,7 @@ test('online grid agrees between clients, no bots, contact or drafting',()=>{
  assert.equal(new Set(race.cars.map(c=>c.offset)).size,4)
  for(const car of race.cars)assert.equal(car.offset,other.cars.find(c=>c.player===car.player).offset)
  const [me,rival]=race.cars
+ me.distance=0
  Object.assign(rival,{distance:10,offset:me.offset,speed:45})
  me.speed=40
  race.step(1/120,{gas:true})

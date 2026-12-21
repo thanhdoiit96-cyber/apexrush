@@ -37,6 +37,7 @@ test('a shortcut direction, its charge level and the launch cue have distinct si
  const r=new Race({...track,ramps:[],forks:[{type:'charge',start:60,entry:75,side:-1}]}),p=r.cars[0]
  r.traffic=[]
  assert.equal(raceSignal(r,'count').kind,'shift')
+ p.distance=0
  assert.equal(raceSignal(r,'race').side,-1)
  Object.assign(p,{fork:r.track.forks[0],branch:true,speed:26,boost:.7})
  const cue=raceSignal(r,'race')

@@ -6,6 +6,7 @@ import './raceSignals.css'
 import {flightPose} from './flight.js'
 import {cockpit,showSennaDisplays} from './cockpit.js'
 import {raceDriver} from './driver.js'
+import {compactWheels} from './wheelSurfaces.js'
 import {instrumentsHUD} from './instruments.js'
 import './career.css'
 import './online.css'
@@ -27,7 +28,7 @@ import {prepareCar} from './fleet.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {cinema} from './cinema.js'
 import {collisionLens} from './impactGlass.js'
-import {framePacer,performanceHint,pixelRatio,recommendFPS,cityResolution} from './framePacing.js'
+import {framePacer,performanceHint,pixelRatio,recommendFPS,cityResolution,gridScale,ultraLow,detailLevel} from './framePacing.js'
 import {finishLoadFrame,drawStandby} from './renderPrep.js'
 import {createWorld} from './world.js'
 import {createRoad,preparePaving} from './road.js'
@@ -41,6 +42,7 @@ import {createTraffic} from './traffic.js'
 import {prepareTraffic,trafficView} from './trafficView.js'
 import {$,menu,courses,mapPainter,modal,format,selectedCarLocked,settings as s,save} from './ui.js'
 import {restorePlayer} from './player.js'
+import {bindingLabel,drivingHelp} from './preferences.js'
 import {LM} from './career.js'
 import {resetDisplay,showProgress,crossLine,dolly,showResults} from './raceDisplay.js'
 const params=new URLSearchParams(location.search)
@@ -75,7 +77,7 @@ const pacer=framePacer()
 let suggestedFPS=60,observeFPS=performanceHint()
 const measuredFPS=new Map()
 function recommendedFPS(quality,track=s.track){
- return measuredFPS.get(track*3+quality)??recommendFPS(quality,{
+ return measuredFPS.get(track*4+quality)??recommendFPS(quality,{
   width:innerWidth,height:innerHeight,dpr:devicePixelRatio,
   cores:navigator.hardwareConcurrency,memory:navigator.deviceMemory,
   software:renderer.backend.device?.adapterInfo?.isFallbackAdapter
@@ -104,14 +106,14 @@ function adaptResolution(dt,p){
  const ms=seconds*1000/frames
  seconds=frames=0
  const cap=s.fpsLimit===-1?suggestedFPS:s.fpsLimit
- if(race.track.id===0){
+ if(race.track.id===0||s.quality===ultraLow||s.quality===1&&cap>0&&cap<60){
   const next=cityScale(ms,cap,s.quality,renderScale)
   if(Math.abs(next-renderScale)>.01){renderScale=next;resize()}
   return
  }
  const hint=observeFPS(ms,cap)
  if(hint){
-  measuredFPS.set(race.track.id*3+s.quality,hint)
+  measuredFPS.set(race.track.id*4+s.quality,hint)
   suggestedFPS=hint
  }
  if(s.quality!==1)return
@@ -223,10 +225,11 @@ function initRace(){
  race=new Race(courses[match?.track??s.track],{...cars[s.car],index:s.car},match?.laps??s.laps,s.difficulty,match||s.stockCar===s.car?{}:s.career.upgrades[s.car],rivals.map(i=>cars[i]))
  race.traffic=createTraffic(race.track,match?.match??match?.code??Math.random())
  if(match){
-  race.multiplayer(match.players,match.me)
+  race.multiplayer(match.players,match.me,cars)
   stream.attach(race)
  }
  resetDisplay()
+ $('guide').textContent=drivingHelp(s.bindings)
  $('pos').querySelector('i').textContent='/'+race.cars.length
  const pauseButton=$('pause')
  pauseButton.querySelector('svg').toggleAttribute('hidden',!!match)
@@ -262,7 +265,7 @@ async function loadRace(room,network){
  match=room;stream=network
  const index=room?.track??s.track
  mode='loading';releaseInputs();$('boot').hidden=false
- const t=courses[index],q=s.quality
+ const t=courses[index],q=detailLevel(s.quality),ultra=s.quality===ultraLow
  $('boot').classList.add('race-load')
  $('loadRound').textContent=tr('Chặng')+' '+String(index+1).padStart(2,'0')+'  /  '+courses.length
  $('loadName').textContent=events[index][0]
@@ -279,17 +282,18 @@ async function loadRace(room,network){
  scene=new T.Scene()
  lighting=lights(scene,t.id,q,renderer.backend.isWebGPUBackend,t)
  await loading(34,tr('Dựng địa hình và ánh sáng'))
- world=createWorld(scene,t,q)
+ world=createWorld(scene,t,q,ultra)
  await loading(51,tr('Dựng đường đua'))
- road=await createRoad(scene,t,q,world.inTunnel,paving)
+ road=await createRoad(scene,t,q,world.inTunnel,paving,ultra)
  await loading(72,tr('Chuẩn bị đội hình xuất phát'))
- fx=createFX(scene,t,q,world.inTunnel)
+ fx=createFX(scene,t,q,world.inTunnel,ultra)
  life=trackLife(scene,t)
  await loading(78,tr('Chuẩn bị đội hình xuất phát'))
  const paint=['#ff6a10','#27b7ff','#fff5e9','#df2748','#96d839','#773fc7']
  initRace()
  drawTraffic=trafficView(scene,t,q,world.inTunnel)
  if(t.id===0&&q)prepareCityPasses(scene,camera)
+ const rivalWheel=q<2?compactWheels():null
  vehicles=race.cars.map(({id:i,player})=>{
   const driver=room?.players.find(p=>p.id===player)
   const index=i?rivals[i-1]:s.car,spec=cars[index]
@@ -298,7 +302,7 @@ async function loadRace(room,network){
    spoiler:spec.spoiler??false,
    livery:spec.livery??false
   }:s.tune
-  const v=createCar(index,tune,!!i,t.id)
+  const v=createCar(index,tune,!!i,t.id,i?rivalWheel:null)
   if(t.id===0&&q)cityCar(v.root,spec,tune.color)
   // The honeycomb cells are smaller than a texel in the sun shadow map.
   // Their opaque radiator backing already casts the same shadow.
@@ -317,6 +321,17 @@ async function loadRace(room,network){
  // Prime both sides of the camera cut before releasing the grid.
  drawRace(0,'chase')
  await finishLoadFrame(renderer)
+ if(s.quality===1||s.quality===ultraLow||t.id===0&&q===2){
+  const samples=[]
+  for(let i=0;i<2;i++){
+   const before=performance.now()
+   drawRace(0,'benchmark')
+   await finishLoadFrame(renderer,false)
+   samples.push(performance.now()-before)
+  }
+  renderScale=gridScale(s.quality,s.fpsLimit===-1?suggestedFPS:s.fpsLimit,samples)
+  if(renderScale!==1)resize()
+ }
  await loading(97,tr('Khởi tạo hiệu ứng hình ảnh'))
  // Prime the city materials used beyond the bridge before releasing the grid.
  if(t.id===0){
@@ -365,7 +380,7 @@ function pause(){
  if(!['race','count','coast'].includes(mode))return
  audio.pause(true)
  frozen=mode;mode='paused';releaseInputs();audio.mute(true)
- modal('<h3>'+tr('Tạm dừng')+'</h3><p>'+events[s.track][0]+' · '+format(race.time)+'</p><p>'+(mobile?tr(touchHelp):tr('W / ↑ ga &nbsp; S / ↓ phanh &nbsp; A D / ← → lái')+'</p><p>'+tr('Space drift · Shift nitro · R cứu xe · C camera'))+'</p>',[[tr('Tiếp tục'),resume,'primary'],[tr('Đua lại'),restart],[tr('Về garage'),home]])
+ modal('<h3>'+tr('Tạm dừng')+'</h3><p>'+events[s.track][0]+' · '+format(race.time)+'</p><p>'+(mobile?tr(touchHelp):drivingHelp(s.bindings))+'</p>',[[tr('Tiếp tục'),resume,'primary'],[tr('Đua lại'),restart],[tr('Về garage'),home]])
  ui.attachMixer()
 }
 function finish(){
@@ -381,13 +396,18 @@ function updateHUD(p){
  $('count').textContent=counting?Math.ceil(remaining):race.time<.75?'GO!':''
  if(match)online.standings(race)
  const kills=match?0:showProgress(race,p)
- displaySignal(raceSignal(race,mode,kills,mobile?s:null))
+ displaySignal(raceSignal(race,mode,kills,mobile?s:null,counting?bindingLabel(s.bindings.gas):undefined))
 }
 function drawRace(dt,preview){
  const t=race.track,p=race.cars[0],here=t.sample(p.distance,p.offset)
  const pose=flightPose(p)
+ const reveal=(mode==='count'||preview==='grid'||preview==='gridEnd')&&remaining>1.55&&camIndex===0&&!reducedMotion.matches
+ const launch=!reveal&&preview!=='chase'&&race.time<5&&mode!=='coast'&&!p.wreck
  for(const c of race.cars){
   const v=vehicles[c.id],o=v.group,sh=v.shadow
+  // The chase camera sits at most 11 m behind the driver. Keep nearby
+  // shadows, and restore the full field for reverse shots and overtakes.
+  if(launch&&c.distance<p.distance-18){o.visible=sh.visible=false;continue}
   const a=c.id?t.sample(c.distance,c.offset):here
   o.visible=sh.visible=!c.retired&&a.pos.distanceToSquared(here.pos)<300**2
   if(!o.visible)continue
@@ -455,7 +475,6 @@ function drawRace(dt,preview){
  const fov=mode==='coast'?dolly(race,camera,aim,here,p):driving?69+Math.min(6,p.speed*.07):[55,56,60][chase]+p.speed*.105+(p.nitro?6:0)-pose.slow*7
  // Frame the driver on the grid and cut back in time to judge the launch.
  // Keep the race clock, chosen camera and online grid timing untouched.
- const reveal=(mode==='count'||preview==='grid'||preview==='gridEnd')&&remaining>1.55&&camIndex===0&&!reducedMotion.matches
  $('hud').classList.toggle('grid-shot',reveal)
  if(t.id===9&&(reveal||preview==='gorge')){
   // Establish the river below the pass during the existing grid cut.
@@ -488,6 +507,7 @@ function drawRace(dt,preview){
  else if(preview==='chase')drawStandby(scene,()=>film.draw(p,tunnel,here.pos.y,jets,time,pose.slow))
  else film.draw(p,tunnel,here.pos.y,jets,time,pose.slow,cracks,mode==='coast'?null:here)
 }
+const held=action=>s.bindings[action].some(code=>keys.has(code))
 function frame(now){
  const dt=Math.max(0,Math.min(.1,(now-prev)/1000));prev=now
  if(mode==='loading'||mode==='grid'||mode==='paused'||mode==='done')return
@@ -495,7 +515,7 @@ function frame(now){
  const visualDt=pacer.sample(now,dt,s.fpsLimit===-1?suggestedFPS:s.fpsLimit)
  if(mode==='home'){if(visualDt!==null)drawMenu();return}
  if(mode==='count'){
-  race.rev(dt,keys.has('KeyW')||keys.has('ArrowUp')||(mobile?.rev()??false))
+  race.rev(dt,held('gas')||(mobile?.rev()??false))
   remaining=match?(goAt-performance.now())/1000:remaining-dt
   const beat=Math.max(0,Math.ceil(remaining))
   if(beat<lastBeat){audio.beep(beat);lastBeat=beat}
@@ -503,8 +523,7 @@ function frame(now){
  }
  if(mode==='race'){
   stream?.tick(dt)
-  const held=(...k)=>k.some(x=>keys.has(x))
-  const cmd={gas:held('KeyW','ArrowUp'),brake:held('KeyS','ArrowDown'),steer:+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),drift:held('Space'),nitro:held('ShiftLeft','ShiftRight','KeyN')}
+  const cmd={gas:held('gas'),brake:held('brake'),steer:+held('right')-held('left'),drift:held('drift'),nitro:held('nitro')}
   if(mobile&&!document.hidden&&!$('online').open){
    const touch=mobile.sample(dt,race.cars[0])
    cmd.steer||=touch.steer
@@ -577,13 +596,16 @@ function bind(){
   if(e.code==='Escape'){
    e.preventDefault()
    if(mode!=='home')pause()
-   else if(!$('overlay').hidden){loadingScore.stop();$('overlay').hidden=true}
+   else if(!$('overlay').hidden){
+    if($('cancelSettings'))$('cancelSettings').click()
+    else{loadingScore.stop();$('overlay').hidden=true}
+   }
    else ui.focusCar(false)
    return
   }
   if(!$('overlay').hidden){
    if(e.code==='Enter'&&e.repeat)e.preventDefault()
-   if(e.code==='KeyM'&&!e.repeat)$('sound')?.click()
+   if(mode==='paused'&&s.bindings.mute.includes(e.code)&&!e.repeat){e.preventDefault();$('sound')?.click()}
    return
   }
   if(mode==='home'){
@@ -595,11 +617,11 @@ function bind(){
    return
   }
   if(mode==='loading'){keys.add(e.code);return}
-  if(['race','count','coast'].includes(mode)&&!e.repeat&&e.code==='KeyM')ui.toggleMute()
+  if(['race','count','coast'].includes(mode)&&!e.repeat&&s.bindings.mute.includes(e.code))ui.toggleMute()
   if(mode!=='race'&&mode!=='count')return
   if(['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault()
-  if(!e.repeat&&e.code==='KeyC')cycleView()
-  if(!e.repeat&&e.code==='KeyR')recoverCar()
+  if(!e.repeat&&s.bindings.camera.includes(e.code))cycleView()
+  if(!e.repeat&&s.bindings.recover.includes(e.code))recoverCar()
   keys.add(e.code)
  })
  addEventListener('keyup',e=>keys.delete(e.code))
@@ -622,15 +644,15 @@ async function init(){
  installEngine((await new GLTFLoader().loadAsync('/vesper.glb')).scene)
  await loading(52,tr('Chuẩn bị garage'))
  await Promise.all([restored,typeReady,document.fonts.ready])
- resize();showroom=studio(s.quality)
+ resize();showroom=studio(detailLevel(s.quality))
  await loading(66,tr('Chuẩn bị garage'))
  trophies=trophyCase(showroom,s.career)
  trophies.refresh(s.career)
  $('home').addEventListener('careerchange',()=>trophies.refresh(s.career))
  await changeCar()
  light=new T.PointLight(0xffefdd,0,3);light.position.set(.32,1.84,1.5);showroom.add(light)
- display=cinema(renderer,showroom,camera,-1,s.quality)
- ui=menu(changeCar,()=>{resize();showroom.children.find(o=>o.isDirectionalLight).castShadow=s.quality>0;display.dispose();display=cinema(renderer,showroom,camera,-1,s.quality)},audio,backend,loadingScore,recommendedFPS);bind()
+ display=cinema(renderer,showroom,camera,-1,detailLevel(s.quality))
+ ui=menu(changeCar,()=>{resize();showroom.children.find(o=>o.isDirectionalLight).castShadow=s.quality>0;display.dispose();display=cinema(renderer,showroom,camera,-1,detailLevel(s.quality))},audio,backend,loadingScore,recommendedFPS);bind()
  await loading(83,tr('Hoàn thiện ánh sáng và phản xạ'))
  drawMenu()
  await finishLoadFrame(renderer)

@@ -26,7 +26,7 @@ export function rainSlope(world,tick,range){
 
 // All frequencies below the asphalt atlas are world-locked. A road patch,
 // paint and its water film share the same aggregate and rain phase.
-export function roadSurface(asphalt,track,quality,group){
+export function roadSurface(asphalt,track,quality,group,ultra=false){
   const {id,precipitation}=track
   const rainy=precipitation==='rain',ice=precipitation==='snow'
   const world=positionWorld.xz,view=cameraPosition.sub(positionWorld),distance=view.length()
@@ -47,7 +47,9 @@ export function roadSurface(asphalt,track,quality,group){
   const drySlope=gradient.mul(film.mul(-.68).add(1)).mul(id===3?.32:.51)
   const slope=drySlope.add(drops.mul(exposed).mul(film))
   const tilt=s=>mat3(cameraViewMatrix).mul(vec3(s.x,0,s.y))
-  asphalt.normalNode=normalMap(normal.rgb).add(tilt(slope)).normalize()
+  // Ultra Low reads the baked asphalt maps directly. Keep the night lamp
+  // lattice and emissive signs below so the route is legible in the dark.
+  if(!ultra)asphalt.normalNode=normalMap(normal.rgb).add(tilt(slope)).normalize()
   const response=chip.mul(.69).mul(close).add(large.mul(.31)).add(1)
   const color=texture(asphalt.map).rgb
   // Deposits collect next to kerbs in the lee of the rail. Use the same
@@ -57,13 +59,13 @@ export function roadSurface(asphalt,track,quality,group){
   const amount=deposit?channel.add(large.mul(.083)).add(chip.mul(.036)).smoothstep(ice?.355:.412,.498)
     .mul(exposed).mul(ice?.91:rainy?.22:id===1||id===5?.48:.27):null
   const surface=color.mul(response)
-  asphalt.colorNode=amount?mix(surface,deposit.mul(chip.mul(.82).add(.95)),amount):surface
+  if(!ultra)asphalt.colorNode=amount?mix(surface,deposit.mul(chip.mul(.82).add(.95)),amount):surface
   const baseRough=atlas.g.add(chip.mul(.19)).add(large.mul(.088))
     .add(exposed.oneMinus().mul(rainy||ice?.17:0)).clamp(.115,.97)
   const rough=amount?mix(baseRough,.86,amount):baseRough
-  asphalt.roughnessNode=rough
+  if(!ultra)asphalt.roughnessNode=rough
   // Indirect contact darkening under the guardrail and inside paver joints.
-  asphalt.aoNode=curb.mul(-.42).add(1).mul(atlas.b)
+  if(!ultra)asphalt.aoNode=curb.mul(-.42).add(1).mul(atlas.b)
 
   // Static street lamps are sampled on the same lattice as the roadway.
   // Only their longitudinal attenuation is interpolated. The transverse

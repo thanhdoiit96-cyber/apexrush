@@ -7,7 +7,7 @@ const warningTime=1.65
 
 // Choose a single banner before touching the DOM. An imminent collision
 // outranks points, routing and gear prompts, even across the lap seam.
-export function raceSignal(race,mode,kills=0,mobile=null){
+export function raceSignal(race,mode,kills=0,mobile=null,gasKeys){
  const p=race.cars[0],t=race.track
  if(p.finished)return null
  if(p.wreck){
@@ -41,7 +41,7 @@ export function raceSignal(race,mode,kills=0,mobile=null){
   if(ramp)return {kind:'route',title:tr('DỐC NHẢY'),side:Math.sign(ramp.offset)}
  }
  if(mobile?.autoGas&&mode==='count')return {kind:'shift',title:tr('GA TỰ ĐỘNG')}
- const cue=!mobile?.autoGas&&shiftCue(p,race.specs[0],mode==='count',!!mobile)
+ const cue=!mobile?.autoGas&&shiftCue(p,race.specs[0],mode==='count',!!mobile,gasKeys)
  if(cue&&(mode==='count'||mode==='race'))return {kind:'shift',title:cue,boost:p.nitro}
  if(p.nitro)return {kind:'nitro',title:'NITRO',value:Math.ceil(p.boost*100)+'%',fill:p.boost}
  if(p.draft)return {kind:'draft',title:tr('NÚP GIÓ')}

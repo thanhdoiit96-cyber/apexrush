@@ -1,6 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fpsLimits,fpsSetting,cityResolution,framePacer,recommendFPS,performanceHint,pixelRatio} from '../src/framePacing.js'
+import {fpsLimits,fpsSetting,cityResolution,framePacer,recommendFPS,performanceHint,pixelRatio,qualitySetting,detailLevel,ultraLow} from '../src/framePacing.js'
+
+test('Ultra Low uses the no-post detail path and preserves existing save slots',()=>{
+ for(const q of [0,1,2])assert.equal(detailLevel(qualitySetting(q)),q)
+ assert.equal(qualitySetting(-1),ultraLow)
+ assert.equal(detailLevel(ultraLow),0)
+ for(const bad of [undefined,NaN,'-1',3,-2,null])assert.equal(qualitySetting(bad),1)
+})
+
+test('Ultra Low stays below Performance in both orientations and respects slower frame caps',()=>{
+ for(const [w,h] of [[1280,720],[1920,1080],[1080,1920],[3840,2160],[390,844]]){
+  const ratio=pixelRatio(ultraLow,w,2,h)
+  assert.ok(ratio<pixelRatio(0,w,2,h))
+  assert.ok(ratio*Math.max(w,h)<=960)
+ }
+ const adjust=cityResolution()
+ for(let n=0;n<8;n++)assert.equal(adjust(1000/30,30,ultraLow,1),1)
+})
 
 test('performance limits the long edge without reducing the other presets',()=>{
  for(const [width,height] of [[1920,1080],[1080,1920],[3840,2160]]){
@@ -48,7 +65,7 @@ test('only sustained unrestricted samples adjust the automatic limit',()=>{
 })
 
 test('city load reduces resolution only after sustained pressure and recovers slowly',()=>{
- for(const [quality,min] of [[0,1],[1,.76],[2,.84]]){
+ for(const [quality,min] of [[ultraLow,.76],[0,1],[1,.76],[2,.84]]){
   const regulate=cityResolution()
   let scale=1
   for(const ms of [40,17,28,16])assert.equal(regulate(ms,60,quality,scale),1)

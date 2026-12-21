@@ -5,6 +5,38 @@ import {setLanguage,tr,lapCount,carCount,decimal} from '../src/i18n.js'
 import {credits,missions} from '../src/career.js'
 import {profile} from '../src/profile.js'
 import {shiftCue} from '../src/vehicleDynamics.js'
+import {preferences,bindings,drivingHelp,rebind,bindingLabel} from '../src/preferences.js'
+
+test('settings are isolated, validated and reset without touching the garage or race records',()=>{
+ const career={balance:5000},tune={color:'#ac0034'}
+ const saved={career,tune,best:{saigon7:100},track:7,car:3,quality:-1,masterVolume:38,
+  language:'en',difficulty:2,muted:true,loadingSong:'carbon-fiber',bindings:bindings()}
+ const draft=preferences(saved)
+ rebind(draft.bindings,'camera',0,'KeyP')
+ assert.equal(saved.bindings.camera[0],'KeyC')
+ Object.assign(saved,preferences())
+ assert.equal(saved.career,career)
+ assert.equal(saved.tune,tune)
+ assert.deepEqual([saved.best.saigon7,saved.track,saved.car],[100,7,3])
+ assert.deepEqual(preferences(saved),preferences())
+ assert.deepEqual([saved.muted,saved.masterVolume,saved.musicVolume,saved.quality,saved.fpsLimit,saved.language,saved.laps],
+  [false,100,60,1,-1,'vi',2])
+ assert.equal(preferences({blood:false}).crackedGlass,0)
+ assert.equal(preferences({effectsVolume:300}).effectsVolume,100)
+})
+
+test('binding conflicts swap keys and invalid saved data cannot remove controls',()=>{
+ const keys=bindings()
+ assert.ok(rebind(keys,'gas',0,'KeyS'))
+ assert.equal(keys.brake[0],'KeyW')
+ assert.equal(bindingLabel(keys.gas),'S / ↑')
+ assert.match(drivingHelp(keys),/S .*↑/)
+ assert.match(shiftCue({rpm:900},{},true,false,bindingLabel(keys.gas)),/S \/ ↑/)
+ assert.deepEqual(bindings(JSON.parse(JSON.stringify(keys))),keys)
+ for(const key of ['Escape','Tab','AltLeft','Enter','<script>'])assert.equal(rebind(keys,'gas',0,key),false)
+ keys.brake[0]='KeyS'
+ assert.deepEqual(bindings(keys),bindings())
+})
 
 test('new HUD layouts are optional and unknown preferences fall back to Vietnamese and twin dials',()=>{
  assert.deepEqual(hudStyles,['classic','compact','digital'])

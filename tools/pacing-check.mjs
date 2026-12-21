@@ -44,6 +44,7 @@ try{
  await wait('home')
 
  await page.click('#settings')
+ await page.click('#tab-graphics')
  assert.equal(await page.inputValue('#fpsLimit'),'-1')
  assert.match(await page.innerText('#fpsHint'),/(30|60) FPS/)
  await page.screenshot({path:join(out,'settings.jpg'),quality:92})
@@ -54,6 +55,7 @@ try{
  await page.reload()
  await wait('home')
  await page.click('#settings')
+ await page.click('#tab-graphics')
  assert.equal(await page.inputValue('#fpsLimit'),'30')
  assert.match(await page.innerText('#fpsHint'),/Recommended for this device/i)
  await page.setViewportSize({width:390,height:844})

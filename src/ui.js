@@ -1,13 +1,12 @@
-import {touchDevice,touchHelp,installHint} from './mobileControls.js'
-import {tr,setLanguage,decimal,lapCount,carCount,soloCount} from './i18n.js'
-import {fpsSetting,fpsLimits} from './framePacing.js'
-import {hudStyles,hudStyle,instrumentsHUD} from './instruments.js'
+import {tr,setLanguage,decimal,carCount,soloCount} from './i18n.js'
 import {currentFinishes,recordKey} from './profile.js'
-import {loadingTracks} from './loadingTracks.js'
-import {savePlayer,playerStatus,currentUser} from './player.js'
+import {savePlayer,currentUser} from './player.js'
+import {preferences} from './preferences.js'
+import {mixer,openSettings} from './settingsDialog.js'
 import {events,eventName} from './lighting.js'
 import {cars} from './cars.js'
 import {createTrack} from './tracks.js'
+import {startLine} from './startGrid.js'
 import {career,credits,prices,carLocked,parts,offer,purchase,starter} from './career.js'
 import {achievements,newAwards} from './achievements.js'
 import {missionBoard,showAwards,honorsButton,ratings,awardNotice} from './milestones.js'
@@ -22,24 +21,12 @@ try{
  if(raw&&!localStorage.getItem('apex-v2'))raw.best={}
  if(raw&&courses[raw.track]&&cars[raw.car]&&raw.tune&&raw.best&&[1,2,3].includes(raw.laps))Object.assign(settings,raw)
 }catch{}
-settings.fpsLimit=fpsSetting(settings.fpsLimit)
-settings.crackedGlass=Number(!!(settings.crackedGlass??settings.blood??true))
+Object.assign(settings,preferences(settings))
 delete settings.blood
-// Keep explicit lap choices for this series. The previous layouts had a one-lap default.
 if(!settings.longCircuits){settings.laps=2;settings.longCircuits=true}
-settings.language=setLanguage(settings.language)
-settings.hud=hudStyle(settings.hud)
-settings.autoGas=settings.autoGas===0?0:1
-settings.autoFullscreen=settings.autoFullscreen===0?0:1
-settings.tiltSteering=settings.tiltSteering===1?1:0
-settings.tiltSensitivity=[0,1,2].includes(settings.tiltSensitivity)?settings.tiltSensitivity:1
+setLanguage(settings.language)
 settings.career=career(settings.career)
 settings.finishes=currentFinishes(settings.finishes)
-const soundChannels={masterVolume:'Âm thanh tổng',musicVolume:'Nhạc nền',effectsVolume:'Hiệu ứng'}
-for(const key of Object.keys(soundChannels)){
- const value=settings[key]
- settings[key]=Number.isFinite(value)?Math.max(0,Math.min(100,Math.round(value))):key==='musicVolume'?60:100
-}
 export const selectedCarLocked=()=>carLocked(settings.career,settings.car)
 export function save(){
  return savePlayer(settings)
@@ -65,7 +52,7 @@ export function mapPainter(canvas,t){
  const dot=(p,c,r)=>{ctx.beginPath();ctx.arc(...pt(p),r,0,Math.PI*2);ctx.fillStyle=c;ctx.fill();ctx.strokeStyle='#101623';ctx.lineWidth=3;ctx.stroke()}
  return racers=>{
   ctx.clearRect(0,0,w,h);ctx.drawImage(base,0,0)
-  if(!racers){dot(path[0],'#ff855d',11);return}
+  if(!racers){dot(t.sample(startLine(t)).pos,'#ff855d',11);return}
   for(const c of [...racers].reverse())if(!c.retired)dot(t.sample(c.distance,c.offset).pos,c.id?'#ff8057':'#e2ff2d',c.id?6:11)
  }
 }
@@ -328,121 +315,27 @@ export function menu(changeCar,resize,audio,backend,loadingScore,recommendedFPS)
   audio.mute(s.muted)
   save()
  }
+ let menuQuality=s.quality
+ function syncSettings(){
+  setLanguage(s.language)
+  audio.setVolumes(s)
+  audio.mute(s.muted)
+  if(menuQuality!==s.quality){menuQuality=s.quality;resize()}
+ }
  function attachMixer(){
-  const panel=document.createElement('div')
-  panel.className='mixer'
-  panel.innerHTML='<div class="mixerTitle"><b class="eyebrow">'+tr('Âm thanh')+'</b><label><input id="sound" type="checkbox"> '+tr(touchDevice()?'Tắt tiếng':'Tắt tiếng · M')+'</label></div>'+
-   Object.entries(soundChannels).map(([key,label])=>
-    '<div class="volumeLine"><label for="'+key+'">'+tr(label)+'</label>'+
-    '<input type="range" min="0" max="100" id="'+key+'" value="'+s[key]+'">'+
-    '<output for="'+key+'">'+s[key]+'%</output></div>').join('')+
-   '<a class="audioCredit" href="/engine-credits.txt" target="_blank" rel="noopener">'+tr('Nguồn âm thanh động cơ')+' ↗</a>'
-  const columns=$('dialog').querySelector('.settingsColumns')
-  if(columns){
-   panel.insertAdjacentHTML('beforeend',`<div class="songPicker">
-    <label for="loadingSong">${tr('Nhạc tải game')}</label>
-    <a class="audioCredit" href="/music-credits.txt" target="_blank" rel="noopener">${tr('Nguồn nhạc')} ↗</a>
-    <select id="loadingSong"><option value="auto">${tr('Luân phiên')}</option>
-     ${loadingTracks.map(song=>`<option value="${song.id}">${song.title} · ${song.artist}</option>`).join('')}
-    </select>
-    <button type="button" id="previewSong" aria-pressed="false">▶  ${tr('Nghe thử')}</button>
-   </div>`)
-   columns.append(panel)
-   const picker=$('loadingSong'),preview=$('previewSong')
-   picker.value=loadingTracks.some(song=>song.id===s.loadingSong)?s.loadingSong:'auto'
-   preview.onclick=()=>loadingScore.preview(preview)
-   picker.onchange=()=>{
-    const playing=preview.getAttribute('aria-pressed')==='true'
-    loadingScore.stop()
-    s.loadingSong=picker.value
-    if(playing)loadingScore.preview(preview)
-    save()
-   }
-   loadingScore.refreshPreview(preview)
-  }
-  else if(touchDevice())$('dialog').append(panel)
-  else $('dialog').querySelector('button').before(panel)
-  const mute=$('sound')
-  mute.checked=s.muted
-  const syncPreview=()=>{if(columns)loadingScore.refreshPreview($('previewSong'))}
-  mute.onchange=()=>{toggleMute();syncPreview()}
-  for(const key of Object.keys(soundChannels)){
-   const slider=$(key)
-   slider.oninput=()=>{
-    s[key]=slider.valueAsNumber
-    slider.nextElementSibling.textContent=s[key]+'%'
-    if(key==='masterVolume'&&s[key]>0&&s.muted){mute.checked=false;toggleMute()}
-    audio.setVolumes(s)
-    syncPreview()
-    save()
-   }
-  }
+  mixer(s,()=>{audio.setVolumes(s);save()})
  }
- $('settings').onclick=()=>{
-  const field=(label,key,values,first=0)=>`<label class="settingField" for="${key}">${tr(label)}
-    <select id="${key}">${values.map((v,i)=>`<option value="${i+first}" ${s[key]===i+first?'selected':''}>${tr(v)}</option>`).join('')}</select></label>`
-  const mobile=touchDevice()
-  const fpsOptions=fpsLimits.map(value=>{
-   const label=value===-1?tr('Tự động'):value===0?tr('Không giới hạn'):value+' FPS'
-   return '<option value="'+value+'" '+(value===s.fpsLimit?'selected':'')+'>'+label+'</option>'
-  }).join('')
-  const names={classic:'Đồng hồ kép',compact:'Đồng hồ đơn',digital:'Điện tử'}
-  const tiles=hudStyles.map(id=>`<label class="instrumentOption">
-   <input type="radio" name="hud" value="${id}" ${s.hud===id?'checked':''}>
-   <span class="instrumentSample" aria-hidden="true"></span>
-   <span>${tr(names[id])}</span>
-  </label>`).join('')
-  modal(`<div class="settingsBody">
-   <div class="settingsHead">
-    <div><h3>${tr('Cài đặt')}</h3><small>${playerStatus()} · ${soloCount(bank.races)} · ${carCount(bank.owned.filter(Boolean).length+'/'+cars.length)}</small></div>
-    <label for="language"><span>${tr('Ngôn ngữ')}</span><select id="language"><option value="vi" lang="vi">Tiếng Việt</option><option value="en" lang="en">English</option></select></label>
-   </div>
-   <fieldset class="hudChoices"><legend>${tr('Đồng hồ HUD')}</legend><div>${tiles}</div></fieldset>
-   <div class="settingsColumns">
-    <div class="raceFields">
-     ${mobile?field('Điều khiển','tiltSteering',['Chạm trái / phải','Nghiêng máy'])+
-       field('Độ nhạy nghiêng','tiltSensitivity',['Thấp','Vừa','Cao'])+
-       field('Ga tự động','autoGas',['Tắt','Bật'])+
-       field('Toàn màn hình khi đua','autoFullscreen',['Tắt','Bật'])+
-       (installHint()?'<p class="installHint">'+installHint()+'</p>':''):''}
-     ${field('Đồ họa','quality',['Hiệu năng','Cân bằng','Chi tiết cao'])}
-     <div class="fpsChoice">
-      <label class="settingField" for="fpsLimit">${tr('Giới hạn FPS')}
-       <select id="fpsLimit" aria-describedby="fpsHint">${fpsOptions}</select>
-      </label>
-      <small id="fpsHint" aria-live="polite"></small>
-     </div>
-     ${field('Đối thủ','difficulty',['Dễ','Tiêu chuẩn','Khó'])}
-     ${field('Số vòng','laps',[1,2,3].map(lapCount),1)}
-     ${field('Nứt kính khi va chạm','crackedGlass',['Tắt','Bật'])}
-    </div>
-   </div>
-   <div class="shortcuts"><b>${backend}</b>${mobile?tr(touchHelp):`<span>WASD / ↑↓←→</span><span>Space · Drift</span><span>Shift · Nitro</span><span>R · ${tr('Cứu xe')}</span><span>C · Camera</span><span>Esc · ${tr('Tạm dừng')}</span>`}</div>
-  </div>`,[[tr('Áp dụng'),()=>{
-   loadingScore.stop()
-   const oldQuality=s.quality // Language and HUD changes do not require a new renderer.
-   for(const key of ['laps','difficulty','quality','crackedGlass','fpsLimit'])s[key]=+$(key).value
-   if(mobile)for(const key of ['tiltSteering','tiltSensitivity','autoGas','autoFullscreen'])s[key]=+$(key).value
-   s.hud=hudStyle($('dialog').querySelector('[name="hud"]:checked').value)
-   s.language=setLanguage($('language').value)
-   if(oldQuality!==s.quality)resize()
+ $('settings').onclick=()=>openSettings({
+  settings:s,modal,backend,score:loadingScore,recommendedFPS,
+  status:(currentUser()?tr('Lưu riêng trên máy này'):tr('Khách · Lưu trên máy này'))+' · '+soloCount(bank.races)+' · '+carCount(bank.owned.filter(Boolean).length+'/'+cars.length),
+  apply(draft){
+   Object.assign(s,draft)
+   syncSettings()
    tab(page)
-   $('settings').focus({preventScroll:true})
-  },'primary']])
-  const updateHint=()=>{
-   const fps=recommendedFPS(+$('quality').value)
-   $('fpsHint').textContent=tr('Đề xuất cho máy này')+' · '+fps+' FPS'
   }
-  $('quality').onchange=updateHint
-  updateHint()
-  $('language').value=s.language
-  $('language').onchange=()=>{$('dialog').querySelector('.primary').textContent=$('language').value==='en'?'Apply':'Áp dụng'}
-  attachMixer()
-  $('dialog').querySelectorAll('.instrumentSample').forEach((sample,i)=>{
-   const render=instrumentsHUD(sample,hudStyles[i],true)
-   render({gear:4,speed:52,rpm:6240,throttle:.82,boost:.6},{gears:[0,1,2,3,4,5,6,7]},false)
-  })
- }
- tab(0);audio.setVolumes(s);audio.mute(s.muted)
- return {next,tab,shop,unlock:()=>buy('unlock'),pickCar,focusCar,toggleMute,attachMixer,refreshPlayer(){tab(page);return changeCar()}}
+ })
+ syncSettings()
+ tab(0)
+ return {next,tab,shop,unlock:()=>buy('unlock'),pickCar,focusCar,toggleMute,attachMixer,
+  refreshPlayer(){syncSettings();tab(page);return changeCar()}}
 }

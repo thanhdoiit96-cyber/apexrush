@@ -197,7 +197,7 @@ const exhaustTrim={
  revuelto:{plate:[.407,.086,.357,2.364,.525,'#ff5812'],radius:.029,back:2.307},
  zproto:{plate:[.355,.111,.494,2.18,-.09,'#f3c30a'],radius:.044,back:2.126}
 }
-export function createCar(index=0,options={},low=false,course=-1){
+export function createCar(index=0,options={},low=false,course=-1,rivalWheel=null){
   const spec=cars[index]??cars[0],{length,width,axles,roof,cabin,rise,bulge,tail}=spec
   if(spec.key)options={color:spec.color,spoiler:spec.spoiler,livery:spec.livery,caliper:spec.caliper,finish:['zproto','c8','luxa','vf9'].includes(spec.key)?'pearl':'metallic',...options}
   const {color='#ff5708',finish='metallic',livery=false,wheels=0,spoiler=false,caliper='#ef3026',flame='#3cd9ff'}=options
@@ -258,7 +258,7 @@ export function createCar(index=0,options={},low=false,course=-1){
     const rig=assemble(template,spec,root,body,low,options,{
       Paint:paint,Void:vent,Graphite:alloy,Lining:lining,Glass:glass,Rim:wheelMat,Rotor:rotor,Rubber:rubber,Carbon:carbon,
       White:white,Red:red,Caliper:standard('Caliper',caliper,.34,.26)
-    })
+    },rivalWheel)
     if(exhaustTrim[spec.key]){
       const {plate:[w,h,y,z,tilt,accent],radius,back}=exhaustTrim[spec.key]
       const plate=new T.Mesh(new T.BoxGeometry(w,h,.011),standard('Rear plate',0xffffff,.13,.31))

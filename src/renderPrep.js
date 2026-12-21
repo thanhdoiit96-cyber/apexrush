@@ -1,6 +1,6 @@
 // Keep first-use pipeline compilation, uploads and the initial shadow / mirror
 // passes behind the opaque loading screen. Never wait during a live race.
-export async function finishLoadFrame(renderer){
+export async function finishLoadFrame(renderer,yieldFrame=true){
  const {device,gl}=renderer.backend
  if(device)await device.queue.onSubmittedWorkDone()
  else if(gl){
@@ -14,7 +14,7 @@ export async function finishLoadFrame(renderer){
    }finally{gl.deleteSync(fence)}
   }
  }
- if(!document.hidden)await new Promise(resolve=>requestAnimationFrame(resolve))
+ if(yieldFrame&&!document.hidden)await new Promise(resolve=>requestAnimationFrame(resolve))
 }
 
 // Use the actual race render targets, formats, lights and post-processing.

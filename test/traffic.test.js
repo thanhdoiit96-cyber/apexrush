@@ -103,7 +103,7 @@ test('oncoming hits transfer momentum by mass and overlap without reapplying dam
  function collision(offset,model){
   const r=new Race(circuits[0]),p=r.cars[0]
   const o={distance:4,offset:0,speed:22,model,start:4,lane:0,phase:0}
-  Object.assign(p,{speed:44,offset,nitro:true})
+  Object.assign(p,{distance:0,speed:44,offset,nitro:true})
   r.traffic=[o]
   meetTraffic(r,p)
   assert.ok(!p.wreck&&!p.nitro&&p.damage>0)
@@ -124,7 +124,7 @@ test('oncoming hits transfer momentum by mass and overlap without reapplying dam
 test('two VF 3s only collide when their compact body footprints overlap',()=>{
  const spec=vinfast[0]
  const r=new Race(circuits[0],spec),p=r.cars[0]
- Object.assign(p,{offset:0,speed:33})
+ Object.assign(p,{distance:0,offset:0,speed:33})
  const o={distance:spec.length+.05,offset:0,speed:18,model:1}
  r.traffic=[o]
  meetTraffic(r,p)
@@ -144,7 +144,7 @@ test('severe traffic impacts spin both cars, then recover without takedown credi
  r.cars.length=1
  const o={start:4,lane:0,phase:0,model:1}
  r.traffic=[o]
- Object.assign(p,{speed:65,offset:0})
+ Object.assign(p,{distance:0,speed:65,offset:0})
  r.step(1/120,{gas:true})
  assert.ok(p.wreck&&o.wreck&&p.speed<30)
  r.step(.4)

@@ -1,4 +1,5 @@
 import {campusFront} from './quyHoa.js'
+import {gridSlot,startLine} from './startGrid.js'
 import {routeInstances} from './routeInstances.js'
 import {lampMist,mountingHeight,outreach,setback,streetPools} from './streetLights.js'
 import {roadSurface} from './roadSurface.js'
@@ -137,7 +138,7 @@ function graphics(id) {
   return {banner,ramp,arrows:[arrow(-1),arrow(1)],cuts:[arrow(-1,true),arrow(1,true)],charge:[arrow(-1,'charge'),arrow(1,'charge')]}
 }
 
-export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
+export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared,ultra=false){
   const {id,width,length,forks,ramps}=track,half=width/2
   const loader=new GLTFLoader()
   // Downloads overlap paving. Handle each failure immediately, before
@@ -151,7 +152,7 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
     quality&&![3,4,5].includes(id)?optional('/road-marker.glb'):null])
   const group=new T.Group();group.name='Raceway';scene.add(group)
   const asphalt=paving(id,quality,await prepared),art=graphics(id)
-  const {mirror,tick,tilt,gradient,drops,planeOrigin,planeNormal}=roadSurface(asphalt,track,quality,group)
+  const {mirror,tick,tilt,gradient,drops,planeOrigin,planeNormal}=roadSurface(asphalt,track,quality,group,ultra)
   const cement=paint(512,192,(g,w,h)=>{
     let seed=173
     const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
@@ -172,22 +173,26 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
     grime.addColorStop(0,'#100e0911');grime.addColorStop(.47,'#100e0900');grime.addColorStop(1,'#100e09a0')
     g.fillStyle=grime;g.fillRect(0,0,w,h)
   },true)
-  const concrete=new T.MeshStandardMaterial({vertexColors:true,map:cement,bumpMap:cement,bumpScale:.024,roughness:.89,metalness:.025,side:T.DoubleSide})
+  const concrete=new T.MeshStandardMaterial({vertexColors:true,map:cement,bumpMap:ultra?null:cement,bumpScale:.024,roughness:.89,metalness:.025,side:T.DoubleSide})
   const metal=new MeshStandardNodeMaterial({vertexColors:true,roughness:.32,metalness:.77,side:T.DoubleSide})
   // Zinc mottling and oxidation in world space, continuous across rail sections.
   const zinc=texture(asphalt.grainMap,vec2(positionWorld.x.add(positionWorld.z.mul(.67)),positionWorld.y.mul(3).add(positionWorld.z.mul(.11))))
   const dirt=texture(asphalt.grainMap,positionWorld.xz.mul(.19)).g
-  metal.colorNode=vec3(zinc.r.mul(.32).add(.71)).mul(dirt.mul(.29).add(.76))
-  metal.roughnessNode=zinc.g.mul(.27).add(dirt.mul(.13)).add(id===0?.15:.23)
+  if(!ultra){
+    metal.colorNode=vec3(zinc.r.mul(.32).add(.71)).mul(dirt.mul(.29).add(.76))
+    metal.roughnessNode=zinc.g.mul(.27).add(dirt.mul(.13)).add(id===0?.15:.23)
+  }
   const paintMat=new MeshStandardNodeMaterial({vertexColors:true,roughness:.56,metalness:.02,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,alphaTest:.27})
   const grain=texture(asphalt.grainMap,positionWorld.xz.mul(.79))
   const speck=texture(asphalt.grainMap,positionWorld.xz.mul(.123)).g
   const fringe=uv().x.sub(.5).abs().smoothstep(.26,.5)
   const wear=grain.r.mul(.81).add(speck.mul(.56)).sub(fringe.mul(.22))
-  paintMat.colorNode=vec3(wear.mul(.47).add(.45))
-  paintMat.opacityNode=wear
-  paintMat.roughnessNode=grain.r.mul(.18).add(track.precipitation==='rain'?.22:track.precipitation==='snow'?.36:.51)
-  paintMat.normalNode=normalViewGeometry.add(tilt(gradient.mul(.3))).normalize()
+  if(!ultra){
+    paintMat.colorNode=vec3(wear.mul(.47).add(.45))
+    paintMat.opacityNode=wear
+    paintMat.roughnessNode=grain.r.mul(.18).add(track.precipitation==='rain'?.22:track.precipitation==='snow'?.36:.51)
+    paintMat.normalNode=normalViewGeometry.add(tilt(gradient.mul(.3))).normalize()
+  }
   const led=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,toneMapped:false})
   const rubber=new T.MeshBasicMaterial({color:0x10131a,transparent:true,depthWrite:false,opacity:.31,side:T.DoubleSide})
   const urban=[0,3,4,5].includes(id),accent=sideColors[id]
@@ -224,7 +229,7 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
   }
   if(id===0)for(let d=55;d<=445;d+=30)station(d)
   for(let d=14;d<length-8;d+=spacing){
-    if(track.railAt(d)||id===0&&d<460||id===6&&d<163||inTunnel(d)>0||track.waterAt(d)||Math.abs(d-45)<6)continue
+    if(track.railAt(d)||id===0&&d<460||id===6&&d<163||inTunnel(d)>0||track.waterAt(d)||Math.abs(d-startLine(track))<6)continue
     station(d)
   }
   lighting[steps]=lighting[0]
@@ -468,7 +473,7 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
     const a=anchor(d)
     for(const s of [-1,1])model(post,matte,a,s*(boundary(a,s)+.23),.53,0,.117,.48,.117,0x483732)
   }
-  for(const d of [0,45]){
+  for(const d of new Set([0,startLine(track)])){
     const a=anchor(d),scale=(half+.57)/10.7
     if(arch){
       const root=arch.clone(true)
@@ -481,15 +486,21 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
     }
     model(plane,art.banner,a,0,7.49,.81,10.9*scale,1.57,1)
     model(plane,art.banner,a,0,7.49,.42,10.9*scale,1.57,1,0xffffff,Math.PI)
-  }
-  for(let k=0;k<3;k++){
-    const a=anchor(k*.55),b=anchor((k+1)*.55)
-    for(let j=0;j<32;j++){
-      strip(paintMat,a,b,-half+j*width/32,-half+(j+1)*width/32,.024,(k+j)%2?0xe6e7e3:0x101a26)
+    if(d!==0){
+      // The separate starting stripe must not look like a second finish.
+      strip(paintMat,a,anchor(d+.38),-half,half,.024,0xe6e7e3)
+      continue
+    }
+    for(let k=0;k<3;k++){
+      const from=anchor(d+k*.55),to=anchor(d+(k+1)*.55)
+      for(let j=0;j<32;j++){
+        strip(paintMat,from,to,-half+j*width/32,-half+(j+1)*width/32,.024,(k+j)%2?0xe6e7e3:0x101a26)
+      }
     }
   }
-  for(let i=1;i<=5;i++){
-    const d=i*5.5,x=[0,.44,-.48,.16,-.23,.56][i]*half
+  for(let i=0;i<6;i++){
+    const {distance,offset:x}=gridSlot(track,i)
+    const d=distance<0?length+distance:distance
     const a=anchor(d+1.1),b=anchor(d+2.4)
     strip(paintMat,anchor(d+2.24),b,x-1.35,x+1.35,.021,0xe7e8e3)
     for(const s of [-1,1])strip(paintMat,a,b,x+s*1.35,x+s*1.21,.021,0xe7e8e3)
@@ -678,7 +689,7 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
     renderGroups.push({mesh,d:(chunk+.5)*length/chunks})
   }
   batches.clear()
-  const near=[220,360,510][quality]
+  const near=ultra?155:[220,360,510][quality]
   for(const p of parts.values()){
     const delineator=markerParts.some(part=>part.geometry===p.geo)
     const range=p.mat===mist?205:delineator?Math.min(near,230):near
