@@ -8,7 +8,6 @@ import {cars} from './cars.js'
 import {createTrack} from './tracks.js'
 import {startLine} from './startGrid.js'
 import {career,credits,prices,carLocked,parts,offer,purchase,starter} from './career.js'
-import {achievements,newAwards} from './achievements.js'
 import {missionBoard,showAwards,honorsButton,ratings,awardNotice} from './milestones.js'
 export const $=id=>document.getElementById(id)
 const pad=n=>String(n).padStart(2,'0')
@@ -126,7 +125,7 @@ export function menu(changeCar,resize,audio,backend,loadingScore,recommendedFPS)
   if(!save())$('wallet').textContent+=' · '+tr('Chưa lưu')
  }
  function contracts(){
-  $('contracts').innerHTML=missionBoard(s.track,events[s.track][0],bank)
+  $('contracts').innerHTML=missionBoard(s.track,events[s.track][0],bank,s.laps,s.difficulty)
  }
  function upgradeList(){
   const levels=bank.upgrades[s.car],locked=selectedCarLocked()
@@ -145,12 +144,14 @@ export function menu(changeCar,resize,audio,backend,loadingScore,recommendedFPS)
   if(!item)return
   const unlock=key==='unlock',name=cars[index].name
   const title=unlock?name:tr(parts[key].title)+' · '+tr('Cấp')+' '+item.level
-  const remaining=bank.balance-item.cost
+  const affordable=bank.balance>=item.cost
+  const remaining=bank.balance-item.cost+(affordable?item.rewards.total:0)
   const returnFocus=()=>{if(unlock)$('go').focus({preventScroll:true})
    else $('tuning').querySelector('[data-buy="'+key+'"]')?.focus({preventScroll:true})
   }
   const summary='<div class="eyebrow">'+(unlock?tr('Mở khóa xe'):name)+'</div><h3>'+title+'</h3>'+
    '<div class="quote"><p>'+tr('Giá')+'<b>'+credits(item.cost)+'</b></p><p>'+tr('Số dư')+'<b>'+credits(bank.balance)+'</b></p>'+
+   (affordable&&item.rewards.total?'<p>'+tr('Thành tựu và danh hiệu')+'<b>+'+credits(item.rewards.total)+'</b></p>':'')+
    '<p>'+(remaining<0?tr('Cần thêm'):tr('Còn'))+'<b>'+credits(Math.abs(remaining))+'</b></p></div>'
   if(remaining<0){
    modal(summary+'<p>'+tr('Đua bằng xe đã sở hữu để kiếm thêm CR.')+'</p>',[
@@ -158,17 +159,15 @@ export function menu(changeCar,resize,audio,backend,loadingScore,recommendedFPS)
    return
   }
   modal(summary,[[tr('Xác nhận'),()=>{
-   const before=achievements(bank)
    if(index!==s.car||!purchase(bank,index,key))return
    if(page===1)garage(true)
    if(page===3)contracts()
    refresh()
    returnFocus()
-   const earned=newAwards(before,achievements(bank))
-   if(earned.length){
+   if(item.rewards.total){
     const notice=document.createElement('div')
     notice.className='awardToast'
-    notice.innerHTML=awardNotice(earned)
+    notice.innerHTML=awardNotice(item.rewards)
     $('home').querySelector('.awardToast')?.remove()
     $('home').append(notice)
     setTimeout(()=>notice.remove(),3600)

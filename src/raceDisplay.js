@@ -1,13 +1,12 @@
 import {recordKey} from './profile.js'
-import {achievements,newAwards} from './achievements.js'
 import {raceAwards} from './milestones.js'
 import {tr} from './i18n.js'
 import * as T from 'three/webgpu'
-import {credits,missions,settle} from './career.js'
+import {credits,difficultyBonus,missions,settle} from './career.js'
 import {$,format,modal,settings,save} from './ui.js'
 import {eventName} from './lighting.js'
 
-let earned,receipt,record,saved,side,lastTick=-1,lastKills=0,alertUntil=0
+let receipt,record,saved,side,lastTick=-1,lastKills=0,alertUntil=0
 const ease=x=>T.MathUtils.smoothstep(x,0,1)
 const temp=new T.Vector3()
 export function resetDisplay(){
@@ -31,9 +30,7 @@ export function showProgress(race,p){
 }
 export function crossLine(race){
  const p=race.cars[0],track=race.track.id
- const before=achievements(settings.career)
  receipt=settle(settings.career,race)
- earned=newAwards(before,achievements(settings.career))
  const key=recordKey(track)
  record=!settings.best[key]||p.bestLap<settings.best[key]
  if(record)settings.best[key]=p.bestLap
@@ -67,11 +64,15 @@ export function showResults(race,actions){
  const p=race.cars[0],r=receipt
  const standings=r.table.map(c=>'<div class="placing '+(c.id?'':'you')+'"><b>'+c.rank+'</b><span>'+(c.id?c.name:tr('BẠN'))+'</span><em>'+(c.time===null?'− '+c.gap+' m':format(c.time))+'</em></div>').join('')
  const list=r.goals.map(g=>'<div class="breakdown '+(g.ok?'met':'')+'"><div>'+g.title+'<small>'+g.value+' / '+g.target+'</small></div><b>'+(g.ok?'+'+credits(g.pay):'—')+'</b></div>').join('')
+ const extra=difficultyBonus[race.difficulty]
+ const line=(label,pay)=>pay?'<div class="breakdown met"><div>'+label+'</div><b>+'+credits(pay)+'</b></div>':''
  const html='<div class="eyebrow">'+eventName(race.track.id)+' / '+(record?tr('Kỷ lục vòng mới'):tr('Kết quả'))+'</div>'+
   '<div class="summary"><h3>'+tr('Hạng')+' '+r.rank+' / 6</h3><strong>+'+credits(r.total)+'</strong></div>'+
-  raceAwards(earned)+
+  raceAwards(r.rewards.earned)+
   '<div class="boards"><div>'+standings+'<p>'+tr('Vòng tốt nhất')+'　'+format(p.bestLap)+'</p></div>'+
-  '<div><div class="breakdown"><div>'+tr('Thưởng về đích')+'</div><b>+'+credits(r.base)+'</b></div>'+list+
+  '<div>'+line(tr('Thưởng về đích')+(extra?' · +'+extra+'%':''),r.base)+list+
+  line(tr('Thành tựu và danh hiệu'),r.rewards.total-r.rewards.backpay)+
+  line(tr('Thưởng các mốc cũ'),r.rewards.backpay)+
   '<p>'+tr('Số dư')+'　'+credits(r.balance)+(saved?'':' · '+tr('Chưa lưu'))+'</p></div></div>'
  modal(html,actions)
 }

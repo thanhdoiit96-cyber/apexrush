@@ -1,4 +1,5 @@
 import {tr,locale,decimal,carCount} from './i18n.js'
+import {achievements,awardPayout} from './achievements.js'
 export const LM=7
 // Save files and room membership use stable zero-based garage slots.
 export const starter=1
@@ -38,7 +39,7 @@ export function career(raw={}){
  const legacy=old?.[0]&&old[1]&&old[2]?prices.map((_,i)=>old[i]?Object.fromEntries(
   Object.keys(parts).map(k=>[k,int(old[i][k],3)])):null):null
  const bank={
-  pricing:2,legacy,
+  pricing:2,legacy,awardCredits:int(raw?.awardCredits),
   balance:int(raw?.balance),races:int(raw?.races),owned:prices.map((cost,i)=>!cost||raw?.owned?.[i]===true||(i===LM&&raw?.lm===true)),
   stamps:Array.from({length:courseCount},(_,i)=>int(raw?.stamps?.[i],15)),
   upgrades:Array.from({length:prices.length},(_,i)=>Object.fromEntries(
@@ -99,15 +100,30 @@ function recordFinish(bank,race,p,mask){
  }
 }
 export function offer(profile,car,key){
- if(key==='unlock')return Number.isInteger(car)&&prices[car]&&carLocked(profile,car)?{cost:prices[car]}:null
- if(!profile.upgrades[car]||carLocked(profile,car)||!Object.hasOwn(parts,key))return null
- const lvl=profile.upgrades[car][key],cost=parts[key].prices[lvl]
- return cost?{cost,level:lvl+1}:null
+ const next={...profile}
+ let cost,level
+ if(key==='unlock'){
+  if(!Number.isInteger(car)||!prices[car]||!carLocked(profile,car))return null
+  cost=prices[car]
+  next.owned=profile.owned.slice()
+  next.owned[car]=true
+ }else{
+  if(!profile.upgrades[car]||carLocked(profile,car)||!Object.hasOwn(parts,key))return null
+  const lvl=profile.upgrades[car][key]
+  cost=parts[key].prices[lvl]
+  if(!cost)return null
+  level=lvl+1
+  next.upgrades=profile.upgrades.slice()
+  next.upgrades[car]={...profile.upgrades[car],[key]:level}
+ }
+ const rewards=awardPayout(achievements(profile),achievements(next),profile.awardCredits)
+ return {cost,level,rewards}
 }
 export function purchase(profile,car,key){
  const item=offer(profile,car,key)
  if(!item||profile.balance<item.cost)return false
- profile.balance-=item.cost
+ profile.balance+=item.rewards.total-item.cost
+ profile.awardCredits+=item.rewards.total
  if(key==='unlock')profile.owned[car]=true
  else profile.upgrades[car][key]=item.level
  return true
@@ -119,6 +135,11 @@ const goals=[
  [2,3.5,1.3,1],[2,4.5,1.4,1],[1,3,1.6,1]
 ]
 export const courseCount=goals.length
+const perLap=[1500,1150,900,700,550,450]
+export const difficultyBonus=[0,20,40]
+export function finishPay(rank,laps,difficulty=1){
+ return perLap[rank-1]*laps*(100+difficultyBonus[difficulty])/100
+}
 const seconds=n=>decimal((Math.floor(n*10+1e-6)/10).toFixed(1))+' s'
 export function missions(track,p={}){
  const [rank,drift,air,kills]=goals[track]
@@ -126,28 +147,34 @@ export function missions(track,p={}){
   title,tag,value:seconds(n),target:seconds(goal),pay,ok:n+1e-8>=goal
  })
  return [
-  {title:tr('Về đích'),tag:tr('Đích'),value:p.rank?'#'+p.rank:'–',target:rank===1?tr('Hạng nhất'):'Top '+rank,pay:250+(3-rank)*75,ok:p.rank>0&&p.rank<=rank},
-  timer(tr('Drift tích lũy'),'Drift',p.totalDrift||0,drift,200),
-  timer(tr('Thời gian bay'),tr('Bay'),p.totalAir||0,air,200),
-  {title:tr('Phá xe đối thủ'),tag:tr('Phá xe'),value:String(p.kills||0),target:carCount(kills),pay:300*kills,ok:p.kills>=kills}
+  {title:tr('Về đích'),tag:tr('Đích'),value:p.rank?'#'+p.rank:'–',target:rank===1?tr('Hạng nhất'):'Top '+rank,pay:500+(3-rank)*150,ok:p.rank>0&&p.rank<=rank},
+  timer(tr('Drift tích lũy'),'Drift',p.totalDrift||0,drift,400),
+  timer(tr('Thời gian bay'),tr('Bay'),p.totalAir||0,air,400),
+  {title:tr('Phá xe đối thủ'),tag:tr('Phá xe'),value:String(p.kills||0),target:carCount(kills),pay:600*kills,ok:p.kills>=kills}
  ]
 }
+export const maxMissionPay=Math.max(...goals.map((_,id)=>missions(id).reduce((sum,g)=>sum+g.pay,0)))
 // A result belongs to a single race instance. Re-rendering or resuming the
 // post-finish camera must never pay it again.
 const paid=new WeakMap()
 export function settle(profile,race){
  if(paid.has(race))return paid.get(race)
  const p=race.cars[0]
- if(race.online||!race.finished||!p.finished||!Number.isFinite(p.finishTime)||p.rank<1||p.rank>6)return null
+ if(race.online||!race.finished||!p.finished||!Number.isFinite(p.finishTime)||!Number.isInteger(p.rank)||p.rank<1||p.rank>6||
+  ![1,2,3].includes(race.laps)||![0,1,2].includes(race.difficulty??1))return null
  const id=race.track.id,goals=missions(id,p)
- const base=[600,450,350,260,200,150][p.rank-1]*race.laps
+ const base=finishPay(p.rank,race.laps,race.difficulty??1)
  const mask=goals.reduce((n,g,i)=>n|(Number(g.ok)<<i),0)
  const bonus=goals.reduce((n,g)=>n+(g.ok?g.pay:0),0)
- const total=base+bonus
+ const before=achievements(profile)
  profile.stamps[id]|=mask
- profile.balance+=total;profile.races++
+ profile.races++
  recordFinish(profile,race,p,mask)
- const receipt={goals,base,bonus,total,balance:profile.balance,rank:p.rank,finishTime:p.finishTime,
+ const rewards=awardPayout(before,achievements(profile),profile.awardCredits)
+ const total=base+bonus+rewards.total
+ profile.awardCredits+=rewards.total
+ profile.balance+=total
+ const receipt={goals,base,bonus,rewards,total,balance:profile.balance,rank:p.rank,finishTime:p.finishTime,
   table:race.cars.map(c=>({id:c.id,name:c.name,rank:c.rank,time:c.finished?c.finishTime:null,
    gap:Math.max(0,Math.round(race.goal-c.distance))})).sort((a,b)=>a.rank-b.rank)}
  paid.set(race,receipt)

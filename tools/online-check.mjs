@@ -90,7 +90,8 @@ try{
  await a.goto(server.resolvedUrls.local[0]+'?qa&gl')
  await a.waitForFunction(()=>window.qa?.mode==='home',null,{timeout:60000})
  await a.evaluate(()=>{qa.settings.quality=0;qa.settings.muted=true})
- assert.deepEqual(await a.evaluate(()=>[qa.settings.car,qa.settings.career.balance,qa.settings.career.owned[15],qa.settings.nickname]),[15,300,true,'Pilot 1'])
+ // The first purchase also settles eight old medals and one driver title.
+ assert.deepEqual(await a.evaluate(()=>[qa.settings.car,qa.settings.career.balance,qa.settings.career.awardCredits,qa.settings.career.owned[15],qa.settings.nickname]),[15,15500,15200,true,'Pilot 1'])
  assert.deepEqual(await a.evaluate(()=>{
   const r=qa.settings.career.records
   return [r.laps,r.wins,r.hard,r.streak,r.bestStreak,r.rolls]
@@ -209,7 +210,7 @@ try{
  await b.click('#exitOnline')
  await a.click('#invite')
  await a.click('#claimInvite')
- await a.waitForFunction(()=>qa.settings.career.balance===1800)
+ await a.waitForFunction(()=>qa.settings.career.balance===17000)
  await a.waitForSelector('#copyURL:enabled')
  assert.equal(await a.locator('#claimInvite').count(),0)
  await a.click('#exitOnline')

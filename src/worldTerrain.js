@@ -1,4 +1,5 @@
 import {groundContact} from './groundContact.js'
+import {capeCrossings,gradeCrossings} from './cape.js'
 import * as T from 'three/webgpu'
 import {texture, uv, positionWorld, normalWorldGeometry, cameraPosition, triplanarTexture, bumpMap, float, vec2, vec3, mix as blend, uniform} from 'three/tsl'
 import {waterGrid,waterSurface} from './waterSurface.js'
@@ -331,6 +332,8 @@ export function terrain(scene,track,q,rng,ultra=false){
     const avg=(src[i-1]+src[i+1]+src[i-nx]+src[i+nx])*.25
     heights[i]=mix(src[i],avg,fade(9,36,gaps[i])*.44)
   }
+  const crossings=id===4?capeCrossings(track):null
+  if(crossings)gradeCrossings(crossings,{heights,gaps,x0,z0,nx,nz,cell})
   if(rice){
     // Erode sharp spurs where switchbacks at different levels compete
     // for the nearest sample, before the fields are cut along contours.
@@ -467,7 +470,7 @@ export function terrain(scene,track,q,rng,ultra=false){
     mountains.layers.enable(2)
     mountains.receiveShadow=false
   }
-  return {ground,contact,waterLine,atlas,riverX:id===9?riverX:null,update(t,camera){
+  return {ground,contact,waterLine,atlas,crossings,riverX:id===9?riverX:null,update(t,camera){
     for(const {tile,grain,x,z} of tiles){
       const dist2=(x-camera.position.x)**2+(z-camera.position.z)**2
       tile.visible=dist2<(ultra?600:[780,1040,1340][q])**2

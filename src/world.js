@@ -2,6 +2,7 @@ import {campusFront,campusGround} from './quyHoa.js'
 import {quyHoaBay} from './quyHoaBay.js'
 import {aiValley} from './aiValley.js'
 import {blossoms} from './blossoms.js'
+import {capeBridges,capePipes,pipeOffset} from './cape.js'
 import {woodland} from './woodland.js'
 import {vergeKit} from './verge.js'
 import {moorings} from './vessels.js'
@@ -411,6 +412,7 @@ export function createWorld(scene,track,quality=1,ultra=false) {
   const fir=id===6||id===7||id===9?makePine():null
   function tree(d,s,dist,pine=false){
     frame(d,s*dist)
+    if(groundMap.crossings?.some(c=>c.occupied(base,5)))return
     if(id===10&&(base.x>956||campusGround(base.x,base.z)))return
     const promenade=!pine&&dist<=edge(d,s)+4
     if(!clear(promenade?.74:1.7))return
@@ -809,27 +811,14 @@ export function createWorld(scene,track,quality=1,ultra=false) {
         }
         if(id===4){
           if(s===-1&&[181,length*.28,length*.59,length*.91].some(q=>d>q-55&&d<q+215)){d+=13;continue}
-          if(d>320||s<0)for(let j=0;j<3;j++)tree(d+rnd()*13,s,verge+5+rnd()*29)
-          if(d%2100>1340){d+=13;continue}
-          // Allow for the full length of the pipe on a widening fork.
-          frame(d,s*(Math.max(verge,edge(d-8,s),edge(d+8,s))+6))
-          emit(pole,steel,0xb9c4d2,0,1.6,0,1.2,14.25,1.2,PI/2)
-          block(0x494f52,0,.25,0,1.7,2.4,.68)
-          for(const z of [-4.5,4.5]){
-            emit(pole,steel,0x384755,0,1.6,z,1.42,.22,1.42,PI/2,0,0,0)
-            emit(pole,basic,0xd98546,0,1.6,z+.24,1.217,.23,1.217,PI/2,0,0,0)
-            for(let j=0;j<8;j++){
-              const a=j*PI/4
-              emit(pole,steel,0x9dabb7,.66*Math.cos(a),1.6+.66*Math.sin(a),z,.07,.31,.07,PI/2,0,0,0)
-            }
+          if(d>320||s<0)for(let j=0;j<3;j++){
+            const station=d+rnd()*13
+            tree(station,s,pipeOffset(track,edge,station,s)+4+rnd()*25)
           }
-          for(let j=0;j<3;j++)emit(pole,steel,j?0x848992:0xb64623,-s*.77,1.1+j*.26,0,.17,14.25,.17,PI/2)
-          emit(ring,steel,0xf55c31,-s*1.15,1.65,0,.84,.84,.84,0,PI/2,0,0)
-          beam([-s*1.22,1.65,0],[0,1.65,0],.13,0x4a5664,steel,0)
-          for(let j=0;j<3;j++)beam([-s*1.15,1.65,0],[-s*1.15,1.65+.4*Math.cos(j*2.094),.4*Math.sin(j*2.094)],.045,0xd43320,steel,0)
+          if(d%2100>1340){d+=13;continue}
           if(rnd()<.26&&Math.abs(d-154)>42&&Math.abs(d-length*.5)>45){
             frame(d,s*(verge+33))
-            if(clear(20)){
+            if(clear(20)&&!groundMap.crossings.some(c=>c.occupied(base,20))){
               emit(cube,wall,0xb7ccdc,0,6,0,24,18,30)
               block(0xeeeeed,0,15,0,25,.9,31)
               block(0x3a4757,-s*12.02,4,0,.25,9,18)
@@ -954,8 +943,11 @@ export function createWorld(scene,track,quality=1,ultra=false) {
       }
     }
   }
-  if([1,4,5,7].includes(id)){
-    for(let d=id===1?532:id===4?606:id===5?680:169;d<length;d+=421)viaduct(d,id===1||id===7)
+  if(id===4){
+    capeBridges(scenery)
+    capePipes(scenery,ultra)
+  }else if([1,5,7].includes(id)){
+    for(let d=id===1?532:id===5?680:169;d<length;d+=421)viaduct(d,id===1||id===7)
   }
   // Timber quays and individual planted bays break up long rows of shop
   // houses. Keep clear of bridges, lantern strings, and the open canal.

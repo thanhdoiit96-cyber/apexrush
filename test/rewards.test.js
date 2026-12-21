@@ -1,0 +1,83 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {career,finishPay,offer,purchase,settle} from '../src/career.js'
+import {achievements,awardValue,driverTitles} from '../src/achievements.js'
+import {profile,validProgress} from '../src/profile.js'
+
+function race(rank=1,laps=2,difficulty=1,id=0){
+ return {finished:true,laps,difficulty,track:{id},
+  cars:[{finished:true,rank,finishTime:90,totalDrift:5,totalAir:2,kills:2}]}
+}
+
+test('all ranks pay more per lap and repeatable missions pay independently from awards',()=>{
+ for(let rank=1;rank<=6;rank++){
+  assert.ok(finishPay(rank,1,0)>[600,450,350,260,200,150][rank-1])
+  if(rank>1)assert.ok(finishPay(rank,2,1)<finishPay(rank-1,2,1))
+  for(const difficulty of [0,1,2])for(const laps of [1,2,3]){
+   const bank=career(),r=race(rank,laps,difficulty,7)
+   const receipt=settle(bank,r)
+   assert.equal(receipt.base,finishPay(rank,1,0)*laps*(100+20*difficulty)/100)
+   assert.equal(receipt.bonus,rank===1?2800:2000)
+   assert.equal(receipt.total,bank.balance)
+   assert.ok(validProgress(career(),bank))
+  }
+ }
+ const bank=career()
+ assert.equal(settle(bank,race()).total,5500)
+ assert.equal(settle(bank,race()).total,5500)
+ const hard=settle(bank,race(1,3,2,7))
+ assert.equal(hard.base+hard.bonus,9100)
+ assert.equal(hard.rewards.earned[0].id,'star')
+ assert.equal(settle(bank,{...race(),online:true}),null)
+ assert.equal(settle(bank,{...race(),finished:false}),null)
+ assert.equal(bank.balance,21300)
+})
+
+test('one finish can earn five medal tiers and a title, exactly once across a save and reload',()=>{
+ const bank=career(),r=race()
+ r.attempt={car:1,drift:8.2}
+ const receipt=settle(bank,r)
+ const pay=1200+2500+5000+9000+15000+3000
+ assert.deepEqual(receipt.rewards.earned.map(a=>a.id),['slide','slide','slide','slide','slide','title'])
+ assert.equal(receipt.rewards.total,pay)
+ assert.equal(receipt.total,pay+5500)
+ assert.equal(settle(bank,r),receipt)
+ assert.equal(bank.balance,pay+5500)
+ const saved=profile({career:bank}).career
+ assert.ok(validProgress(career(),saved))
+ const replay=settle(saved,{...r})
+ assert.equal(replay.rewards.total,0)
+ assert.equal(saved.balance,pay+11000)
+ assert.ok(validProgress(bank,saved))
+})
+
+test('earlier medals are paid once without announcing them again or funding an unaffordable purchase',()=>{
+ const old=career({races:1,stamps:[15],balance:1199})
+ assert.equal(offer(old,1,'engine').rewards.backpay,2400)
+ assert.equal(purchase(old,1,'engine'),false)
+ assert.equal(old.balance,1199)
+ const bank=career(old)
+ const first=settle(bank,race())
+ assert.deepEqual(first.rewards,{backpay:2400,total:2400,earned:[]})
+ assert.equal(bank.balance,1199+2400+5500)
+ assert.ok(validProgress(old,bank))
+ const copy=career(bank)
+ assert.ok(purchase(copy,1,'engine'))
+ assert.equal(copy.balance,bank.balance-1200)
+ assert.ok(validProgress(bank,copy))
+ assert.ok(!validProgress(bank,{...copy,balance:copy.balance+2400}))
+ assert.ok(!validProgress(bank,{...copy,awardCredits:0}))
+ assert.ok(!validProgress(bank,{...copy,awardCredits:3600,balance:copy.balance+1200}))
+})
+
+test('the garage pays new medals and titles together and the server accepts batched progress',()=>{
+ const bank=career()
+ for(let i=0;i<25;i++)settle(bank,race(1,2,1,i%2))
+ const before=career(bank)
+ for(const i of [13,12,15])assert.ok(purchase(bank,i,'unlock'))
+ assert.equal(bank.balance,before.balance-18000-22000-32000+1200+3000)
+ assert.ok(validProgress(before,bank))
+ assert.ok(validProgress(career(),bank,true))
+ assert.equal(awardValue(achievements(bank)),bank.awardCredits)
+ assert.deepEqual(driverTitles(achievements(bank)).map(t=>t.target),[5,15,30,60,90,120])
+})

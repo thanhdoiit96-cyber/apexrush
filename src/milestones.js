@@ -1,7 +1,7 @@
 import {tr,decimal} from './i18n.js'
 import {drivetrain} from './vehicleDynamics.js'
-import {upgradeFactors,credits,missions} from './career.js'
-import {achievements,medalCount,medalTotal,shelfSize,finishes} from './achievements.js'
+import {upgradeFactors,credits,missions,finishPay} from './career.js'
+import {achievements,medalCount,medalTotal,shelfSize,finishes,driverTitles,awardValue} from './achievements.js'
 
 export const paths={
  cup:'M6 4h12v4a6 6 0 0 1-12 0ZM6 6H2q0 6 5 6M18 6h4q0 6-5 6M12 14v6M7 21h10',
@@ -41,25 +41,41 @@ export function honorsButton(button,bank){
  button.setAttribute('aria-label',tr('Tủ cúp')+' · '+tr('Thành tựu')+' '+score)
 }
 export function showAwards(dialog,bank){
- const all=achievements(bank)
+ const all=achievements(bank),titles=driverTitles(all)
+ const unlocked=titles.filter(t=>t.earned),pending=awardValue(all)-bank.awardCredits
  dialog.innerHTML='<div class="awardHead"><div><small>APEX RUSH　/　'+tr('Tủ cúp')+'</small><h3 id="awardTitle">'+tr('Thành tựu')+'</h3></div>'+
   '<div class="awardCount">'+icon('cup')+medalCount(all)+' / '+medalTotal(all)+'</div><button aria-label="'+tr('Đóng')+'">×</button></div>'+
   '<div class="shelves">'+['Sự nghiệp','Thử thách'].map((title,i)=>{
    const shelf=all.slice(i*shelfSize,(i+1)*shelfSize)
    return '<button data-shelf="'+i+'">'+tr(title)+' <b>'+medalCount(shelf)+'/'+medalTotal(shelf)+'</b></button>'
-  }).join('')+'</div><div class="gallery"><div id="prizeGrid"></div><div id="prizeInfo"></div></div>'
+  }).join('')+'<button data-shelf="titles">'+tr('Danh hiệu')+' <b>'+unlocked.length+'/'+titles.length+'</b></button></div>'+
+  '<div class="gallery"><div id="prizeGrid"></div><div id="prizeInfo"></div></div>'
  const grid=dialog.querySelector('#prizeGrid'),info=dialog.querySelector('#prizeInfo')
  const tabs=dialog.querySelectorAll('[data-shelf]')
  const numerals=['I','II','III','IV','V']
+ function highlight(page){
+  tabs.forEach((b,j)=>b.setAttribute('aria-pressed',j===page))
+ }
+ function showTitles(){
+  highlight(2)
+  grid.querySelectorAll('.medal').forEach(s=>s.setAttribute('aria-pressed',false))
+  info.style.setProperty('--metal','#ffdf95')
+  info.innerHTML='<div class="discipline">'+icon('crown')+'<div><small>'+tr('Danh hiệu')+'</small><h4>'+
+   (unlocked.at(-1)?.title??tr('Tân binh'))+'</h4></div></div>'+
+   '<div class="titleList">'+titles.map(t=>'<div class="'+(t.earned?'reached':'')+'"><span>'+t.title+
+    '<small>'+(t.earned?'✓ ':'')+t.description+'</small></span><b>+'+credits(t.pay)+'</b></div>').join('')+'</div>'+
+   '<div class="tierNote">'+(pending>0?'+'+credits(pending)+' · '+tr('Nhận khi về đích đua đơn hoặc mua trong Garage.') :
+    tr('Mỗi bậc huy hiệu và danh hiệu tự động trả thưởng một lần.'))+'</div>'
+ }
  function shelf(page){
   const list=all.slice(page*shelfSize,(page+1)*shelfSize)
-  tabs.forEach((b,j)=>b.setAttribute('aria-pressed',j===page))
   grid.dataset.shelf=page
   grid.innerHTML=list.map((a,i)=>
    '<button class="medal'+(a.earned?' earned':'')+'" aria-label="'+a.title+' '+a.level+'/5" aria-pressed="false" data-prize="'+i+'">'+
    '<span style="color:'+(finishes[a.level-1]??'#b8c9db')+'">'+(a.level?numerals[a.level-1]:pad(page*shelfSize+i+1))+'</span><b>'+a.title+'</b></button>').join('')
   const slots=[...grid.children]
   function select(i){
+   highlight(page)
    const a=list[i]
    slots.forEach((s,j)=>s.setAttribute('aria-pressed',i===j))
    const extra=a.id==='streak'?tr('Chuỗi hiện tại')+' · '+bank.records.streak:
@@ -75,7 +91,7 @@ export function showAwards(dialog,bank){
     const tier=a.tiers[j]
     info.style.setProperty('--metal',finishes[j])
     const count=decimal(String(tier.value))+' / '+tier.target
-    info.querySelector('.tierDetail').innerHTML='<div class="tally"><strong>'+tier.metal+'</strong>'+
+    info.querySelector('.tierDetail').innerHTML='<div class="tally"><strong>'+tier.metal+' · +'+credits(tier.pay)+'</strong>'+
       (tier.earned?icon('check')+tr('Đã đạt'):count)+'</div>'+progress(tier.value,tier.target)+
       '<p>'+tier.description+'</p>'+(j>a.level?'<div class="tierNote">'+tr('Đạt bậc trước để mở khóa')+'</div>':'')
    }
@@ -86,21 +102,23 @@ export function showAwards(dialog,bank){
   const next=list.map((a,i)=>({i,fraction:a.level===a.tiers.length?-1:a.value/a.target}))
   select(next.reduce((best,v)=>v.fraction>best.fraction?v:best).i)
  }
- tabs.forEach((b,i)=>b.onclick=()=>shelf(i))
+ tabs.forEach((b,i)=>b.onclick=i===2?showTitles:()=>shelf(i))
  dialog.querySelector('button').onclick=()=>dialog.close()
  shelf(0)
  dialog.showModal()
 }
-export function awardNotice(list){
- return list.length?'<div role="status" class="awardNotice">'+icon('cup')+'<span>'+tr('Thành tựu mới')+' · '+list.map(a=>a.title+' · '+a.metal).join(' · ')+'</span></div>':''
+export function awardNotice({earned,total,backpay}){
+ const names=earned.map(a=>a.title+(a.metal?' · '+a.metal:''))
+ if(backpay)names.push(tr('Thưởng các mốc cũ'))
+ return '<div role="status" class="awardNotice">'+icon('cup')+'<span>+'+credits(total)+' · '+names.join(' · ')+'</span></div>'
 }
 // Keep earned medals in the result sheet after the entrance sequence.
 export function raceAwards(list){
  if(!list.length)return ''
  return '<div class="awardNotice raceAwards" role="status" aria-live="polite">'+
-  list.map((a,i)=>'<div class="unlock" style="--delay:'+(520+Math.min(1800,360*i))+'ms;--metal:'+finishes[a.rank-1]+'">'+
-   '<div class="prizeSeal">'+icon(a.id)+'</div>'+
-   '<div class="prizeCaption"><small>'+tr('Mở khóa thành tựu')+' · '+a.metal+'</small><strong>'+a.title+'</strong>'+
+  list.map((a,i)=>'<div class="unlock" style="--delay:'+(520+Math.min(1800,360*i))+'ms;--metal:'+(finishes[a.rank-1]??'#ffdf95')+'">'+
+   '<div class="prizeSeal">'+icon(a.id==='title'?'crown':a.id)+'</div>'+
+   '<div class="prizeCaption"><small>'+(a.id==='title'?tr('Danh hiệu mới'):tr('Mở khóa thành tựu')+' · '+a.metal)+' · +'+credits(a.pay)+'</small><strong>'+a.title+'</strong>'+
    '<span>'+a.description+'</span></div><div class="prizeCheck">'+icon('check')+'</div></div>').join('')+'</div>'
 }
 export function ratings(car,levels){
@@ -116,13 +134,14 @@ export function ratings(car,levels){
    return '<div>'+icon(id)+'<span>'+tr(label)+'</span><i style="--stock:'+stock+'%;--score:'+score+'%"></i><b>'+score+'</b><em>'+(score>stock?'+'+(score-stock):'')+'</em></div>'
   }).join('')+'</div></div>'
 }
-export function missionBoard(track,city,bank){
+export function missionBoard(track,city,bank,laps,difficulty){
  const list=missions(track),stamps=bank.stamps[track],done=i=>stamps&(1<<i)
  const n=list.filter((_,i)=>done(i)).length
  return '<div class="eyebrow series"><b></b>'+tr('Nhiệm vụ')+'<em>'+pad(track+1)+' / '+pad(bank.stamps.length)+'</em></div>'+
   '<div class="choose"><button data-step="-1" aria-label="'+tr('Chặng trước')+'">‹</button><strong>'+city+'</strong><button data-step="1" aria-label="'+tr('Chặng sau')+'">›</button></div>'+
   '<div class="missionTotal">'+n+' / '+list.length+' '+tr('đã đạt')+progress(n,list.length)+'</div>'+
   list.map((g,i)=>'<div class="contract'+(done(i)?' completed':'')+'"><span>'+icon(done(i)?'check':['flag','drift','air','impact'][i])+'</span><div>'+g.title+'<small>'+(done(i)?tr('Đã đạt')+' · ':'')+g.target+'</small></div><b>+'+credits(g.pay)+'</b></div>').join('')+
-  '<p class="aside">'+tr('Đạt lại nhiệm vụ trong mỗi cuộc đua đơn để nhận thêm CR.')+'</p>'+
+  '<p class="aside">'+tr('Thưởng về đích')+' · '+credits(finishPay(6,laps,difficulty))+' – '+credits(finishPay(1,laps,difficulty))+
+   '. '+tr('Đạt lại nhiệm vụ trong mỗi cuộc đua đơn để nhận thêm CR.')+'</p>'+
   '<button class="choice" data-shop>'+tr('Nâng cấp xe')+' <small>'+credits(bank.balance)+'　❯</small></button>'
 }

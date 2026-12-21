@@ -9,7 +9,29 @@ Mở nút hình cúp trong **Garage** hoặc **Nhiệm vụ** để xem 24 loạ
 - **Sự nghiệp** ghi nhận số vòng, nhiệm vụ trên 11 đường đua, bộ sưu tập và nâng cấp xe. Bậc Kim cương của Huyền thoại Apex đòi hỏi thắng và đạt cả 4 nhiệm vụ trong cùng một trận Khó từ 2 vòng trên từng đường đua.
 - **Thử thách** chỉ tính khi hoàn thành đua đơn từ 2 vòng ở mức Tiêu chuẩn hoặc Khó. Thua một trận đủ điều kiện sẽ ngắt chuỗi thắng. Để đua bằng cấu hình gốc, vào **Garage → Nâng cấp → Dùng xe nguyên bản**. Bạn có thể bật lại các nâng cấp đã mua bất cứ lúc nào.
 
-Game giữ huy hiệu cũ ở bậc Đồng và tính các bậc cao hơn từ dữ liệu đã lưu. Hồ sơ cũ được tính tối thiểu một vòng cho mỗi cuộc đua đã hoàn tất. Các chỉ số chưa có lịch sử bắt đầu tính từ bản này. Bảng tổng kết lần lượt hiện các huy hiệu vừa đạt. Huy hiệu không thay đổi tiền thưởng CR.
+Game giữ huy hiệu cũ ở bậc Đồng và tính các bậc cao hơn từ dữ liệu đã lưu. Hồ sơ cũ được tính tối thiểu một vòng cho mỗi cuộc đua đã hoàn tất.
+
+### Thưởng đua đơn
+
+Mỗi lần về đích, bạn nhận CR theo thứ hạng và số vòng, cộng tiền cho từng nhiệm vụ đạt trong chính lượt đua đó. Mức Tiêu chuẩn cộng 20% và mức Khó cộng 40% vào tiền về đích. Tiền nhiệm vụ giữ nguyên ở cả ba mức.
+
+| CR mỗi vòng | Hạng 1 | Hạng 2 | Hạng 3 | Hạng 4 | Hạng 5 | Hạng 6 |
+|---|---:|---:|---:|---:|---:|---:|
+| Dễ | 1.500 | 1.150 | 900 | 700 | 550 | 450 |
+| Tiêu chuẩn | 1.800 | 1.380 | 1.080 | 840 | 660 | 540 |
+| Khó | 2.100 | 1.610 | 1.260 | 980 | 770 | 630 |
+
+Nhiệm vụ thứ hạng trả 500, 650 hoặc 800 CR tùy mục tiêu Top 3, Top 2 hoặc về nhất. Drift và thời gian bay trả 400 CR mỗi mục tiêu. Phá xe trả 600 hoặc 1.200 CR tùy yêu cầu một hay hai xe. Thắng hai vòng Tiêu chuẩn ở chặng đầu và đạt cả bốn nhiệm vụ sẽ nhận 5.500 CR trước thưởng huy hiệu và danh hiệu.
+
+### Thưởng một lần
+
+| Bậc huy hiệu | Đồng | Bạc | Vàng | Bạch kim | Kim cương |
+|---|---:|---:|---:|---:|---:|
+| Thưởng mỗi bậc (CR) | 1.200 | 2.500 | 5.000 | 9.000 | 15.000 |
+
+Mở **Tủ cúp → Danh hiệu** để xem danh hiệu hiện tại và sáu mốc thưởng. Khi đạt tổng cộng 5, 15, 30, 60, 90 và 120 huy hiệu, bạn lần lượt nhận thêm 3.000, 6.000, 12.000, 20.000, 35.000 và 60.000 CR.
+
+Game tự cộng tiền cho tất cả các mốc vừa đạt khi bạn về đích đua đơn, mua xe hoặc nâng cấp. Phần thưởng của các mốc cũ chưa nhận cũng được cộng vào lần đầu bạn thực hiện một trong các thao tác này. Khi mua hàng, số dư ban đầu phải đủ trả giá niêm yết.
 
 Trong phòng trực tuyến, bấm **Sao chép liên kết** để mời bạn. Người nhận sẽ thấy ID phòng điền sẵn sau khi đăng nhập. Mật khẩu phòng được gửi riêng. Bảng đua hiển thị độ trễ mạng theo mili giây. Nếu mất kết nối ngắn, game tự nối lại và đồng hồ vẫn chạy.
 

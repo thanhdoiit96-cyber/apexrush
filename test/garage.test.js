@@ -43,7 +43,10 @@ test('stock ratings leave space for all upgrades and each purchase matches the r
    for(const [key,part] of Object.entries(parts)){
     const before=structuredClone(bank)
     assert.ok(purchase(bank,i,key))
-    assert.equal(before.balance-bank.balance,part.prices[level-1])
+    // The fifth and ninth levels unlock Tool and Motor bronze respectively.
+    const bonus=level===2&&key==='grip'||level===3&&key==='boost'?1200:0
+    assert.equal(bank.awardCredits-before.awardCredits,bonus)
+    assert.equal(before.balance-bank.balance+bonus,part.prices[level-1])
     assert.ok(validProgress(before,bank))
    }
    const mods=bank.upgrades[i],factor=upgradeFactors(mods),race=drivetrain(car,0,1,mods)

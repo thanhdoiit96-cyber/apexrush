@@ -11,7 +11,8 @@
 
 ## Tủ cúp, tài khoản và lời mời
 
-- Trong **Garage** hoặc **Nhiệm vụ**, chọn **Tủ cúp** để xem 12 vật phẩm. Chọn từng ô để xem điều kiện, tiến độ và trạng thái. Vật phẩm dùng trực tiếp thành tựu trong hồ sơ.
+- Trong **Garage** hoặc **Nhiệm vụ**, chọn **Tủ cúp** để xem 24 thành tựu và 6 danh hiệu. Chọn từng bậc để xem điều kiện, tiến độ và tiền thưởng.
+- Phát hành Worker trước bản web có thưởng huy hiệu. Worker cũ giới hạn 3.200 CR mỗi lượt và sẽ từ chối các bản lưu vượt mức này. Worker mới đối chiếu tiền đua theo số lượt và số vòng, tính lại thưởng mốc từ hồ sơ và lưu tổng đã trả trong `career.awardCredits` của JSON hiện có. Không cần thêm cột D1.
 - **Đăng nhập** trên thanh chính sẽ đưa bạn về menu sau khi xác thực. Khách vẫn có thể chơi đơn. Lần đầu trên thiết bị, tài khoản mới có thể tiếp nhận hồ sơ khách theo quy tắc nhập dữ liệu hiện có.
 - **Mời bạn** cho phép sao chép hoặc chia sẻ liên kết. Liên kết cá nhân chỉ chứa mã mời ngẫu nhiên. Sau khi người mới đăng ký qua liên kết, đồng bộ lần đầu và hoàn thành một cuộc đua đơn, người mời có thể mở lại **Mời bạn** và chọn **Nhận thưởng**. Mỗi tài khoản mới chỉ được tính một lần, tối đa 10 lượt × 1.500 CR cho mỗi người mời. Cuộc đua nhập từ hồ sơ khách không tính. Việc xác thực vẫn dựa trên hồ sơ chơi đơn và tài khoản, chưa xác minh từng người ngoài đời.
 - Trước khi phát hành, áp dụng các migration D1 còn thiếu đến `0006_vietnam_circuits.sql`, cập nhật Worker rồi build và phát hành web. Nếu thiếu API mới, nút chia sẻ cung cấp liên kết chung và thông báo không có thưởng. Khi đổi tên miền, đặt `VITE_APEX_PUBLIC_URL` cho đường dẫn mời và sửa URL ảnh xem trước trong `index.html`. Dùng `node tools/share-card.mjs` để dựng lại ảnh 1200 × 630.

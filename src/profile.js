@@ -1,4 +1,5 @@
-import {courseCount,career,prices,parts,starter} from './career.js'
+import {courseCount,career,prices,parts,starter,finishPay,maxMissionPay} from './career.js'
+import {achievements,awardValue} from './achievements.js'
 
 // Only persist fields used by gameplay. Keep graphics/audio preferences local.
 const color=(s,fallback)=>typeof s==='string'&&/^#[a-f0-9]{6}$/i.test(s)?s:fallback
@@ -51,6 +52,20 @@ export function validProgress(previous,next,importing=false){
    for(let j=a;j<b;j++)spent+=old&&j<old[key]?previousParts[key][j]:part.prices[j]
   }
  }
- const races=next.races-previous.races,earned=next.balance-previous.balance+spent
- return races>=0&&earned>=150*races&&earned<=3200*races
+ const races=next.races-previous.races,laps=next.records.laps-previous.records.laps
+ const awards=next.awardCredits-previous.awardCredits
+ if(races<0||laps<races||laps>3*races||awards<0)return false
+ // A garage transaction can unlock medals, but cannot change race history.
+ if(!importing&&!races&&(JSON.stringify(previous.records)!==JSON.stringify(next.records)||
+    previous.stamps.some((bits,i)=>bits!==next.stamps[i])))return false
+ if(!importing&&(next.records.original&~previous.records.original))return false
+ if(next.awardCredits){
+  const all=achievements(next)
+  if(next.awardCredits!==awardValue(all))return false
+  if(achievements(previous).some((a,i)=>a.level>all[i].level))return false
+ }
+ // Legacy guest saves can include races paid at the old minimum of 150 CR.
+ // The server computes the medal entitlement separately from repeatable pay.
+ const earned=next.balance-previous.balance+spent-awards
+ return earned>=150*races&&earned<=finishPay(1,laps,2)+maxMissionPay*races
 }
