@@ -149,7 +149,7 @@ export function waterSurface(water,id,q,clock,atlas,land){
  if(q>0&&(id===3||id===6||[0,9,10].includes(id)&&q===2)){
   const mirror=reflector({resolutionScale:id===0?.375:q===2?.5:.33,generateMipmaps:true,bounces:false})
   water.add(mirror.target)
-  if(id===0)cityMirror(mirror)
+  if(id===0)cityMirror(mirror,true)
   const jitter=mat3(cameraViewMatrix).mul(vec3(slope.x,0,slope.y))
   mirror.uvNode=mirror.uvNode.add(jitter.xz.mul(vec2(.052,.128)))
   const fresnel=normal.dot(gaze).abs().saturate().oneMinus().pow(5).mul(.98).add(.02)

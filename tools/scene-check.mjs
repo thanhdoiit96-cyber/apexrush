@@ -22,7 +22,7 @@ try{
  await wait('home')
 
  if(args.includes('--missing-props')){
-  await page.route(/\/(gate|light|road-marker)\.glb$/,route=>route.fulfill({contentType:'application/octet-stream',body:'missing glTF'}))
+  await page.route(/\/(gate|light|streetlight|road-marker)\.glb$/,route=>route.fulfill({contentType:'application/octet-stream',body:'missing glTF'}))
  }
  if(args.includes('--retry')){
   await page.route('**/fleet/*-low.glb',route=>route.fulfill({contentType:'application/octet-stream',body:'invalid model'}),{times:1})

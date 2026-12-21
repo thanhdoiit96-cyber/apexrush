@@ -224,7 +224,7 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
   const marks=markCapacity.map(capacity=>({cursor:0,count:0,segments:Array.from({length:capacity},()=>({
     a:new V(),b:new V(),c:new V(),d:new V(),strength:0,distance:0
   }))}))
-  const wheels=Array.from({length:24},()=>({a:new V(),b:new V(),valid:false,credit:0}))
+  const wheels=Array.from({length:24},()=>({a:new V(),b:new V(),last:new V(),wet:false,valid:false,credit:0}))
   const lastHit=new Float32Array(6),lastLanding=new Float32Array(6)
   let particleHead=0,surge=0,streakTime=0,lastTime=0,lastRace
   function spawn(start,forward,side,speed,kind,sign,intensity=1){
@@ -255,6 +255,7 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
       a.v.y+=1.2+kick*(2+rand()*5)
       a.life=.33+.32*rand()
     }
+    return a
   }
   const patchAxis=new V(),tread=new V(),axle=new V(),dir=new V(),outer=new V(),inner=new V()
   const exhaustColor=new T.Color(0xa4a9b8),hotGas=new T.Color(0x418aff),ignition=new T.Color(0xff6715)
@@ -310,7 +311,7 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
     const {outlets,rear}=model
     const i=car.id,delta=abs(car.distance-player.distance)%track.length
     if(min(delta,track.length-delta)>95){
-      for(let j=i*4;j<i*4+4;j++){wheels[j].valid=false;wheels[j].credit=0}
+      for(let j=i*4;j<i*4+4;j++){wheels[j].wet=wheels[j].valid=false;wheels[j].credit=0}
       return
     }
     const sample=track.sample(car.distance,car.offset)
@@ -326,6 +327,8 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
     const exposed=1-inTunnel(car.distance)
     if(model.group?.visible)tailGlow(car,sample,rear,camera,exposed)
     const contact=!car.jump&&!car.ramp&&car.height<.13&&car.speed>7
+    const loads=car.wheelLoad
+    const total=loads?loads[0]+loads[1]+loads[2]+loads[3]:0
     // Each wheel has its own trail and emitter. The live hubs include
     // suspension travel, axle spacing and the inside wheel's steering angle.
     for(let j=0;j<4;j++){
@@ -341,12 +344,12 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
         p.y+=car.height
         for(let k=0;k<Math.ceil((14+car.hit*20)*scale);k++)spawn(p,dir,axle,car.speed,'spark',sign)
       }
-      if(!contact){state.valid=false;state.credit=0;continue}
+      const load=total>0?loads[(front?0:2)+(sign>0?1:0)]/total*4:1
+      if(!contact||load<.01){state.wet=state.valid=false;state.credit=0;continue}
       const water=(track.fords.length||track.puddles.length)?
         track.waterAt(car.distance+z*cos(yaw)-x*sin(yaw),car.offset+x*cos(yaw)+z*sin(yaw)):0
       const slip=front?abs(car.frontSlip||0):abs(car.rearSlip||0)
-      const load=clamp(.5-sign*(car.loadX||0)*.095)
-      const intensity=front?(.41+.59*clamp(slip*3.8+abs(angle)*.66+load*.3)):1
+      const intensity=(front?.41+.59*clamp(slip*3.8+abs(angle)*.66+.15):1)*min(1.28,Math.sqrt(load))
       const sliding=locked&&(!front||car.drift||car.wreck||car.brake||slip>.08)
       if(water){
         state.credit+=dt*water*scale*(i===0?128:38)*clamp(car.speed/27)
@@ -356,13 +359,26 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
         }
       }else if(sliding||landed||loose||exposed>0&&(rain||snow)){
         const kind=rain&&exposed?'spray':loose||snow&&exposed?'dust':'smoke'
-        const rate=(sliding||loose?83:rain?32:16)*scale*(i===0?1:.48)
-        state.credit+=rate*dt*(sliding||loose?1:exposed)*clamp(car.speed/35)*intensity+(landed?3*scale:0)
+        const spray=kind==='spray'
+        const mistRate=i?32:62
+        const rate=(sliding||loose?83:rain?mistRate:16)*scale*(i===0?1:.48)
+        const amount=rate*dt*(sliding||loose?1:exposed)*clamp(car.speed/35)*intensity+(landed?3*scale:0)
+        state.credit+=amount
         while(state.credit>=1){
-          spawn(tread,dir,patchAxis,car.speed,kind,sign,intensity)
           state.credit--
+          // Distribute mist along the wheel path between rendered frames.
+          // At 50 m/s a single slow frame can span several metres.
+          const fraction=spray&&state.wet&&tread.distanceToSquared(state.last)<169?state.credit/amount:0
+          const a=spawn(p.copy(tread).lerp(state.last,fraction),dir,patchAxis,car.speed,kind,sign,intensity)
+          if(spray){
+            a.delay=dt*(1-fraction)
+            a.rear=rear
+            a.side=sign
+          }
         }
       }
+      state.wet=rain&&!water&&exposed>0
+      if(state.wet)state.last.copy(tread)
       if(!water&&sliding){
         const halfWidth=front?.121:.134
         outer.copy(tread).addScaledVector(patchAxis,halfWidth)
@@ -437,10 +453,22 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
     }
     for(const a of pool){
       if(a.age>=a.life)continue
-      a.age+=dt
-      const u=clamp(a.age/a.life),opacity=(1-u)*(1-u)
       const spark=a.kind==='spark',spray=a.kind==='spray',powder=a.kind==='dust'
-      a.p.addScaledVector(a.v,dt)
+      if(spray){
+        // Integrate linear drag and gravity over the droplet's actual age.
+        const step=dt-a.delay
+        a.delay=0
+        const decay=Math.exp(-3.8*step),travel=(1-decay)/3.8
+        a.p.addScaledVector(a.v,travel)
+        a.p.y-=(step-travel)*9.81/3.8
+        a.v.multiplyScalar(decay)
+        a.v.y-=9.81*travel
+        a.age+=step
+      }else{
+        a.age+=dt
+        a.p.addScaledVector(a.v,dt)
+      }
+      const u=clamp(a.age/a.life),opacity=(1-u)*(1-u)
       if(spark){
         a.v.y-=19*dt
         h.copy(a.v).addScaledVector(view,-player.speed).multiplyScalar(.006)
@@ -478,12 +506,25 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
         }
       }else{
         if(spray||powder&&snow){
-          a.v.multiplyScalar(Math.exp(-dt*(spray?3.8:5)))
-          a.v.y-=dt*(spray?4.6:1.2)
-          const size=a.size*(.196+u*1.42)
+          if(!spray){
+            a.v.multiplyScalar(Math.exp(-dt*5))
+            a.v.y-=dt*1.2
+          }
+          const size=a.size*(spray?.31+u*2.1:.196+u*1.42)
           w.copy(right).multiplyScalar(size)
-          h.copy(up).multiplyScalar(size*.58).addScaledVector(view,-size*1.85)
-          fog.card(a.p,w,h,spray?sprayColor:fogColor,(spray?.21:.162)*opacity)
+          // Keep the plume open below the chase camera. Tilting it toward
+          // the lens at this angle collapses each puff into a bright line.
+          h.copy(up).multiplyScalar(size*.58).addScaledVector(view,spray?size*.62:-size*1.85)
+          if(spray){
+            wetLight.copy(sprayColor)
+            const lamp=a.rear?.lamps[a.side>0?1:0]
+            if(lamp){
+              const delta=v.subVectors(a.p,lamp.position)
+              const cone=clamp(delta.dot(a.rear.backward)*2)
+              wetLight.r+=a.rear.power.spill*cone/(1+delta.lengthSq())
+            }
+          }
+          fog.card(a.p,w,h,spray?wetLight:fogColor,(spray?.176:.162)*opacity)
           if(spray&&u<.52){
             h.copy(a.v).addScaledVector(view,-player.speed).multiplyScalar(.0027)
             w.crossVectors(view,h).normalize().multiplyScalar(.009*a.size)
@@ -518,7 +559,7 @@ export function createFX(scene,track,quality=1,inTunnel=()=>0){
       for(const a of pool)a.age=a.life
       for(const bank of marks){bank.count=0;bank.cursor=0}
       wrecks.reset();lastRace=race;particleHead=0
-      for(const state of wheels){state.valid=false;state.credit=0}
+      for(const state of wheels){state.wet=state.valid=false;state.credit=0}
       lastHit.fill(0);lastLanding.fill(0);surge=0;streakTime=0
     }
     streakTime+=dt*(1-.8*slow)

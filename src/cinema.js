@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
-import {pass,uniform,vec2,vec3,vec4,uv,mix,float} from 'three/tsl'
+import {pass,uniform,vec2,vec3,vec4,uv,mix,float,renderOutput,rtt} from 'three/tsl'
+import {fxaa} from 'three/addons/tsl/display/FXAANode.js'
 import {bloom} from 'three/addons/tsl/display/BloomNode.js'
 import {ao} from 'three/addons/tsl/display/GTAONode.js'
 import {aerialPerspective} from './aerial.js'
@@ -10,7 +11,8 @@ export function cinema(renderer,scene,camera,id,quality){
  if(!quality)return {draw:()=>renderer.render(scene,camera),dispose(){}}
  const studio=id<0,night=id===0||id===2
  const pipe=new T.RenderPipeline(renderer)
- const layer=pass(scene,camera,{samples:4})
+ const postAA=!studio&&quality===1
+ const layer=pass(scene,camera,{samples:postAA?0:4})
  const color=layer.getTextureNode('output')
  const depth=layer.getTextureNode('depth')
  const bloomPass=bloom(color.min(4),studio?.108:night?.235:.117,.36,.91)
@@ -26,7 +28,8 @@ export function cinema(renderer,scene,camera,id,quality){
  ambient.radius.value=studio?.34:.83
  ambient.thickness.value=studio?.42:1.5
  const occ=ambient.getTextureNode().r
- const vel=uniform(0),basis=uniform(new T.Matrix3()),lens=uniform(new T.Vector2())
+ const travel=uniform(new T.Vector3()),basis=uniform(new T.Matrix3()),lens=uniform(new T.Vector2())
+ const viewRotation=new T.Matrix3()
  const tail=[uniform(new T.Vector2()),uniform(new T.Vector2())],heat=uniform(0),pulse=uniform(0),aspect=uniform(1)
  const projected=new T.Vector3()
  const air=studio?null:aerialPerspective(scene,id,quality,layer,basis,lens)
@@ -47,11 +50,14 @@ export function cinema(renderer,scene,camera,id,quality){
   }
   image=image.div(taps+1)
  }else{
-  // Narrow radial shutter. The dashboard and center of the road stay sharp.
-  // Keep the unbroken side moving at speed. The cracks sit on the
-  // lens and should stay sharp while the surrounding road blurs.
+  // Project a short physical exposure back along the road tangent. Nearby
+  // lane stripes cross more pixels than the skyline. Suppress the shutter
+  // over the cockpit, chase car and cracked areas of the windscreen.
   const cracks=mix(damage.x,damage.y,uv().x.smoothstep(.46,.54))
-  const step=off.mul(r2.smoothstep(.027,.32)).mul(vel).mul(cracks.mul(.98).oneMinus())
+  const depthM=layer.getViewZNode().negate().max(.01)
+  const aperture=r2.smoothstep(.085,.25).mul(depthM.smoothstep(1.9,3.6)).mul(cracks.oneMinus())
+  const flow=uv().sub(.5).mul(travel.z).sub(travel.xy.div(lens))
+  const step=flow.mul(aperture).div(depthM.add(travel.z).max(flow.length().mul(56)))
   // Project the exhausts every frame so the refraction follows steering, flight and all three cameras.
   const envelope=node=>uv().sub(node).mul(vec2(aspect,.72)).length().smoothstep(.006,.058).oneMinus()
   const shimmer=uv().y.mul(234).sub(pulse.mul(21)).sin().mul(uv().x.mul(263).add(pulse.mul(9)).cos())
@@ -61,8 +67,10 @@ export function cinema(renderer,scene,camera,id,quality){
    shift=shift.add(air.mul(uv().y.sub(.46).abs().smoothstep(.03,.15).oneMinus()).mul(.0016))
   }
   const refract=vec2(shimmer,shimmer.mul(.66)).mul(shift)
-  image=color.sample(uv().add(refract)).rgb.mul(.52).add(color.sample(uv().sub(step.mul(.33))).rgb.mul(.2))
-   .add(color.sample(uv().sub(step.mul(.68))).rgb.mul(.16)).add(color.sample(uv().sub(step)).rgb.mul(.12))
+  const taps=quality===2?7:4
+  image=color.sample(uv().add(refract)).rgb
+  for(let i=1;i<taps;i++)image=image.add(color.sample(uv().sub(step.mul(i/(taps-1)))).rgb)
+  image=image.div(taps)
  }
  image=image.mul(mix(float(studio?.34:.41),float(1),occ))
  if(air)image=air.composite(image)
@@ -73,9 +81,13 @@ export function cinema(renderer,scene,camera,id,quality){
  const grade=mix(vec3(.94,.992,1.045),vec3(1.046,1.014,.976),lum.smoothstep(.028,.68))
  const contrast=lum.add(.018).div(.198).pow(studio?.074:.052).clamp(.86,1.085)
  const film=mix(vec3(lum),hdr,studio?.998:.97).mul(grade).mul(contrast).mul(r2.mul(-.48).add(1))
- pipe.outputNode=vec4(film,1)
+ const output=vec4(film,1)
+ const display=postAA?rtt(renderOutput(output,renderer.toneMapping,renderer.outputColorSpace),null,null,
+  {depthBuffer:false,type:T.UnsignedByteType}):null
+ pipe.outputColorTransform=!postAA
+ pipe.outputNode=postAA?fxaa(display):output
  return {
-  draw(p,tunnel,ground,outlets,tick,slow=0,cracks){
+  draw(p,tunnel,ground,outlets,tick,slow=0,cracks,road){
    aspect.value=camera.aspect
    if(!studio){
     camera.updateMatrixWorld()
@@ -93,10 +105,17 @@ export function cinema(renderer,scene,camera,id,quality){
     lens.value.set(2/camera.projectionMatrix.elements[0],-2/camera.projectionMatrix.elements[5])
     if(cracks)damage.value.copy(cracks)
     else damage.value.set(0,0)
-    vel.value=Math.min(.048,(p.speed/106)**3*.018+(p.nitro?.026:0)+p.hit*.016)*(1-.9*slow)
+    if(road){
+     const lateral=T.MathUtils.clamp(p.lateral||0,-p.speed,p.speed)
+     const forward=Math.sqrt(p.speed*p.speed-lateral*lateral)
+     const velocity=travel.value.copy(road.forward).multiplyScalar(forward).addScaledVector(road.right,lateral)
+     velocity.applyMatrix3(viewRotation.setFromMatrix4(camera.matrixWorldInverse))
+     velocity.z=Math.max(0,-velocity.z)
+     velocity.multiplyScalar((p.nitro?.008:.0045)*(1-.9*slow))
+    }else travel.value.set(0,0,0)
    }
    pipe.render()
   },
-  dispose(){air?.dispose();pipe.dispose();ambient.dispose();bloomPass.dispose();layer.dispose()}
+  dispose(){display?.dispose();air?.dispose();pipe.dispose();ambient.dispose();bloomPass.dispose();layer.dispose()}
  }
 }

@@ -5,20 +5,41 @@ import {reflector} from 'three/tsl'
 import {cars} from '../src/cars.js'
 import {createTrack} from '../src/tracks.js'
 import {roadProps} from '../src/roadProps.js'
+import {streetPools} from '../src/streetLights.js'
 import {drawStandby} from '../src/renderPrep.js'
 import {cityCar,cityMirror,prepareCityPasses,primeCity} from '../src/saigonPasses.js'
 
-test('city road, river and shadows share a layer separate from the paint probe',()=>{
+test('two street lights follow their physical mounts and fade across the lap seam',()=>{
+ const a={d:2,pos:new T.Vector3(0,3,0),right:new T.Vector3(1,0,0)}
+ const illuminate=streetPools([-1,1].map(s=>({a,s,x:s*9.58})),151)
+ const lamps=[new T.PointLight(),new T.PointLight()]
+ function sample(d){
+  for(const l of lamps)l.intensity=0
+  illuminate(lamps,d)
+  assert.equal(lamps[0].intensity,lamps[1].intensity)
+  return lamps[0].intensity
+ }
+ const peak=sample(2)
+ assert.ok(peak>0)
+ assert.deepEqual(lamps.map(l=>l.position.toArray()),[[-7,10.25,0],[7,10.25,0]])
+ assert.equal(sample(153),peak)
+ assert.ok(sample(147)>0&&sample(147)<peak)
+ assert.equal(sample(147),sample(8))
+ assert.equal(sample(111),0)
+})
+
+test('city captures share lighting while the river omits fine road hardware',()=>{
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(),sun=new T.DirectionalLight()
  const tower=new T.Mesh(),rain=new T.Mesh(),probeOnly=new T.Mesh()
  tower.layers.enable(2)
  rain.material.transparent=true
  probeOnly.layers.set(2)
- scene.add(sun,tower,rain,probeOnly)
+ const marker=new T.Mesh(),beam=new T.SpotLight()
+ scene.add(sun,tower,rain,probeOnly,marker,beam)
  const road=reflector(),river=reflector()
  for(const mirror of [road,river]){
   scene.add(mirror.target)
-  cityMirror(mirror)
+  cityMirror(mirror,mirror===river)
  }
  prepareCityPasses(scene,camera)
  assert.equal(camera.layers.mask,1)
@@ -28,8 +49,9 @@ test('city road, river and shadows share a layer separate from the paint probe',
  for(const o of [tower,sun])assert.ok(capture.layers.test(o.layers))
  for(const o of [probeOnly,rain,camera])assert.ok(!capture.layers.test(o.layers))
  const riverCamera=river.reflector.getVirtualCamera(camera)
- assert.equal(riverCamera.layers.mask,capture.layers.mask)
- assert.ok(!riverCamera.layers.test(probeOnly.layers))
+ for(const o of [sun,beam,tower])assert.ok(riverCamera.layers.test(o.layers)&&capture.layers.test(o.layers))
+ assert.ok(capture.layers.test(marker.layers))
+ for(const o of [probeOnly,rain,marker])assert.ok(!riverCamera.layers.test(o.layers))
  road.dispose()
  river.dispose()
 })

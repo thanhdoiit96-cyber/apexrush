@@ -1,6 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fpsLimits,fpsSetting,cityResolution,framePacer,recommendFPS,performanceHint} from '../src/framePacing.js'
+import {fpsLimits,fpsSetting,cityResolution,framePacer,recommendFPS,performanceHint,pixelRatio} from '../src/framePacing.js'
+
+test('performance limits the long edge without reducing the other presets',()=>{
+ for(const [width,height] of [[1920,1080],[1080,1920],[3840,2160]]){
+  assert.equal(Math.max(width,height)*pixelRatio(0,width,2,height),1280)
+ }
+ assert.equal(pixelRatio(0,1280,1,720),.77)
+ assert.equal(pixelRatio(1,1920,2,1080),1)
+ assert.equal(pixelRatio(2,1280,2,720),1.55)
+})
 
 test('frame caps handle display refresh, uneven ratios and timestamp rounding',()=>{
  for(const hz of [60,90,120,144,165,240])for(const cap of fpsLimits.slice(1)){

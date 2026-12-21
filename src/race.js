@@ -2,7 +2,7 @@ import {matchRival,driverSkill} from './opponents.js'
 import {strikeProps,tumble,railLimit} from './roadImpact.js'
 import { wrap } from './tracks.js'
 import {approaching,gapTo,moveTraffic,meetTraffic} from './traffic.js'
-import {drivetrain,instruments,integrate,suspension,rev} from './vehicleDynamics.js'
+import {drivetrain,instruments,integrate,suspension,rev,landingDecay} from './vehicleDynamics.js'
 
 const clamp = (x,lo,hi) => Math.max(lo,Math.min(hi,x))
 const damp = (x,y,k,dt) => x+(y-x)*(1-Math.exp(-k*dt))
@@ -129,7 +129,7 @@ export class Race {
       if(landing){
         c.landingSpeed=landing
         c.landing=1
-      }else c.landing=Math.max(0,c.landing-3.6*dt)
+      }else c.landing=Math.max(0,c.landing-landingDecay*dt)
       c.offset=w.side*(w.exit.origin+w.exit.travel)
     }else this.followLane(c,d,d+advance,dt,-w.side*6*decay)
     c.height=w.initialHeight*Math.max(0,1-u*3)+Math.abs(c.wreckRoll)*.9
@@ -278,7 +278,7 @@ export class Race {
     c.hit=Math.max(0,c.hit-dt*1.9)
     c.railRub=damp(c.railRub,0,14,dt)
     if(c.collision&&this.time-c.collision.time>.2)c.collision=null
-    c.landing=Math.max(0,c.landing-dt*3.6)
+    c.landing=Math.max(0,c.landing-dt*landingDecay)
     c.recovery=Math.max(0,c.recovery-dt)
     if(!c.hit)c.impactSpeed=0
     if(c.shove&&this.time>c.shove.until)c.shove=null
@@ -471,7 +471,7 @@ export class Race {
         c.nitro=c.drift=c.draft=false
         c.steer=damp(c.steer,0,5,step)
         c.throttle=damp(c.throttle,0,7,step);c.rpm=damp(c.rpm,900,.85,step)
-        c.hit=Math.max(0,c.hit-step*1.9);c.landing=Math.max(0,c.landing-step*3.6)
+        c.hit=Math.max(0,c.hit-step*1.9);c.landing=Math.max(0,c.landing-step*landingDecay)
         c.loadX=damp(c.loadX,0,6,step);c.loadZ=damp(c.loadZ,-.23,6,step)
         this.jump(c,step,d,d+advance,true)
         suspension(c,this.specs[c.id],this.track,d+advance,step)

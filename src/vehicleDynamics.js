@@ -6,6 +6,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const saturate=x=>clamp(x,0,1)
 const damp=(a,b,k,dt)=>a+(b-a)*(-Math.expm1(-k*dt))
 const G=9.81
+export const landingDecay=3.6
 const specs={
   // curb mass, static front fraction, centre height, drag area, downforce area
   Hypercar:[1430,.44,.44,.66,1.16],
@@ -122,23 +123,38 @@ function shift(c,s,dt,pedal){
 export function suspension(c,s,track,d,dt){
   const v=c.speed
   const crest=clamp((track.grade(d+4)-track.grade(d-4))*v*v/8,-7,9)
-  const weight=s.mass*(G+crest)+c.downforce
+  // A triangular landing pulse returns the lost normal momentum over the
+  // suspension settling interval. Integrating 2/T * (1-t/T) gives unity.
+  const impact=2*landingDecay*(c.landing||0)*(c.landingSpeed||0)
+  const weight=c.jump?0:s.mass*(G+crest+impact)+c.downforce
   const foreAft=s.mass*c.loadZ*G*s.cg/s.base
   const lateral=s.mass*c.loadX*G*s.cg/s.track
+  // Split the available normal force before clamping at wheel lift. Simply
+  // clipping each negative wheel independently creates weight on a crest.
+  const frontLoad=clamp(weight*s.front-foreAft,0,weight)
+  const leftShift=clamp(lateral,-weight*.5,weight*.5)
+  const frontShift=clamp(leftShift*s.front,
+    Math.max(-frontLoad*.5,leftShift-(weight-frontLoad)*.5),
+    Math.min(frontLoad*.5,leftShift+(weight-frontLoad)*.5))
   const omega=s.spring
   for(let i=0;i<4;i++){
     const front=i<2,side=i%2?1:-1
     const axle=front?s.front:1-s.front
     const staticLoad=s.mass*G*axle*.5
-    const load=weight*axle*.5+(front?-1:1)*foreAft*.5-side*axle*lateral
-    c.wheelLoad[i]=c.jump?0:Math.max(0,load)
-    const compression=(c.wheelLoad[i]/staticLoad-1)*.052
+    const load=front?frontLoad*.5-side*frontShift:(weight-frontLoad)*.5-side*(leftShift-frontShift)
+    c.wheelLoad[i]=Math.max(0,load)
+    const excess=c.wheelLoad[i]/staticLoad-1
+    // Progressive bump stops and stronger rebound damping after compression.
+    const compression=.052*excess/(1+.24*Math.max(0,excess-1))
     const road=d+(front?1:-1)*s.base*.5
     const corrugation=.0029*Math.sin(road*.98+side)+.0016*Math.cos(road*1.82+side*.4)
-    const target=c.jump?-.092:clamp(compression+corrugation+c.landing*.122,-.093,.13)
+    const target=c.jump?-.092:clamp(compression+corrugation,-.093,.13)
     const spring=c.suspension[i],velocity=c.springSpeed[i]
-    c.springSpeed[i]=velocity+dt*((target-spring)*omega*omega-1.48*omega*velocity)
-    c.suspension[i]=clamp(spring+c.springSpeed[i]*dt,-.1,.13)
+    const damping=velocity>0?1.22:1.64
+    const next=velocity+dt*((target-spring)*omega*omega-damping*omega*velocity)
+    const travel=spring+next*dt
+    c.suspension[i]=clamp(travel,-.1,.13)
+    c.springSpeed[i]=travel===c.suspension[i]?next:0
   }
   c.heave=(c.suspension[0]+c.suspension[1]+c.suspension[2]+c.suspension[3])*.25
 }

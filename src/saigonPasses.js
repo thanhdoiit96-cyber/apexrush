@@ -1,12 +1,12 @@
 import * as T from 'three/webgpu'
 
 // Keep layer 0 for the race camera and layer 2 for the paint probe.
-// Keep the same lights and materials in both planar passes. Switching
+// Keep the same light set in both planar passes. Switching
 // the river to the paint probe's light set stalls WebGL on every frame.
-const indirect=3
+const indirect=3,river=4
 const mirrors=new WeakMap()
-export function cityMirror(mirror){
- mirrors.set(mirror.target,mirror.reflector)
+export function cityMirror(mirror,water=false){
+ mirrors.set(mirror.target,{reflector:mirror.reflector,layer:water?river:indirect})
 }
 
 // Called after the environment is complete, before the full-detail cars join it.
@@ -15,9 +15,14 @@ export function prepareCityPasses(scene,camera){
  scene.matrixWorldAutoUpdate=false
  scene.traverse(o=>{
   const mirror=mirrors.get(o)
-  if(mirror)mirror.getVirtualCamera(camera).layers.set(indirect)
+  if(mirror)mirror.reflector.getVirtualCamera(camera).layers.set(mirror.layer)
   if(o.isDirectionalLight)o.shadow.camera.layers.set(indirect)
-  if(o.layers.isEnabled(0)&&(o.isLight||o.castShadow||!o.material?.transparent))o.layers.enable(indirect)
+  if(o.layers.isEnabled(0)&&(o.isLight||o.castShadow||!o.material?.transparent||o.userData.reflectInCity)){
+   o.layers.enable(indirect)
+   // The river sees the bridge, sky, boats and coarse buildings from the
+   // paint probe. Omit small road hardware but keep the full light set.
+   if(o.isLight||o.layers.isEnabled(2))o.layers.enable(river)
+  }
  })
 }
 

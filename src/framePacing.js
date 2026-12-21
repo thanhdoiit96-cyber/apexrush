@@ -4,12 +4,14 @@ export const fpsSetting=value=>fpsLimits.includes(value)?value:-1
 
 // Use the same render target dimensions as the race, not CSS resolution
 // alone. Browsers may omit deviceMemory or round hardwareConcurrency.
-export function pixelRatio(quality,width,dpr){
- return Math.min(dpr,[.77,1,1.55][quality],2200/width)
+export function pixelRatio(quality,width,dpr,height=0){
+ // Limit bandwidth on high-DPI phones and integrated GPUs, including portrait.
+ if(quality===0)return Math.min(dpr,.77,1280/Math.max(width,height))
+ return Math.min(dpr,quality===1?1:1.55,2200/width)
 }
 
 export function recommendFPS(quality,{width,height,dpr,cores,memory,software}){
- const pixels=width*height*pixelRatio(quality,width,dpr)**2
+ const pixels=width*height*pixelRatio(quality,width,dpr,height)**2
  if(software||cores<=4||memory<=4)return 30
  if(quality===2&&(cores<8||pixels>2_600_000))return 30
  return pixels>3_400_000?30:60

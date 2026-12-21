@@ -1,5 +1,6 @@
 import {campusFront} from './quyHoa.js'
 import {routeInstances} from './routeInstances.js'
+import {lampMist,mountingHeight,outreach,setback,streetPools} from './streetLights.js'
 import {roadSurface} from './roadSurface.js'
 import {lanes,pavingData} from './paving.js'
 import * as T from 'three'
@@ -145,7 +146,8 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
     console.warn('Using fallback road prop',url,error)
     return null
   })
-  const assets=Promise.all([optional('/gate.glb'),optional('/light.glb'),
+  const night=id===0||id===2,streetlight=night||id===7
+  const assets=Promise.all([optional('/gate.glb'),optional(streetlight?'/streetlight.glb':'/light.glb'),
     quality&&![3,4,5].includes(id)?optional('/road-marker.glb'):null])
   const group=new T.Group();group.name='Raceway';scene.add(group)
   const asphalt=paving(id,quality,await prepared),art=graphics(id)
@@ -206,20 +208,24 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
   const anchors=Array.from({length:steps+1},(_,i)=>anchor(pitch*i))
   const stations=[],spacing=[26,76,65,32,38,32,56,50,76,93,40][id]
   const lighting=anchors.map(a=>[1-inTunnel(a.d),0,0])
-  for(let d=14;d<length-8;d+=spacing){
-    if(track.railAt(d)||id===0&&d<454||id===6&&d<163||inTunnel(d)>0||track.waterAt(d)||Math.abs(d-45)<6)continue
+  function station(d){
     const a=anchor(d)
     for(const s of [-1,1]){
       if(id===10&&campusFront(d,s))continue
       if(!urban&&s!==(Math.floor(d/spacing)%2?-1:1))continue
-      stations.push({a,s})
+      stations.push({a,s,x:s*(boundary(a,s)+setback)})
       if((id!==0&&id!==2&&id!==3)||boundary(a,s)>half+2)continue
-      const radius=id===3?5.1:7.25
+      const radius=id===3?5.1:mountingHeight
       for(let j=Math.ceil((d-17)/pitch);j*pitch<=d+17;j++){
         const intensity=1/(1+((j*pitch-d)/radius)**2)**2
         lighting[(j+steps)%steps][s<0?1:2]+=intensity
       }
     }
+  }
+  if(id===0)for(let d=55;d<=445;d+=30)station(d)
+  for(let d=14;d<length-8;d+=spacing){
+    if(track.railAt(d)||id===0&&d<460||id===6&&d<163||inTunnel(d)>0||track.waterAt(d)||Math.abs(d-45)<6)continue
+    station(d)
   }
   lighting[steps]=lighting[0]
   function vertex(a,x,y) {
@@ -612,8 +618,22 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
   }
   const fixtures=[]
   bulb?.traverse(o=>{if(o.isMesh)fixtures.push(o)})
-  for(const {a,s} of stations){
-      const x=s*(boundary(a,s)+.58),y=id===3?5.1:7.25
+  const mist=night&&quality?lampMist():null
+  if(streetlight)for(const fixture of fixtures){
+    if(fixture.name==='Diffusers'){
+      fixture.material=new T.MeshBasicMaterial({color:night?new T.Color(4.8,5.7,6.4):new T.Color(2.4,2.36,2.1)})
+    }else{
+      fixture.material.color.multiplyScalar(.49)
+      fixture.material.roughness=.48
+    }
+  }
+  for(const {a,s,x} of stations){
+      const y=id===3?5.1:mountingHeight
+      if(mist)model(plane,mist,a,x-s*outreach,y-3,0,10,12,1)
+      if(streetlight&&fixtures.length){
+        for(const f of fixtures)model(f.geometry,f.material,a,x,0,0,1,1,1,0xffffff,s>0?Math.PI:0)
+        continue
+      }
       model(post,steel,a,x,y*.5,0,.205,y,.205,0x677384)
       model(post,matte,a,x,.72,0,.345,1.52,.345,0x323b44)
       model(cube,steel,a,x-s*.98,y-.11,0,2.13,.14,.15,0x748292)
@@ -661,7 +681,9 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
   const near=[220,360,510][quality]
   for(const p of parts.values()){
     const delineator=markerParts.some(part=>part.geometry===p.geo)
-    const {mesh,update}=routeInstances(group,p.geo,p.mat,p.items,length,delineator?Math.min(near,230):near,85)
+    const range=p.mat===mist?205:delineator?Math.min(near,230):near
+    const {mesh,update}=routeInstances(group,p.geo,p.mat,p.items,length,range,85)
+    if(streetlight&&fixtures.some(f=>f.geometry===p.geo))mesh.layers.enable(2)
     mesh.receiveShadow=quality>0&&!p.mat.isMeshBasicMaterial
     mesh.castShadow=quality>0&&p.geo===post
     p.update=update
@@ -687,5 +709,5 @@ export async function createRoad(scene,track,quality=1,inTunnel=()=>0,prepared){
     for(const p of parts.values())p.update(current)
   }
   update(0,0,0)
-  return {group,update,dispose(){mirror?.dispose()}}
+  return {group,update,pools:night&&quality?streetPools(stations,length):null,dispose(){mirror?.dispose()}}
 }

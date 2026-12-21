@@ -25,8 +25,8 @@ Trong garage, thanh xanh biểu thị điểm cơ bản. Phần màu vàng là �
 
 Trong **Garage**, chọn **Đầu xe**, **Toàn xe** hoặc **Đuôi xe** rồi kéo chuột trên xe để đổi góc nhìn.
 
-- **Chi tiết cao** giữ độ phân giải cố định theo màn hình, tăng số mẫu sương và bóng che tiếp xúc. **Cân bằng** điều chỉnh độ phân giải cảnh đua từ 72% đến 100% khi cần. Chữ và bảng điều khiển vẫn ở độ phân giải gốc.
-- **Hiệu năng** bỏ qua lớp hậu kỳ thể tích và bóng động. Xe đối thủ dùng mô hình rút gọn ở cả ba mức.
+- **Chi tiết cao** tăng số mẫu sương và bóng che tiếp xúc, dùng MSAA 4× và có thể giảm độ phân giải cảnh đua tại TP.HCM khi tải cao. **Cân bằng** dùng FXAA trong cuộc đua và tự điều chỉnh độ phân giải khi cần. Chữ và bảng điều khiển vẫn ở độ phân giải gốc.
+- Trên máy dùng GPU tích hợp, chọn **Cài đặt → Đồ họa → Hiệu năng → Áp dụng**. Mức này giới hạn cạnh dài của cảnh 3D ở 1280 pixel, tắt MSAA, bóng động, phản chiếu thời gian thực trên thân xe và mặt đường cùng các hiệu ứng hậu kỳ. Một nguồn sáng chung cho hai đèn pha giúp soi đường ban đêm và trong hầm. Xe đối thủ dùng mô hình rút gọn ở cả ba mức.
 - Các mốc trên màn hình tải tương ứng với từng bước chuẩn bị xe, cảnh, đường đua và khung hình đầu tiên. Phần trăm biểu thị tiến độ theo bước.
 - Để so sánh toàn bộ garage, chạy `node tools/fleet/inspection.mjs before` trước khi sửa và `node tools/fleet/inspection.mjs` sau khi sửa. Mở `evidence/detail/compare.html` để xem kết quả.
 
@@ -140,6 +140,8 @@ Thông báo **DRIFT** hiển thị thời gian trượt liên tục. Khi dùng �
 Trên cả 11 đường đua, xe ngược chiều chạy trên tuyến chính và chuyển làn để tránh dốc nhảy. Cảnh báo **XE NGƯỢC CHIỀU** hiện khoảng cách đến xe gần nhất trên hướng di chuyển và chuyển đỏ khi còn dưới 0,65 giây trước điểm gặp dự kiến. Hãy quan sát phía trước và chuyển sang làn trống. Va chạm làm giảm tốc độ và gây hư hại. Xe giao thông không tính vào thứ hạng hay nhiệm vụ phá xe. Mỗi lượt Đua nhanh có dòng xe ngẫu nhiên. Trong **Multiple**, các tay đua dùng chung dòng xe và có thể va chạm với xe giao thông.
 
 Trong **Cài đặt → Giới hạn FPS**, chọn **Tự động** (mặc định), 30, 45, 60, 90, 120, 144 FPS hoặc **Không giới hạn**. Game lưu lựa chọn trên thiết bị. Mức tự động ước tính 30 hoặc 60 FPS theo cấu hình trình duyệt cung cấp, kích thước khung hình và mức đồ họa. Khi có đủ mẫu trong cuộc đua, game điều chỉnh đề xuất riêng cho từng chặng và mức đồ họa trong phiên chơi. Lựa chọn thủ công luôn được giữ nguyên. Giới hạn chỉ áp dụng khi vẽ hình, mô phỏng vật lý vẫn chạy theo bước 1/120 giây.
+
+Để so sánh WebGL 2 với WebGPU trên cùng máy, thêm `?gl` vào cuối địa chỉ game, ví dụ `http://127.0.0.1:5189/?gl`. Dùng cổng mà launcher hiển thị. Kiểm tra tên bộ kết xuất trong **Cài đặt** và thử cùng chặng, mức đồ họa và giới hạn FPS. Bỏ `?gl` rồi tải lại để trở về chế độ tự chọn.
 
 Khi thiếu mô hình cổng xuất phát, đèn đường hoặc cọc phản quang, game dựng phiên bản đơn giản để tiếp tục tải chặng. Nếu lỗi khi tải tài nguyên bắt buộc ở chế độ Đua nhanh, chọn **Thử lại** hoặc **Chọn đường đua** ngay trong trò chơi.
 

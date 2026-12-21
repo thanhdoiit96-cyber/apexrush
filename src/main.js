@@ -48,7 +48,8 @@ const audio=new AudioEngine(),keys=new Set()
 const displaySignal=signalDisplay($('message'))
 const loadingScore=loadingMusic(audio,s,$('loadMusic'))
 const camera=new T.PerspectiveCamera(35,innerWidth/innerHeight,.08,2600)
-const renderer=new T.WebGPURenderer({canvas:$('view'),antialias:true,forceWebGL:params.has('gl'),powerPreference:'high-performance'})
+// cinema() owns AA for the higher presets. Keep direct rendering single-sampled.
+const renderer=new T.WebGPURenderer({canvas:$('view'),antialias:false,forceWebGL:params.has('gl'),powerPreference:'high-performance'})
 // Each milestone corresponds to completed work. Yield between synchronous mesh
 // builds so the browser can composite the loading screen even on a slow CPU.
 async function loading(percent,label){
@@ -120,7 +121,7 @@ function adaptResolution(dt,p){
 function resize(){
  suggestedFPS=recommendedFPS(s.quality,race?.track.id)
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
- renderer.setPixelRatio(pixelRatio(s.quality,innerWidth,devicePixelRatio)*renderScale)
+ renderer.setPixelRatio(pixelRatio(s.quality,innerWidth,devicePixelRatio,innerHeight)*renderScale)
  renderer.setSize(innerWidth,innerHeight,false)
 }
 function dispose(group){
@@ -474,7 +475,7 @@ function drawRace(dt,preview){
  snap=reveal
  camera.updateProjectionMatrix()
  const tunnel=world.inTunnel(p.distance)
- lighting(time,camera,here,p,tunnel,vehicles,race.cars,mode==='count')
+ lighting(time,camera,here,p,tunnel,vehicles,race.cars,mode==='count',road.pools)
  world.update(dt,time,p.distance,camera,race.time);road.update(dt,time,p.distance);fx.update(dt,time,race,camera,vehicles,pose.slow)
  life(dt,race)
  const cracks=lens(dt,p,s.crackedGlass,driving,tunnel,!!preview)
@@ -485,7 +486,7 @@ function drawRace(dt,preview){
  const jets=driving?null:vehicles[0].outlets
  if(preview==='gridEnd')primeCity(world.group,road.group,()=>film.draw(p,tunnel,here.pos.y,jets,time,pose.slow))
  else if(preview==='chase')drawStandby(scene,()=>film.draw(p,tunnel,here.pos.y,jets,time,pose.slow))
- else film.draw(p,tunnel,here.pos.y,jets,time,pose.slow,cracks)
+ else film.draw(p,tunnel,here.pos.y,jets,time,pose.slow,cracks,mode==='coast'?null:here)
 }
 function frame(now){
  const dt=Math.max(0,Math.min(.1,(now-prev)/1000));prev=now

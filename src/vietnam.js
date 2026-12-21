@@ -198,7 +198,68 @@ function pavilion(bud){
  return mesh
 }
 
-function daLat({frame,emit,block,beam,cube,pole,basic,light,globe}){
+// One atlas and one instanced draw for the roadside beds. Broad serrated
+// leaves occupy the left half, four-petalled flower heads the right half.
+function hydrangea(){
+ const canvas=document.createElement('canvas')
+ canvas.width=512;canvas.height=256
+ const g=canvas.getContext('2d')
+ g.beginPath()
+ g.moveTo(128,246)
+ for(const side of [1,-1])for(let i=0;i<=48;i++){
+  const t=side===1?i/48:1-i/48
+  g.lineTo(128+side*Math.sin(Math.PI*t)**.78*(i%2?86:94),246-237*t)
+ }
+ g.fillStyle='#5a8041';g.fill()
+ g.strokeStyle='#a6bd6e';g.lineWidth=3;g.beginPath()
+ g.moveTo(128,246);g.lineTo(128,16);g.stroke()
+ g.lineWidth=1.4
+ for(let i=0;i<9;i++)for(const side of [-1,1]){
+  const y=219-20*i
+  g.beginPath();g.moveTo(128,y)
+  g.lineTo(128+side*74*Math.sin(Math.PI*(i+2)/12),y-36);g.stroke()
+ }
+ for(let i=92;i>=0;i--){
+  const a=i*2.4,r=108*Math.sqrt(i/92),x=384+r*Math.cos(a),y=128+r*Math.sin(a)
+  const l=82-(y-95)*.17+10*Math.sin(i*37)
+  g.fillStyle=`hsl(237 68% ${l}%)`
+  for(let j=0;j<4;j++){
+   const b=a+j*Math.PI/2
+   g.beginPath()
+   g.ellipse(x+9*Math.cos(b),y+9*Math.sin(b),10,8,b,0,2*Math.PI)
+   g.fill()
+  }
+  g.fillStyle='#faf3cc';g.fillRect(x-2,y-2,4,4)
+ }
+ const map=new T.CanvasTexture(canvas)
+ map.colorSpace=T.SRGBColorSpace
+ const material=new T.MeshStandardMaterial({map,alphaTest:.36,side:T.DoubleSide,roughness:.75})
+ const pos=[],uv=[],indices=[]
+ function card(x,y,z,a,rise,width,length,flower){
+  const k=pos.length/3,c=Math.cos(a),s=Math.sin(a)
+  for(const t of [0,1])for(const side of [-1,1]){
+   const d=t*length
+   pos.push(x+c*d-s*side*width,y+t*rise,z+s*d+c*side*width)
+   uv.push((flower?.75:.25)+side*.249,t)
+  }
+  indices.push(k,k+1,k+2,k+2,k+1,k+3)
+ }
+ for(let j=0;j<24;j++){
+  const a=j*2.4,t=j/24
+  card(0,.08+t*.3,0,a,.08+.25*t,.18,.54-.24*t,false)
+ }
+ for(let i=0;i<4;i++){
+  const x=.19*Math.cos(i*2.4),z=.19*Math.sin(i*2.4)
+  for(let j=0;j<3;j++)card(x,.37+.045*i,z,i*2.4+j*2.094,.29,.16,.135,true)
+ }
+ const geometry=new T.BufferGeometry()
+ geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ geometry.setIndex(indices);geometry.computeVertexNormals()
+ return {geometry,material}
+}
+
+function daLat({frame,emit,block,beam,cube,pole,basic,light}){
  const glass=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.21,metalness:.25})
  const plane=new T.PlaneGeometry()
  for(const bud of [false,true]){
@@ -220,6 +281,18 @@ function daLat({frame,emit,block,beam,cube,pole,basic,light,globe}){
  frame(268,-52,.55)
  block(0x948778,0,-2,0,66,4.31,45)
  block(0xe1af58,0,4.21,-4,59,8.56,14)
+ // Dark reveals, a stepped coping and two rows of terracotta eaves.
+ block(0x5e3527,0,8.41,-4,60,.32,14.85)
+ block(0x9c422c,0,8.67,-4,60.5,.19,15.22)
+ for(let i=0;i<3;i++)block(0xc4b69b,0,.21+.12*i,6-i*.18,57,.13,7.2-i*.36)
+ for(const s of [-1,1]){
+  for(let i=0;i<5;i++){
+   const z=-9.4+i*2.7
+   block(0x633a26,29.52*s,3.61,z,.18,4.42,2.09)
+   block(0x23424b,29.65*s,3.68,z,.14,3.98,1.81)
+   block(0xf4d198,29.71*s,1.49,z,.42,.23,2.22)
+  }
+ }
  const gable=new T.Shape()
  gable.moveTo(-6.2,0);gable.lineTo(0,11.3);gable.lineTo(6.2,0);gable.closePath()
  const face=new T.ExtrudeGeometry(gable,{depth:10,bevelEnabled:false})
@@ -233,6 +306,8 @@ function daLat({frame,emit,block,beam,cube,pole,basic,light,globe}){
   emit(face,basic,0xe0a14b,x,8.39,-7,1,1,1)
   for(const s of [-1,1]){
    block(0xb34828,x+s*3.28,13.98,-2,.6,13.68,12.4,0,0,s*.51)
+   block(0x702f24,x+s*3.28,13.98,4.22,.68,13.68,.2,0,0,s*.51)
+   block(0xf4e2b5,x+s*3.28,13.98,4.36,.21,13.68,.09,0,0,s*.51)
    beam([x+s*5.95,8.13,3.53],[x,19.65,3.53],.38,0xffe0a1)
   }
   for(let k=-4;k<=4;k++){
@@ -246,17 +321,32 @@ function daLat({frame,emit,block,beam,cube,pole,basic,light,globe}){
  }
  for(let i=-8;i<=8;i++){
   block(0x71412d,i*3.26,2.89,3.08,2.74,5.35,.27)
-  for(const s of [-1,1])block(0x37616b,i*3.26+s*.65,3.52,3.31,1.14,3.29,.18)
+  for(const s of [-1,1]){
+   const x=i*3.26+s*.65
+   block(0x213944,x,3.52,3.31,1.14,3.29,.18)
+   emit(cube,light,i%4===0?0xc4925e:0x547479,x,4.63,3.42,1.06,.83,.04)
+   block(0x6c4331,x,3.28,3.42,.063,3.62,.065)
+   block(0x967153,x,3.04,3.42,1.16,.078,.07)
+  }
   block(0xfde6b2,i*3.26+1.48,3,6,.34,6,.4)
+  block(0x70452a,i*3.26+1.48,.67,6,.54,1.08,.65)
+  block(0x935537,i*3.26+1.48,5.54,6,.6,.51,.58)
+  emit(cube,light,0xffdfaa,i*3.26,5.68,6.31,1.32,.092,.21)
  }
  block(0xa54328,0,6.16,4,61,.62,6,-.12)
+ block(0x5a382c,0,6.48,7.02,61,.17,.25)
+ for(let i=-10;i<=10;i++)block(0x763021,i*2.87,6.5,4,.1,.13,6,-.12)
  emit(plane,plaque('GA ĐÀ LẠT','#ffe6a8','#97351e'),0xffffff,0,7.41,6.89,12,2.3,1)
+ const flowers=hydrangea()
+ const shades=[0xf7eeff,0xffccdd,0xadbbee,0xd4caff]
  for(let d=146;d<=300;d+=5.4)for(const s of [-1,1]){
   frame(d,s*11.4)
   block(0x655346,0,-.3,0,1.45,1.42,5.3)
-  for(let j=0;j<6;j++){
-   emit(globe,basic,0x467654,0,.61,j*.87-2.3,1,.86,1)
-   emit(globe,basic,j%2?0x9697ed:0xf9f3dd,.22,.96,j*.87-2.3,.72,.6,.72)
+  block(0x32281e,0,.414,0,1.26,.044,5.18)
+  for(let j=0;j<8;j++){
+   const a=d*1.64+j*2.4+s,h=.89+.23*Math.sin(a)
+   emit(flowers.geometry,flowers.material,shades[Math.floor(d+j*.45)%4],
+    .24*Math.cos(a),.38,(j-3.5)*.66,1.18,h,1.18,0,a,0,0)
   }
  }
 }

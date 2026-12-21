@@ -37,7 +37,7 @@ if(withEvidence){
 }
 const fleet=JSON.parse(read('src/fleet.json'))
 execFileSync(process.execPath,['tools/fleet/audit.mjs','--dist'],{cwd:root,windowsHide:true})
-for(const file of ['gate.glb','light.glb','verge.glb','vesper.glb','launch.jpg','share.jpg'])assert.equal(hash(read('dist/'+file)),hash(read('public/'+file)),file)
+for(const file of ['gate.glb','light.glb','streetlight.glb','road-marker.glb','verge.glb','vesper.glb','launch.jpg','share.jpg'])assert.equal(hash(read('dist/'+file)),hash(read('public/'+file)),file)
 for(let i=0;i<courseCount;i++)assert.equal(hash(read('dist/circuits/'+i+'.jpg')),hash(read('public/circuits/'+i+'.jpg')))
 const mtime=file=>statSync(join(root,file)).mtimeMs
 const built=mtime('dist/index.html')

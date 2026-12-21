@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {Fn,positionLocal,positionWorld,cameraPosition,uniform,wgslFn,glslFn,mix,texture,vec2,vec3,float} from 'three/tsl'
+import {Fn,positionLocal,positionWorld,cameraPosition,uniform,wgslFn,glslFn,mix,texture,vec2,vec3,float,fog,densityFogFactor} from 'three/tsl'
 import {events,probe} from './lighting.js'
 import {cloudField} from './cloudField.js'
 import {airFields,daylight} from './daylight.js'
@@ -92,6 +92,16 @@ function weatherSky(id,quality,gpu,bearing,clouds,clock,sun,scene,weather){
  edge=edge.mul(.82).add(light.z.mul(1.74)).add(.072)
  const vapor=baseTint.mul(interior).add(source.mul(edge.mul(weather.rim)))
  sky=mix(sky,vapor,cover)
+ if(id===7){
+  const horizonMist=uniform(new T.Color(0x91a9b7))
+  sky=mix(horizonMist,sky,elev.smoothstep(.045,.36))
+ }
+ if(id===0){
+  // Upward spill from the riverfront warms the base of the rain clouds.
+  const bank=dir.z.negate().smoothstep(.15,.92)
+  const glow=elev.mul(-6.4).exp().mul(bank.mul(.72).add(.28))
+  sky=sky.add(vec3(.084,.043,.026).mul(glow).mul(body.mul(.85).add(.54)))
+ }
  sky=sky.add(source.mul(sunDisk).mul(cover.oneMinus().pow(2)))
  const mat=new T.MeshBasicNodeMaterial({side:T.BackSide,depthWrite:false,fog:false})
  mat.colorNode=sky
@@ -139,7 +149,9 @@ export function lights(scene,id,quality,gpu,track){
  const point=new T.PointLight(night?0x90efff:0xffeedb,night?22:5,11,2)
  scene.add(hemi,sun,sun.target,point)
  const tunnelWhite=new T.Color(0xd9eaff)
- const beams=[-1,1].map(side=>{
+ // One centred headlight preserves night and tunnel visibility on Low.
+ // Omit extra lights from the shader entirely, even when their power is zero.
+ const beams=(quality?[-1,1]:[0]).map(side=>{
   const lamp=new T.SpotLight(0xf1f6ff,0,58,.548,.76,1.84)
   lamp.colorNode=Fn(([uv])=>dippedBeam(uv))
   lamp.shadow.camera.near=.08
@@ -148,24 +160,32 @@ export function lights(scene,id,quality,gpu,track){
  })
  // Fixed light count. Both rear cones illuminate nearby barriers, cars
  // and asphalt independently of the blue exhaust light.
- const tails=[-1,1].map(()=>{
+ const tails=(quality?[-1,1]:[]).map(()=>{
   const lamp=new T.SpotLight(0xff101b,0,4.65,1.12,.86,2)
   scene.add(lamp,lamp.target)
   return lamp
  })
- const jet=new T.SpotLight(0x11baff,0,4,1.06,.83,2)
- scene.add(jet,jet.target)
+ const jet=quality?new T.SpotLight(0x11baff,0,4,1.06,.83,2):null
+ if(jet)scene.add(jet,jet.target)
  const clock=uniform(0)
  const {dome,beam}=weatherSky(id,quality,gpu,bearing,clouds,clock,sun,scene,weather)
  const hazeTint=new T.Color(id===7?0x90a8b7:horizon)
+ const valley=uniform(density)
+ if(id===7){
+  // One continuous extinction law for distant peaks, terrain and needles.
+  // The ridges rise above the denser, brighter air close to the road.
+  const height=positionWorld.y.sub(cameraPosition.y).smoothstep(3,100)
+  const tint=mix(uniform(scene.fog.color),uniform(new T.Color(0x778fa4)),height)
+  scene.fogNode=fog(tint,densityFogFactor(valley.mul(height.mul(-.32).add(1))))
+ }
  const overcast=new T.Color(weather.sky)
  hemi.layers.enable(2)
- const fires=Array.from({length:quality===0?1:2},()=>{
+ const fires=Array.from({length:quality?2:0},()=>{
   const flame=new T.PointLight(0xff7424,0,15,2)
   scene.add(flame);return flame
  })
  let held=false
- return (time,camera,s,p,tunnel,vehicles,racers,countdown)=>{
+ return (time,camera,s,p,tunnel,vehicles,racers,countdown,pools)=>{
   clock.value=time
   dome.position.copy(camera.position)
   clouds.advance(time)
@@ -173,6 +193,7 @@ export function lights(scene,id,quality,gpu,track){
   const mist=weather.mist(s.pos.y,cover)
   air.mist=mist
   scene.fog.density=density*mist*(1-tunnel*.62)
+  valley.value=scene.fog.density*.78
   scene.fog.color.copy(hazeTint).lerp(overcast,cover*(night?.016:.15)).lerp(tunnelWhite,tunnel*(night?.025:.18))
   const sunlight=1-cover*clouds.shadow
   sun.target.position.copy(s.pos);sun.position.copy(s.pos).addScaledVector(bearing,84)
@@ -195,7 +216,7 @@ export function lights(scene,id,quality,gpu,track){
    lamp.position.applyQuaternion(body.quaternion).add(body.position)
    lamp.target.position.set(side*.058,-.036-.009*p.brakePressure,-1).applyQuaternion(body.quaternion).add(lamp.position)
    const dipped=night?1040:weather.dipped
-   lamp.intensity=p.wreck?0:dipped+tunnel*(2280-dipped)
+   lamp.intensity=p.wreck?0:(dipped+tunnel*(2280-dipped))*(quality?1:1.8)
   }
   hemi.intensity=weather.fill*(1+cover*.055)*(1-tunnel)+tunnel*.19
   // The two overhead rows are spaced at 3.8 m. Their pools overlap.
@@ -209,6 +230,7 @@ export function lights(scene,id,quality,gpu,track){
   }else if(id===0)point.color.setHSL(.72+.21*Math.sin(p.distance*.088),.86,.68)
   else point.color.setHex(night?0x90efff:0xffeedb)
   point.color.lerp(tunnelWhite,tunnel)
+  if(!quality)return
   const rear=player.rear
   for(let i=0;i<tails.length;i++){
    const lamp=tails[i],source=rear.lamps[i]
@@ -238,5 +260,6 @@ export function lights(scene,id,quality,gpu,track){
    flame.color.setRGB(1,.17+blast*.43,.023+blast*.2)
    flame.intensity=severity*(blast*530+58+12*Math.sin(54*time+i)+7*Math.sin(93*time))*Math.min(1,(duration-age)*6)
   })
+  if(!burning.length)pools?.(fires,p.distance)
  }
 }

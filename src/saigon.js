@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {MeshBasicNodeMaterial} from 'three/webgpu'
+import {attribute,cameraPosition,cameraProjectionMatrix,cameraViewMatrix,positionGeometry,screenSize,varying,vec4} from 'three/tsl'
 
 // East and north in the same coordinate system as the track survey.
 // Keep the two silhouettes readable from the approach to the bridge.
@@ -95,7 +97,7 @@ function site(group,name,x,y,n,angle=0){
  return {put,finish,root}
 }
 
-function skyline({group,wall,light,steel,basic,cube,globe}){
+function skyline({group,wall,light,steel,basic,cube,globe,route}){
  const round=new T.CylinderGeometry(.5,.5,1,64)
  const warm=0xffcb78,ice=0x79dfff
  {
@@ -139,10 +141,46 @@ function skyline({group,wall,light,steel,basic,cube,globe}){
   finish()
  }
  const {put,finish}=site(group,'Sài Gòn · river skyline',0,-4,0)
- for(let j=0;j<46;j++){
-  const x=(j-20)*51,h=28+Math.sin(j*33)**4*85,north=1190+Math.sin(j*5)*46
-  put(cube,wall,j%3?0x929abb:0xffe0b8,x,h/2,-north,39,h,39)
-  put(cube,light,j%3?ice:warm,x,h,-north,39.4,.62,39.4)
+ // At the far bank a single window is often smaller than a pixel. Group
+ // rooms by tenancy and leave a few illuminated service floors unbroken.
+ // Unlit material keeps the distant windows out of local light evaluation.
+ let seed=812
+ const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ const windows=canvas(256,512,g=>{
+  g.fillStyle='#0e1727';g.fillRect(0,0,256,512)
+  for(let y=0;y<512;y+=16){
+   const occupied=rnd()*.64
+   for(let x=0;x<256;){
+    const end=x+16*(1+Math.floor(3*rnd()))
+    const lit=rnd()<occupied
+    g.fillStyle=lit?['#ffe2b7','#9addff','#ffb66e','#eceeff'][Math.floor(4*rnd())]:'#1c2b43'
+    for(;x<end;x+=16)g.fillRect(x+2,y+2,13,lit?8+rnd()*4:10)
+   }
+   if(y%144===0){g.fillStyle='#7296bc';g.fillRect(0,y,256,3)}
+  }
+ })
+ const distant=new T.MeshBasicMaterial({map:windows,color:new T.Color(2.4,2.4,2.4)})
+ const trim=new T.MeshBasicMaterial({color:new T.Color(2,2,2)})
+ function block(x,n,h,w){
+  if(route.some(p=>(p.x-x)**2+(p.z+n)**2<(w*.72+24)**2))return
+  const tint=[0xffdec2,0x9bb4da,0xe4f4ff,0x788fc1][Math.floor(rnd()*4)]
+  const crown=rnd()<.45?warm:ice
+  const yaw=(rnd()-.5)*.8,upper=h*(.64+.24*rnd()),depth=w*(.69+.23*rnd())
+  put(cube,distant,tint,x,upper/2,-n,w,upper,depth,yaw)
+  put(cube,distant,tint,x,(h+upper)*.5,-n,w*.81,h-upper,depth*.83,yaw)
+  put(cube,trim,0x202b46,x,h+1,-n,w*.48,2.2,depth*.54,yaw)
+  if(rnd()<.68)put(cube,trim,crown,x,h,-n,w*.84,1.1,depth*.86,yaw)
+  if(rnd()<.35){
+   put(cube,trim,0x333c53,x,h+6,-n,.68,9,.68)
+   put(cube,trim,0xff3521,x,h+11,-n,1.5,1.5,1.5)
+  }
+ }
+ for(let j=-22;j<=25;j++){
+  block(j*54,1160+rnd()*84,28+rnd()**2*114,24+rnd()*19)
+ }
+ // Keep the central sight lines to Bitexco and Landmark 81 open.
+ for(const side of [-1,1])for(let j=0;j<11;j++){
+  block(side*(468+j*43),687+rnd()*86,31+rnd()**2*122,20+rnd()*16)
  }
  for(const [x,n,h] of [[-305,663,63],[-257,719,34],[-117,645,56],[-73,630,29],[67,592,38],[125,576,56],[196,614,48],[293,710,76],[307,836,106]]){
   put(cube,wall,0xeaf2ff,x,h/2,-n,34,h,36)
@@ -151,8 +189,49 @@ function skyline({group,wall,light,steel,basic,cube,globe}){
  finish()
 }
 
+// The 146 mm stays are subpixel near the mast. Expand the silhouette by
+// half a pixel on each side, then integrate the covered width. Keep offsets
+// in metres for perspective-correct interpolation along the full span.
+function bridgeStays(group){
+ const points=[],axes=[],sides=[],colors=[],indices=[]
+ function add(a,b,tint){
+  const k=sides.length,axis=new T.Vector3().fromArray(b).sub(new T.Vector3().fromArray(a)).normalize()
+  const color=new T.Color(tint)
+  for(const p of [a,b])for(const side of [-1,1]){
+   points.push(...p);axes.push(axis.x,axis.y,axis.z);sides.push(side)
+   colors.push(color.r,color.g,color.b)
+  }
+  indices.push(k,k+1,k+2,k+2,k+1,k+3)
+ }
+ function finish(){
+  const geometry=new T.BufferGeometry()
+  for(const [name,data,n] of [['position',points,3],['axis',axes,3],['edge',sides,1],['color',colors,3]]){
+   geometry.setAttribute(name,new T.Float32BufferAttribute(data,n))
+  }
+  geometry.setIndex(indices)
+  const material=new MeshBasicNodeMaterial({vertexColors:true,side:T.DoubleSide,forceSinglePass:true,
+   transparent:true,depthWrite:false})
+  const depth=cameraViewMatrix.mul(vec4(positionGeometry,1)).z.negate().max(.1)
+  const pixel=depth.mul(2).div(screenSize.y.mul(cameraProjectionMatrix.element(1).y.abs()))
+  const radius=.073
+  const offset=attribute('edge','float').mul(pixel.mul(.5).add(radius))
+  const perpendicular=attribute('axis','vec3').cross(cameraPosition.sub(positionGeometry))
+  material.positionNode=positionGeometry.add(perpendicular.normalize().mul(offset))
+  const footprint=varying(pixel)
+  const inside=footprint.mul(.5).add(radius).sub(varying(offset).abs())
+  material.opacityNode=inside.min(radius*2).div(footprint).saturate()
+  const stays=new T.Mesh(geometry,material)
+  stays.name='Ba Son · cable stays'
+  stays.layers.enable(2)
+  stays.userData.reflectInCity=true
+  group.add(stays)
+ }
+ return {add,finish}
+}
+
 function baSon({group,track,cube,light,basic,steel,pole,globe}){
  const {put,finish}=site(group,'Cầu Ba Son',0,0,0)
+ const stays=bridgeStays(group)
  function rod(a,b,w,c,m=steel){
   const p=new T.Vector3(...a),q=new T.Vector3(...b),v=q.clone().sub(p)
   const rot=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.clone().normalize())
@@ -178,7 +257,7 @@ function baSon({group,track,cube,light,basic,steel,pole,globe}){
    const d=291+dir*(28+j*(dir<0?9.8:7.25))
    const a=spine(s,.435+.031*j),b=point(d,11.46*s,1.12)
    a[0]+=s*1.15
-   rod(a,b,.146,dir===-1?0xffd390:0xa6deff,light)
+   stays.add(a,b,dir===-1?0xffd390:0xa6deff)
    rod(b,new T.Vector3(...b).lerp(new T.Vector3(...a),.047).toArray(),.36,0xd5dce6)
    put(cube,basic,0x8c9aaf,...point(d,s*11.46,.48),1.04,1.44,1.8)
    put(cube,light,0xffb04c,...point(d,s*10.9,.86),.061,.32,1.02)
@@ -190,12 +269,6 @@ function baSon({group,track,cube,light,basic,steel,pole,globe}){
   for(const s of [-1,1]){
    for(const y of [.44,.82,1.19])rod(point(d,s*12.4,y),point(d+6,s*12.4,y),.09,y>1?0xffbc51:0x92a0bd,y>1?light:steel)
    put(pole,steel,0x526784,...point(d,s*12.4,.6),.14,1.6,.14)
-   if((d-55)%30===0){
-    const x=s*9.65
-    rod(point(d,x,0),point(d,x,6.9),.135,0xadc9df)
-    rod(point(d,x,6.86),point(d,x-s*1.8,7.6),.12,0xa6bdd2)
-    put(cube,light,0xffe8c5,...point(d,x-s*1.98,7.58),.91,.14,.38)
-   }
   }
   if((d-55)%66===0){
    const y=a.pos.y
@@ -203,6 +276,7 @@ function baSon({group,track,cube,light,basic,steel,pole,globe}){
    put(cube,basic,0x788292,...point(d,0,-3.3),21,2,5)
   }
  }
+ stays.finish()
  finish()
 }
 

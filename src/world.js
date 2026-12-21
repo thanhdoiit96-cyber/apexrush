@@ -426,6 +426,14 @@ export function createWorld(scene,track,quality=1) {
     groundMap.contact(base,h*(pine?.37:.51),.46)
     const lean=(rnd()-.5)*h*.28
     const broad=!pine&&(id===10&&d>5550||id===9||id===3||id!==5&&Math.sin(d*1.76+s)>.07)
+    if(id===7&&pine&&dist>[23,32,46][quality]){
+      // The outer stand needs a full silhouette but not 74 folded boughs
+      // per tree. Keep the same random sequence for subsequent landmarks.
+      const span=h*(.96+rnd()*.41)
+      emit(grove.stand.geometry,grove.stand.material,pick([0x789352,0x708140,0x466849,0x849c67]),
+        lean*.48,y-.48,0,span,h*1.08,span,0,rnd()*PI,lean*.27/h,1)
+      return
+    }
     if(id===0&&promenade)y=.72
     if(kit?.herb&&promenade&&id!==3){
       const span=id===0?1.03:.58
@@ -695,7 +703,7 @@ export function createWorld(scene,track,quality=1) {
       }
     }
   }
-  if(id===0)saigon({group,track,wall,steel,basic,light,frame,emit,block,neon,beam,cube,pole,globe,animated})
+  if(id===0)saigon({group,track,route:pointList,wall,steel,basic,light,frame,emit,block,neon,beam,cube,pole,globe,animated})
   function viaduct(d,rail){
     if(track.fords.some(f=>d>f.start-72&&d<f.end+72))return
     if(inTunnel(d)||track.ramps.some(r=>Math.abs(r.end-d)<105))return
@@ -845,9 +853,10 @@ export function createWorld(scene,track,quality=1) {
     const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
     const {geometry,material}=grove.stand
     for(let d=0;d<length;d+=12){
-      if(id===6&&track.sample(d).pos.y<13||id===7&&d>86&&d<340)continue
+      if(id===6&&track.sample(d).pos.y<13)continue
       for(const s of [-1,1]){
-        const offset=56+rand()*88
+        const plaza=id===7&&d>86&&d<340
+        const offset=plaza?111+rand()*49:56+rand()*88
         const density=.63+.26*Math.sin(d*.037+s)+.23*Math.cos(d*.011)
         for(let k=0;k<Math.floor(density*[9,16,25][quality]);k++){
           frame(d+rand()*37,s*(offset+(rand()-.5)*48))

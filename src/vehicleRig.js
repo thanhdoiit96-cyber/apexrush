@@ -25,7 +25,7 @@ function spinMap(n){
 export function suspension(root,body,wheels,R,low,finish,spokes){
   const tracks=wheels.map(w=>abs(w.hub.position.x))
   const travel=[0,0,0,0],halfTrack=tracks.reduce((a,b)=>a+b,0)*.25
-  const wheelbase=wheels[1].hub.position.z-wheels[0].hub.position.z
+  const wheelbase=wheels.find(w=>!w.frontWheel).z-wheels.find(w=>w.frontWheel).z
   const p=new T.Object3D(),axis=vec(),lower=vec(),upper=vec(),ball=vec(),top=vec(),spring=vec()
   const base=vec(),tip=vec(),strap=vec()
   let links,boots,blurMat
@@ -79,15 +79,19 @@ export function suspension(root,body,wheels,R,low,finish,spokes){
     body.rotation.z=clamp((fl+rl-fr-rr)*.25/halfTrack,-.057,.057)
     body.updateMatrix()
     const wheelSpeed=speed*(state.wheelRate??1)
+    // Ackermann geometry. All four wheels orbit the same instantaneous
+    // centre on the rear axle. Work in ratios so driving straight is finite.
+    const tangent=Math.tan(state.tireAngle??steer*(drift?-.27:.31))
+    const curvature=tangent/wheelbase
     const wheelBlur=clamp((wheelSpeed-4)/18,0,1)
     if(blurMat)blurMat.opacity=wheelBlur*.9
     wheels.forEach((w,i)=>{
       const {hub,spin,frontWheel:front,side:s}=w
       const z=w.z,track=tracks[i],radius=w.radius??R
       const current=travel[(front?0:2)+(s===1?1:0)]
-      const angle=state.tireAngle??steer*(drift?-.27:.31)
-      const rotating=front?-angle/(1-.24*s*angle):0
-      const axleRate=(1+s*rotating*.092)*(front?1:1+slip*.22)
+      const longitudinal=1-s*track*curvature
+      const rotating=front?-atan2(tangent,longitudinal):0
+      const axleRate=front?hypot(longitudinal,tangent):longitudinal*(1+slip*.22)
       spin.rotation.x=(spin.rotation.x-wheelSpeed*dt*axleRate/radius)%(2*PI)
       if(w.blur)w.blur.visible=wheelBlur>.005
       // Inboard rear wheels on the Streamliner use short concealed arms.

@@ -23,6 +23,26 @@ test('every climate has a distinct lighting balance and mist decreases above the
  assert.ok(daylight(7).dipped>daylight(6).dipped)
 })
 
+test('performance lights the road with a single beam and no auxiliary spill lights',()=>{
+ const scene=new Scene()
+ const rig=lights(scene,0,0,true)
+ const car={group:new Group(),headlamp:new Vector3(.75,.12,-2)}
+ const p={distance:0,offset:0,height:0,brakePressure:0}
+ const draw=()=>rig(0,{position:new Vector3()},{pos:new Vector3(),right:new Vector3(1,0,0)},p,1,[car],[p])
+ draw()
+ const spots=scene.children.filter(o=>o.isSpotLight)
+ assert.equal(spots.length,1)
+ assert.equal(spots[0].position.x,0)
+ assert.ok(spots[0].intensity>0)
+ assert.equal(scene.children.filter(o=>o.isPointLight).length,1)
+ assert.ok(!scene.children.some(o=>o.isLight&&o.castShadow))
+ p.wreck={age:1}
+ draw()
+ assert.equal(spots[0].intensity,0)
+ scene.environment.dispose()
+ scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})
+})
+
 test('a cloud-forest tunnel occludes directional light and keeps the local dipped beams',()=>{
  const scene=new Scene()
  const rig=lights(scene,7,2,true)

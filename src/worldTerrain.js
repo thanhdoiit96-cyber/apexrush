@@ -1,6 +1,6 @@
 import {groundContact} from './groundContact.js'
 import * as T from 'three/webgpu'
-import {texture, uv, positionWorld, normalWorldGeometry, cameraPosition, triplanarTexture, bumpMap, float, vec2, vec3, vec4, output, mix as blend, uniform} from 'three/tsl'
+import {texture, uv, positionWorld, normalWorldGeometry, cameraPosition, triplanarTexture, bumpMap, float, vec2, vec3, mix as blend, uniform} from 'three/tsl'
 import {waterGrid,waterSurface} from './waterSurface.js'
 import {riceTerraces,riceHeads} from './terraces.js'
 import {waterMaterial} from './worldArt.js'
@@ -84,15 +84,6 @@ function landMaterial(q,id,atlas,distant,clock,waterLine){
   const slope=normalWorldGeometry.y.abs().oneMinus()
   const cliff=slope.add(broad.r.sub(.55).mul(.34)).smoothstep(.07,.47)
   mat.colorNode=broad.rgb.mul(1.19).add(.13)
-  if(distant&&id===7){
-    // A bank of valley mist envelops the foot of the Prenn ridge.
-    // Above it the wooded slopes should still read through the rain.
-    const height=positionWorld.y.sub(cameraPosition.y).add(broad.g.sub(.5).mul(21))
-    const exposed=height.smoothstep(4,108)
-    const mist=blend(uniform(new T.Color(0x90a8b7)),uniform(new T.Color(0x708599)),exposed)
-    mat.fog=false
-    mat.outputNode=vec4(blend(output.rgb,mist,exposed.mul(-.29).add(.988)),output.a)
-  }
   if(q>0){
     const stone=vec3(.83,.805,.765)
     const tint=[0x9dacbf,0xffc398,0xb6d7ee,0xf2d9b2,0x9fa993,0xefd1ac,0xa1a783,0x9ba884,0xcece94,0xe6d48f,0xbbc793][id]

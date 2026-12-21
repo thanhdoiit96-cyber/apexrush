@@ -1,4 +1,5 @@
 import {cityMirror} from './saigonPasses.js'
+import {outreach,setback} from './streetLights.js'
 import {Vector3} from 'three'
 import {attribute,cameraPosition,cameraViewMatrix,mat3,mix,normalMap,normalWorld,positionWorld,
   reflector,texture,uniform,uv,vec2,vec3} from 'three/tsl'
@@ -71,7 +72,7 @@ export function roadSurface(asphalt,track,quality,group){
   if(id===0||ice||id===3){
     const lightWidth=id===3?4.3:6.1
     const pool=offset=>{
-      const x=offset.mul(track.width).sub(1.97).div(lightWidth)
+      const x=offset.mul(track.width).sub(id===3?1.97:outreach-setback).div(lightWidth)
       return x.mul(x).add(1).pow(-2)
     }
     const spill=pool(uv().x).mul(roadLight.g).add(pool(uv().x.oneMinus()).mul(roadLight.b))

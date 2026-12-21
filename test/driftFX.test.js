@@ -5,6 +5,38 @@ import {Race} from '../src/race.js'
 import {createTrack} from '../src/tracks.js'
 import {createFX} from '../src/fx.js'
 
+test('rain spray follows the loaded tyre path between slow frames and stops at lift-off',()=>{
+ const track=createTrack(0),race=new Race(track),scene=new Scene()
+ race.cars.length=1
+ const car=race.cars[0],camera=new PerspectiveCamera()
+ const fx=createFX(scene,track,2)
+ const contactPatches=[-1,1].flatMap(side=>[true,false].map(front=>{
+  const hub=new Object3D()
+  hub.position.set(side*.8,.32,front?-1.2:1.2)
+  return {hub,side,front}
+ }))
+ const model={contactPatches,outlets:[]}
+ const fog=scene.getObjectByName('Turbulent wakes').geometry
+ const step=()=>{
+  car.distance+=5;race.time+=.1
+  fx.update(.1,race.time,race,camera,[model])
+ }
+ Object.assign(car,{distance:150,speed:50,wheelLoad:[0,0,4000,0]})
+ step()
+ step()
+ const points=fog.attributes.position,centres=[]
+ for(let i=0;i<fog.drawRange.count/6;i++){
+  const centre=new Vector3().fromBufferAttribute(points,4*i)
+    .lerp(new Vector3().fromBufferAttribute(points,4*i+2),.5)
+  assert.ok(centre.x<0)
+  centres.push(centre.z)
+ }
+ assert.ok(centres.length>8&&Math.max(...centres)-Math.min(...centres)>2)
+ car.jump=true
+ for(let i=0;i<6;i++)step()
+ assert.equal(fog.drawRange.count,0)
+})
+
 test('drift emits smoke and distinct, steering-aware tracks at all four contact patches',()=>{
  const track=createTrack(4),race=new Race(track),scene=new Scene()
  const camera=new PerspectiveCamera(55,1.7,.08,2000)
